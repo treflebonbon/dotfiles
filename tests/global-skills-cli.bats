@@ -17,11 +17,19 @@ setup() {
 import os
 import sys
 
-with open(os.environ["DISPATCH_LOG"], "w", encoding="utf-8") as dispatch:
-    dispatch.write("\n".join(sys.argv[1:]) + "\n")
+
+def verify_fixed_source():
+    return {"source": os.environ["FIXED_SOURCE"]}
+
+
+if __name__ == "__main__":
+    with open(os.environ["DISPATCH_LOG"], "w", encoding="utf-8") as dispatch:
+        dispatch.write("\n".join(sys.argv[1:]) + "\n")
 PY
   chmod +x "$TEST_HOME/.local/bin/sync-skills-plugin"
   cp "$PROJECT_ROOT/private_dot_local/bin/executable_devshell-env" "$TEST_HOME/.local/bin/devshell-env"
+  mkdir -p "$TEST_HOME/.local/share"
+  cp -R "$PROJECT_ROOT/private_dot_local/share/devshell-env" "$TEST_HOME/.local/share/devshell-env"
   cp "$PROJECT_ROOT/private_dot_local/bin/executable_codex-worktree" "$TEST_HOME/.local/bin/codex-worktree"
   export DISPATCH_LOG="$BATS_TEST_TMPDIR/dispatch.log"
 }
@@ -76,49 +84,61 @@ assert_dispatch() {
   cmp "$BATS_TEST_TMPDIR/expected.log" "$DISPATCH_LOG"
 }
 
-@test "generic devshell-env imports its shared module from the injected fixed source path" {
-  local module_root="$BATS_TEST_TMPDIR/fixed/lib/python/treflebonbon_skills"
-  local shadow_root="$BATS_TEST_TMPDIR/shadow/treflebonbon_skills"
-  mkdir -p "$module_root" "$shadow_root"
-  : >"$module_root/__init__.py"
-  cat >"$module_root/devshell_environment.py" <<'PY'
-class InvalidContext(Exception): pass
-class PreparationError(Exception): pass
-class Repository: pass
-def executable(*args): return None
-def prepare_environment(*args, **kwargs): return {}
-def reuse_environment(*args, **kwargs): return {}
-def selected_output(*args, **kwargs): return None
-def trust_command(*args, **kwargs): return None
-def trusted(*args, **kwargs): return False
-PY
-  printf 'raise RuntimeError("PYTHONPATH shadow was imported")\n' >"$shadow_root/devshell_environment.py"
-  run env HOME="$TEST_HOME" TREFLEBONBON_SKILLS_LIB="$BATS_TEST_TMPDIR/fixed/lib/python" \
-    PYTHONPATH="$BATS_TEST_TMPDIR/shadow" "$TEST_HOME/.local/bin/devshell-env" --help
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"usage: devshell-env"* ]]
+# 固定版 plugin の lib/bun を最小限に模した source。runner は実物を借り、環境モジュールだけ差し替える。
+make_fixed_source() {
+  local runtime="$BATS_TEST_TMPDIR/fixed/lib/bun"
+  mkdir -p "$runtime"
+  cp "${TREFLEBONBON_SKILLS_LIB:?run tests in the pinned skills-plugin devShell}"/{run,bunfig.toml,tsconfig.json} "$runtime/"
+  cat >"$runtime/devshell-environment.ts" <<'TS'
+export class PreparationError extends Error {}
+export const executable = () => null;
+export const prepareEnvironment = () => ({});
+export const reuseEnvironment = () => ({});
+export const selectedOutput = () => "";
+export const trusted = () => false;
+export const trustCommand = (command: string) => `stub ${command}`;
+TS
+  cat >"$runtime/git-context.ts" <<'TS'
+export class InvalidContext extends Error {}
+export const Repository = { discover: () => ({}) };
+TS
 }
 
-@test "generic devshell-env never writes bytecode into the fixed source tree" {
-  local module_root="$BATS_TEST_TMPDIR/fixed/lib/python/treflebonbon_skills"
-  mkdir -p "$module_root"
-  : >"$module_root/__init__.py"
-  cat >"$module_root/devshell_environment.py" <<'PY'
-class InvalidContext(Exception): pass
-class PreparationError(Exception): pass
-class Repository: pass
-def executable(*args): return None
-def prepare_environment(*args, **kwargs): return {}
-def reuse_environment(*args, **kwargs): return {}
-def selected_output(*args, **kwargs): return None
-def trust_command(*args, **kwargs): return None
-def trusted(*args, **kwargs): return False
-PY
-  run env -u PYTHONDONTWRITEBYTECODE -u PYTHONPYCACHEPREFIX HOME="$TEST_HOME" \
-    TREFLEBONBON_SKILLS_LIB="$BATS_TEST_TMPDIR/fixed/lib/python" \
-    "$TEST_HOME/.local/bin/devshell-env" --help
+@test "generic devshell-env imports its shared module from the injected fixed source path" {
+  make_fixed_source
+  run env HOME="$TEST_HOME" TREFLEBONBON_SKILLS_LIB="$BATS_TEST_TMPDIR/fixed/lib/bun" \
+    "$TEST_HOME/.local/bin/devshell-env" status
   [ "$status" -eq 0 ]
-  [ -z "$(find "$BATS_TEST_TMPDIR/fixed" -name '__pycache__' -o -name '*.pyc')" ]
+  [ "$output" = "stub status" ]
+}
+
+@test "generic devshell-env resolves the fixed source through the verifier when TREFLEBONBON_SKILLS_LIB is unset" {
+  make_fixed_source
+  run env -u TREFLEBONBON_SKILLS_LIB HOME="$TEST_HOME" FIXED_SOURCE="$BATS_TEST_TMPDIR/fixed" \
+    "$TEST_HOME/.local/bin/devshell-env" status
+  [ "$status" -eq 0 ]
+  [ "$output" = "stub status" ]
+}
+
+@test "generic devshell-env stops with a diagnostic when no fixed TypeScript source is available" {
+  run env -u TREFLEBONBON_SKILLS_LIB -u FIXED_SOURCE HOME="$TEST_HOME" \
+    "$TEST_HOME/.local/bin/devshell-env" status
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"devshell-env: fixed plugin environment unavailable"* ]]
+  run env HOME="$TEST_HOME" TREFLEBONBON_SKILLS_LIB="$BATS_TEST_TMPDIR/missing" \
+    "$TEST_HOME/.local/bin/devshell-env" status
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"fixed plugin TypeScript module path is missing"* ]]
+}
+
+@test "generic devshell-env never writes into the fixed source tree" {
+  make_fixed_source
+  find "$BATS_TEST_TMPDIR/fixed" | sort >"$BATS_TEST_TMPDIR/before"
+  run env HOME="$TEST_HOME" TREFLEBONBON_SKILLS_LIB="$BATS_TEST_TMPDIR/fixed/lib/bun" \
+    "$TEST_HOME/.local/bin/devshell-env" status
+  [ "$status" -eq 0 ]
+  find "$BATS_TEST_TMPDIR/fixed" | sort >"$BATS_TEST_TMPDIR/after"
+  cmp "$BATS_TEST_TMPDIR/before" "$BATS_TEST_TMPDIR/after"
 }
 
 @test "codex-worktree starts only through the verified public raw entry" {

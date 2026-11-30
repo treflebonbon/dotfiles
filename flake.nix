@@ -32,7 +32,7 @@
           ];
         }
       );
-      pythonFor = forAllSystems (system: pkgsFor.${system}.python3.withPackages (p: [ p.python-dotenv ]));
+      pythonFor = forAllSystems (system: pkgsFor.${system}.python3);
       skillsPluginPin = builtins.fromJSON (
         builtins.readFile ./private_dot_config/nix-devshell/skills-plugin.json
       );
@@ -42,13 +42,15 @@
         system:
         let
           pkgs = pkgsFor.${system};
-          python = pythonFor.${system};
+          bun = pkgs.callPackage (nixpkgs-language-sources + "/pkgs/by-name/bu/bun/package.nix") { };
           skillsPluginSource = pkgs.fetchFromGitHub {
             inherit (skillsPluginPin) owner repo rev;
             hash = skillsPluginPin.nar_hash;
           };
           withEnvSource = pkgs.runCommand "with-env-source" { } ''
             install -D ${./private_dot_local/bin/executable_devshell-env} $out/bin/devshell-env
+            mkdir -p $out/share
+            cp -r ${./private_dot_local/share/devshell-env} $out/share/devshell-env
           '';
         in
         {
@@ -60,10 +62,12 @@
                   pkgs.git
                   pkgs.nix
                   pkgs.bash
+                  bun
                 ]
               }"
-              TREFLEBONBON_SKILLS_LIB=${skillsPluginSource}/lib/python \
-                exec ${python}/bin/python3 ${withEnvSource}/bin/devshell-env with-env "$@"
+              DEVSHELL_ENV_BUN_BIN=${bun}/bin \
+              TREFLEBONBON_SKILLS_LIB=${skillsPluginSource}/lib/bun \
+                exec ${pkgs.bash}/bin/bash ${withEnvSource}/bin/devshell-env with-env "$@"
             '';
           };
         }

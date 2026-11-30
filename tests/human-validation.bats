@@ -14,25 +14,25 @@ from pathlib import Path
 import os, shutil, sys
 bash = Path(shutil.which('bash')).resolve().parents[1]
 utils = Path(shutil.which('cat')).resolve().parents[1]
-python = Path(shutil.which('python3')).resolve().parents[1]
+bun = Path(shutil.which('bun')).resolve().parents[1]
 system = {'x86_64': 'x86_64-linux', 'aarch64': 'aarch64-linux'}[os.uname().machine]
 Path(sys.argv[1]).write_text(r'''{
   outputs = { self }: let
     tool = path: builtins.appendContext path { ${path} = { path = true; }; };
-    bash = tool "%s"; utils = tool "%s"; python = tool "%s";
+    bash = tool "%s"; utils = tool "%s"; bun = tool "%s";
   in { devShells.%s.default = builtins.derivation {
     name = "human-validation"; system = "%s";
     builder = "${bash}/bin/bash"; args = [ "-c" "exit 0" ]; outputs = [ "out" ];
-    PATH = "${bash}/bin:${utils}/bin:${python}/bin"; PUBLIC_VAR = "normal";
+    PATH = "${bash}/bin:${utils}/bin:${bun}/bin"; PUBLIC_VAR = "normal";
     shellHook = "test -z \"$HUMAN_TOKEN$RAW_DUMMY_SECRET\" || return 71; export HOOK_VAR=ready";
   }; };
-}''' % (bash, utils, python, system, system))
+}''' % (bash, utils, bun, system, system))
 PY
-  cp "$PROJECT_ROOT/tests/fixtures/human-validation/human-reviewed.py" "$RAW_BASE/work/reviewed.py"
-  cp "$PROJECT_ROOT/tests/fixtures/human-validation/human-boundary.py" "$RAW_BASE/work/task.py"
+  cp "$PROJECT_ROOT/tests/fixtures/human-validation/human-reviewed.ts" "$RAW_BASE/work/reviewed.ts"
+  cp "$PROJECT_ROOT/tests/fixtures/human-validation/human-boundary.ts" "$RAW_BASE/work/task.ts"
   printf 'public fixture\n' >"$RAW_BASE/work/fixture.txt"
   printf 'touch envrc-executed; exit 89\n' >"$RAW_BASE/work/.envrc"
-  raw_admit flake.nix reviewed.py task.py fixture.txt .envrc
+  raw_admit flake.nix reviewed.ts task.ts fixture.txt .envrc
   run python3 "$PROJECT_ROOT/tests/helpers/human-validation.py" "$RAW_BASE"
   raw_assert_status 0
   [[ "$output" == *HUMAN_VALIDATION_SEPARATED* ]]

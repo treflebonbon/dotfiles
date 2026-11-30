@@ -47,6 +47,8 @@ let
     pkgs.uv
   ]
   ++ pkgs.lib.optional (withEnvRoot != null) (toStorePath withEnvRoot);
+  rawCodexLauncher = pkgs.callPackage "${skillsPluginSource}/nix/raw-codex-launcher.nix" { };
+  rawLauncherEnvironment = "CODEX_RAW_LAUNCHER=${rawCodexLauncher} CODEX_RAW_LAUNCHER_SOURCE_SHA256=${rawCodexLauncher.sourceSha256} ";
   publicRawTests = "${skillsPluginSource}/tests/raw-codex";
   publicIsolatedGithub = pkgs.lib.optional (builtins.pathExists "${publicRawTests}/isolated-github.bats") "${publicRawTests}/isolated-github.bats";
   probeSource = pkgs.runCommand "secret-isolation-probe-source" { } ''
@@ -114,6 +116,7 @@ pkgs.testers.runNixOSTest {
             (toStorePath skillsPluginSource)
             (toStorePath batsRoot)
             pkgs.cacert
+            rawCodexLauncher
           ];
       };
 
@@ -132,7 +135,7 @@ pkgs.testers.runNixOSTest {
     human_result = machine.execute(
       "su -s ${toStorePath bashRoot}/bin/bash probe -c '"
       "env PATH=${pkgs.lib.makeBinPath (cliRoots ++ testTools)} "
-      "TREFLEBONBON_SKILLS_LIB=${skillsPluginSource}/lib/python "
+      "TREFLEBONBON_SKILLS_LIB=${skillsPluginSource}/lib/bun ${rawLauncherEnvironment}"
       "CODEX_ISOLATION_CA_BUNDLE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt "
       "${toStorePath batsRoot}/bin/bats ${probeSource}/tests/human-validation.bats "
       "> /home/probe/human-tests.log 2>&1'"
@@ -154,7 +157,7 @@ pkgs.testers.runNixOSTest {
         live_result = machine.execute(
           "su -s ${toStorePath bashRoot}/bin/bash probe -c '"
           "env PATH=${pkgs.lib.makeBinPath (cliRoots ++ testTools)} "
-          "TREFLEBONBON_SKILLS_LIB=${skillsPluginSource}/lib/python "
+          "TREFLEBONBON_SKILLS_LIB=${skillsPluginSource}/lib/bun ${rawLauncherEnvironment}"
           "TMPDIR=/home/probe CODEX_ISOLATION_REAL_MCP=1 CODEX_ISOLATION_REAL_GITHUB=1 "
           "CODEX_ISOLATION_CA_BUNDLE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt "
           "${toStorePath batsRoot}/bin/bats ${publicRawTests}/raw-codex-services.bats "
@@ -184,7 +187,7 @@ pkgs.testers.runNixOSTest {
     worktree_result = machine.execute(
       "su -s ${toStorePath bashRoot}/bin/bash probe -c '"
       "env PATH=${pkgs.lib.makeBinPath (cliRoots ++ testTools)} "
-      "TREFLEBONBON_SKILLS_LIB=${skillsPluginSource}/lib/python "
+      "TREFLEBONBON_SKILLS_LIB=${skillsPluginSource}/lib/bun ${rawLauncherEnvironment}"
       "CODEX_ISOLATION_CA_BUNDLE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt "
       "${toStorePath batsRoot}/bin/bats ${publicRawTests}/secret-isolation-worktree.bats "
       "> /home/probe/worktree-tests.log 2>&1'"
@@ -194,7 +197,7 @@ pkgs.testers.runNixOSTest {
     raw_result = machine.execute(
       "su -s ${toStorePath bashRoot}/bin/bash probe -c '"
       "env PATH=${pkgs.lib.makeBinPath (cliRoots ++ testTools)} "
-      "TREFLEBONBON_SKILLS_LIB=${skillsPluginSource}/lib/python "
+      "TREFLEBONBON_SKILLS_LIB=${skillsPluginSource}/lib/bun ${rawLauncherEnvironment}"
       "CODEX_ISOLATION_CA_BUNDLE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt "
       "${toStorePath batsRoot}/bin/bats ${publicRawTests}/devshell-env.bats ${publicRawTests}/raw-codex-integration.bats "
       "> /home/probe/raw-tests.log 2>&1'"
@@ -204,7 +207,7 @@ pkgs.testers.runNixOSTest {
     services_result = machine.execute(
       "su -s ${toStorePath bashRoot}/bin/bash probe -c '"
       "env PATH=${pkgs.lib.makeBinPath (cliRoots ++ testTools)} "
-      "TREFLEBONBON_SKILLS_LIB=${skillsPluginSource}/lib/python "
+      "TREFLEBONBON_SKILLS_LIB=${skillsPluginSource}/lib/bun ${rawLauncherEnvironment}"
       "CODEX_ISOLATION_CA_BUNDLE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt "
       "${toStorePath batsRoot}/bin/bats ${publicRawTests}/raw-codex-services.bats ${publicIsolatedGithub} ${publicRawTests}/secret-isolation-gateway.bats "
       "> /home/probe/services-tests.log 2>&1'"

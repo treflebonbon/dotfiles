@@ -8,7 +8,7 @@ setup() {
 @test "nix-devshell includes bubblewrap for Codex sandboxing on Linux only" {
   local module="$PROJECT_ROOT/private_dot_config/nix-devshell/modules/ai.nix"
 
-  grep -q 'lib\.optionals pkgs\.stdenv\.isLinux \[ pkgs\.bubblewrap \]' "$module"
+  grep -Pzq 'lib\.optionals pkgs\.stdenv\.isLinux \[\s*pkgs\.bubblewrap\b' "$module"
 }
 
 @test "flakes support Linux and Apple Silicon without Intel Darwin" {

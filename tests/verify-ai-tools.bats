@@ -456,25 +456,30 @@ PY
 
 @test "verification bootstrap matches the selected public Git environment contract" {
   [ -n "${TREFLEBONBON_SKILLS_LIB:-}" ]
-  run python3 - "$PROJECT_ROOT/scripts" "$TREFLEBONBON_SKILLS_LIB" "$BATS_TEST_TMPDIR/parity" <<'PY'
-import os, sys
+  export GIT_DIR=fixture-redirect GIT_WORK_TREE=fixture-redirect GIT_CONFIG_COUNT=1 GIT_INDEX_FILE=fixture-redirect
+  run python3 - "$PROJECT_ROOT/scripts" "$BATS_TEST_TMPDIR/parity" <<'PY'
+import json, os, sys
 from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])
 import verification_env
-sys.path.insert(0, sys.argv[2])
-from treflebonbon_skills.git_context import git_environment
-for name in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_CONFIG_COUNT', 'GIT_INDEX_FILE'):
-    os.environ[name] = 'fixture-redirect'
-assert verification_env._git_environment() == git_environment(), 'public Git environment mismatch'
-runtime = Path(sys.argv[3])
+print(json.dumps(verification_env._git_environment(), sort_keys=True))
+runtime = Path(sys.argv[2])
 runtime.mkdir()
 environment = verification_env.create_environment(runtime)
 assert not any(name.startswith('GIT_') for name in environment), 'Git redirects retained'
 PY
-
   [ "$status" -eq 0 ] || printf '%s\n' "$output" >&3
   [ "$status" -eq 0 ]
+  local ours="${lines[0]}" public
+  # runner は BUN_* などを除くため、Git redirect の除去と他の値の保持だけを比べる。
+  cat >"$BATS_TEST_TMPDIR/public-git-environment.ts" <<TS
+import { gitEnvironment } from "$TREFLEBONBON_SKILLS_LIB/git-context.ts";
+const environment = gitEnvironment();
+console.log(JSON.stringify({ PATH: environment.PATH, HOME: environment.HOME, git: Object.keys(environment).filter((name) => name.startsWith("GIT_")) }));
+TS
+  public="$("$TREFLEBONBON_SKILLS_LIB/run" run "$BATS_TEST_TMPDIR/public-git-environment.ts")"
+  [ "$(printf '%s' "$ours" | jq -c '{PATH, HOME, git: [keys[] | select(startswith("GIT_"))]}')" = "$public" ]
 }
 
 @test "verification rejects read-only input covering its writable worktree" {

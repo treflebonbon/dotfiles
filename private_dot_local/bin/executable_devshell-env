@@ -1,369 +1,129 @@
-#!/usr/bin/env python3
-"""Repository trust and project devShell preparation for runtime adapters."""
+#!/bin/bash
+# Repository trust and project devShell preparation for runtime adapters.
+# 薄い wrapper: 検証済み plugin の lib/bun を解決し、share/devshell-env の TypeScript glue を実行する。
+# with-env だけは glue が起動計画（exec frame）を書き、ここで exec env に置換する。
+set -euo pipefail
 
-import argparse
-import fcntl
-import hashlib
-import importlib
-import json
-import os
-from pathlib import Path
-import re
-import shlex
-import stat
-import subprocess
+# nix run の with-env が供給する同梱 Bun の bin。glue の起動にだけ PATH の先頭へ置き、対象へは渡さない。
+__dse_bun_bin="${DEVSHELL_ENV_BUN_BIN-}"
+unset DEVSHELL_ENV_BUN_BIN
+
+__dse_self="$(readlink -f -- "${BASH_SOURCE[0]}")"
+__dse_bin_dir="$(dirname -- "$__dse_self")"
+__dse_helper="$__dse_bin_dir/sync-skills-plugin"
+[[ -f "$__dse_helper" ]] || __dse_helper="$__dse_bin_dir/executable_sync-skills-plugin"
+
+if [[ "${1-}" == codex || "${1-}" == admit ]]; then
+  if [[ ! -f "$__dse_helper" ]]; then
+    echo "devshell-env: missing fixed plugin verifier: $__dse_helper" >&2
+    exit 127
+  fi
+  __dse_command="$1"
+  shift
+  exec python3 -I "$__dse_helper" --run-raw "$__dse_command" -- "$@"
+fi
+
+if [[ -n "${TREFLEBONBON_SKILLS_LIB+x}" ]]; then
+  __dse_lib="$TREFLEBONBON_SKILLS_LIB"
+else
+  [[ -f "$__dse_helper" ]] || {
+    echo "devshell-env: fixed plugin environment unavailable: missing fixed plugin verifier: $__dse_helper" >&2
+    exit 1
+  }
+  # The verified source must stay byte-identical to the pin for the next check.
+  __dse_lib="$(
+    python3 -I -B - "$__dse_helper" <<'PY'
 import sys
-import tempfile
-import uuid
+from pathlib import Path
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 
-
-def sync_helper_path():
-    directory = Path(__file__).resolve().parent
-    installed = directory / "sync-skills-plugin"
-    source = directory / "executable_sync-skills-plugin"
-    return installed if installed.is_file() else source
-
-
-if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] in {"codex", "admit"}:
-    helper = sync_helper_path()
-    if not helper.is_file():
-        print(f"devshell-env: missing fixed plugin verifier: {helper}", file=sys.stderr)
-        raise SystemExit(127)
-    command, arguments = sys.argv[1], sys.argv[2:]
-    os.execv(
-        sys.executable,
-        [sys.executable, "-I", str(helper), "--run-raw", command, "--", *arguments],
-    )
-
-
-def shared_environment_module():
-    python_path = os.environ.get("TREFLEBONBON_SKILLS_LIB")
-    if python_path is None:
-        helper = sync_helper_path()
-        if not helper.is_file():
-            raise RuntimeError(f"missing fixed plugin verifier: {helper}")
-        loader = SourceFileLoader("skills_plugin_verifier", str(helper))
-        spec = spec_from_loader(loader.name, loader)
-        if spec is None:
-            raise RuntimeError("cannot load fixed plugin verifier")
-        verifier = module_from_spec(spec)
-        loader.exec_module(verifier)
-        verified = verifier.verify_fixed_source()
-        python_path = str(Path(verified["source"]) / "lib/python")
-    module_path = Path(python_path)
-    if not module_path.is_absolute() or not module_path.is_dir():
-        raise RuntimeError("fixed plugin Python module path is missing")
-    # The verified source must stay byte-identical to the pin for the next check.
-    sys.dont_write_bytecode = True
-    sys.path.insert(0, str(module_path))
-    return importlib.import_module("treflebonbon_skills.devshell_environment")
-
-
+sys.dont_write_bytecode = True
 try:
-    _shared_environment = shared_environment_module()
-except (ImportError, OSError, RuntimeError, ValueError) as error:
-    print(
-        f"devshell-env: fixed plugin environment unavailable: {error}", file=sys.stderr
-    )
-    raise SystemExit(1) from error
+    loader = SourceFileLoader("skills_plugin_verifier", sys.argv[1])
+    spec = spec_from_loader(loader.name, loader)
+    verifier = module_from_spec(spec)
+    loader.exec_module(verifier)
+    print(Path(verifier.verify_fixed_source()["source"]) / "lib/bun")
+except Exception as error:
+    print(f"devshell-env: fixed plugin environment unavailable: {error}", file=sys.stderr)
+    raise SystemExit(1)
+PY
+  )" || exit 1
+fi
+if [[ "$__dse_lib" != /* || ! -x "$__dse_lib/run" ]]; then
+  echo "devshell-env: fixed plugin environment unavailable: fixed plugin TypeScript module path is missing" >&2
+  exit 1
+fi
 
-InvalidContext = _shared_environment.InvalidContext
-PreparationError = _shared_environment.PreparationError
-Repository = _shared_environment.Repository
-executable = _shared_environment.executable
-prepare_environment = _shared_environment.prepare_environment
-reuse_environment = _shared_environment.reuse_environment
-selected_output = _shared_environment.selected_output
-trust_command = _shared_environment.trust_command
-trusted = _shared_environment.trusted
+__dse_glue="$__dse_bin_dir/../share/devshell-env/devshell-env.ts"
+run_glue() {
+  PATH="${__dse_bun_bin:+$__dse_bun_bin:}$PATH" DEVSHELL_ENV_LIB="$__dse_lib" DEVSHELL_ENV_SELF="$__dse_self" "$__dse_lib/run" run "$__dse_glue" "$@"
+}
 
+if [[ "${1-}" != with-env ]]; then
+  run_glue "$@"
+  exit
+fi
 
-def dotenv_environment(repo, prepared, inherited):
-    path = repo.root / ".env"
-    try:
-        path.lstat()
-    except FileNotFoundError:
-        return prepared
-    from dotenv.parser import parse_stream
-    from dotenv.variables import parse_variables
-
-    try:
-        target = path.resolve(strict=True)
-        if not target.is_relative_to(repo.root):
-            raise PreparationError("root .env must stay inside the current worktree")
-        if target == repo.root:
-            raise PreparationError("root .env must be a regular file")
-        # Open each resolved component without following a replacement symlink.
-        directory = os.open(repo.root, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            parts = target.relative_to(repo.root).parts
-            for part in parts[:-1]:
-                child = os.open(
-                    part,
-                    os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
-                    dir_fd=directory,
-                )
-                os.close(directory)
-                directory = child
-            descriptor = os.open(
-                parts[-1],
-                os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
-                dir_fd=directory,
-            )
-        finally:
-            os.close(directory)
-        with os.fdopen(descriptor, encoding="utf-8") as stream:
-            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
-                raise PreparationError("root .env must be a regular file")
-            bindings = list(parse_stream(stream))
-    except (OSError, UnicodeError, RuntimeError) as error:
-        raise PreparationError("cannot read root .env") from error
-    environment = prepared.copy()
-    expansion = prepared | inherited
-    for binding in bindings:
-        if binding.error:
-            raise PreparationError(f"invalid root .env at line {binding.original.line}")
-        key, value = binding.key, binding.value
-        if key is None or value is None:
-            continue
-        if not key or "=" in key or "\0" in key or "\0" in value:
-            raise PreparationError(f"invalid root .env at line {binding.original.line}")
-        value = "".join(atom.resolve(expansion) for atom in parse_variables(value))
-        environment[key] = inherited.get(key, prepared.get(key, value))
-        expansion[key] = environment[key]
-    return environment
-
-
-def launch_with_env(arguments):
-    reuse_prepared = arguments[:1] == ["--prepared"]
-    if reuse_prepared:
-        arguments = arguments[1:]
-    if arguments[:1] == ["--"]:
-        arguments = arguments[1:]
-    if not arguments:
-        raise PreparationError(
-            "usage: devshell-env with-env [--prepared] -- command [args...]"
-        )
-    inherited = os.environ.copy()
-    repo = Repository.discover(Path.cwd(), allow_gitfile=True)
-    if reuse_prepared:
-        prepared = reuse_environment(repo, inherited)
-    else:
-        # The normal public entry always prepares, regardless of ambient metadata.
-        inherited.pop("DEVSHELL_ENV_CONTEXT", None)
-        prepared = prepare_environment(repo, inherited, require_trust=False)
-        prepared.pop("DEVSHELL_ENV_CONTEXT", None)
-    # This read-only copy is installed only inside the raw outer namespace.
-    # Codex may materialize unreadable placeholders for denied paths such as .env.
-    isolated = Path(__file__).resolve() == Path("/nix/codex-isolation/bin/devshell-env")
-    environment = (
-        prepared if isolated else dotenv_environment(repo, prepared, inherited)
-    )
-    os.execvpe(arguments[0], arguments, environment)
-
-
-def claude_session(session_id):
-    if not isinstance(session_id, str) or not session_id:
-        raise InvalidContext("missing Claude session_id")
-    digest = hashlib.sha256(session_id.encode()).hexdigest()
-    return validate_claude_session(claude_state_root() / digest)
-
-
-def claude_state_root():
-    config = Path(os.environ.get("CLAUDE_CONFIG_DIR", str(Path.home() / ".claude")))
-    return config / "projects/.devshell-env"
-
-
-def validate_claude_session(directory):
-    if directory.parent != claude_state_root() or not re.fullmatch(
-        r"[0-9a-f]{64}", directory.name
-    ):
-        raise InvalidContext("invalid Claude session state path")
-    if directory.is_symlink() or directory.parent.is_symlink():
-        raise InvalidContext("symlinked Claude session state")
-    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-    if directory.stat().st_uid != os.getuid() or directory.stat().st_mode & 0o077:
-        raise InvalidContext("Claude session state must be private to the current user")
-    return directory
-
-
-def write_session_file(path, content):
-    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as output:
-        output.write(content)
-    os.replace(output.name, path)
-
-
-def claude_environment(repo):
-    # Only a small bootstrap reaches Nix. In particular, an inherited value that
-    # shellHook copies under another name must never reach a session file.
-    paths = list(
-        dict.fromkeys(
-            str(Path(path).parent)
-            for name in ("nix", "bash", "git", "cat")
-            if (path := executable(name))
-        )
-    )
-    bootstrap = {"HOME": str(Path.home()), "PATH": os.pathsep.join(paths)}
-    prepared = prepare_environment(repo, bootstrap, timeout=50)
-    changes = {
-        key: value
-        for key, value in prepared.items()
-        if bootstrap.get(key) != value
-        and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key)
-        and not key.startswith(
-            ("CLAUDE_", "ANTHROPIC_", "DEVSHELL_ENV_", "BASH", "__devshell_")
-        )
-    }
-    changes["PATH"] = os.pathsep.join(
-        path
-        for path in prepared["PATH"].split(os.pathsep)
-        if path and path not in paths
-    )
-    return changes
-
-
-def write_claude_environment(directory, changes):
-    helper = Path(__file__).resolve().parent.parent / "share/devshell-env/claude-env.sh"
-    lines = [
-        f"source {shlex.quote(str(helper))}",
-        f"__devshell_begin {shlex.quote(str(uuid.uuid4()))} || return 0",
-        f"export DEVSHELL_ENV_SESSION={shlex.quote(str(directory))}",
-    ]
-    for key, value in changes.items():
-        command = "__devshell_path" if key == "PATH" else f"__devshell_set {key}"
-        lines.append(f"{command} {shlex.quote(value)}")
-    write_session_file(directory / "env.sh", "\n".join(lines) + "\n")
-
-
-def update_claude_environment(directory, cwd, force=False):
-    repo = None
-    reason = None
-    try:
-        repo = Repository.discover(cwd)
-        target = {
-            "root": str(repo.root),
-            "identity": repo.identity(),
-            "output": selected_output(repo),
-            "trusted": trusted(repo),
-            "flake": (repo.root / "flake.nix").is_file(),
-        }
-    except (InvalidContext, PreparationError, OSError, ValueError) as error:
-        target = {"cwd": str(cwd)}
-        reason = str(error)
-    state = directory / "state.json"
-    if not force and state.exists() and json.loads(state.read_text()) == target:
-        return None
-    # Clear before evaluation, including timeout/interruption. A partial or failed
-    # preparation must never leave the previous project's overlay active.
-    write_claude_environment(directory, {})
-    write_session_file(state, json.dumps(target))
-    if repo is None:
-        raise PreparationError(reason)
-    changes = claude_environment(repo)
-    write_claude_environment(directory, changes)
-    return f"devshell-env: ready; {repo.root}#{target['output']}"
-
-
-def claude_hook():
-    payload = json.load(sys.stdin)
-    event = payload.get("hook_event_name")
-    if event not in ("SessionStart", "CwdChanged", "PreToolUse"):
-        raise InvalidContext("unsupported Claude hook event")
-    directory = claude_session(payload.get("session_id"))
-    env_file = os.environ.get("CLAUDE_ENV_FILE")
-    if not env_file and event != "PreToolUse":
-        raise InvalidContext("Claude hook did not supply CLAUDE_ENV_FILE")
-    with (directory / "lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        script = directory / "env.sh"
-        if event == "PreToolUse" and not script.is_file():
-            raise InvalidContext(
-                "SessionStart has not connected the Claude environment"
-            )
-        if not script.exists():
-            write_claude_environment(directory, {})
-        source = f"\nsource {shlex.quote(str(script))}\n"
-        if env_file:
-            with open(env_file, "a+") as output:
-                output.seek(0)
-                if source not in output.read():
-                    output.write(source)
-        # CwdChanged is asynchronous and is absent on EnterWorktree in Claude
-        # 2.1.263. Only synchronous events activate an overlay, using their actual
-        # cwd, so a delayed CwdChanged can never overwrite a newer environment.
-        if event == "CwdChanged":
-            return 0
-        message = update_claude_environment(
-            directory, payload.get("cwd"), force=event == "SessionStart"
-        )
-    if message:
-        print(json.dumps({"systemMessage": message}))
-    return 0
-
-
-def claude_reload():
-    session = os.environ.get("DEVSHELL_ENV_SESSION")
-    if not session or not (Path(session) / "state.json").is_file():
-        raise InvalidContext("reload requires a managed Claude Bash session")
-    directory = validate_claude_session(Path(session))
-    with (directory / "lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        message = update_claude_environment(directory, Path.cwd(), force=True)
-    print(f"{message}; applies to subsequent Bash commands")
-    return 0
-
-
-def main():
-    if len(sys.argv) > 1 and sys.argv[1] == "with-env":
-        try:
-            launch_with_env(sys.argv[2:])
-        except (PreparationError, InvalidContext, OSError, ValueError) as error:
-            print(f"with-env: {error}", file=sys.stderr)
-            return 1
-    if len(sys.argv) == 2 and sys.argv[1] == "reload":
-        try:
-            return claude_reload()
-        except (
-            PreparationError,
-            InvalidContext,
-            OSError,
-            ValueError,
-            subprocess.TimeoutExpired,
-        ) as error:
-            print(f"devshell-env: {error}; no project environment", file=sys.stderr)
-            return 1
-    if len(sys.argv) == 2 and sys.argv[1] == "claude-hook":
-        try:
-            return claude_hook()
-        except (
-            PreparationError,
-            InvalidContext,
-            OSError,
-            ValueError,
-            subprocess.TimeoutExpired,
-        ) as error:
-            print(
-                json.dumps(
-                    {"systemMessage": f"devshell-env: {error}; no project environment"}
-                )
-            )
-            return 0
-    parser = argparse.ArgumentParser(
-        description=__doc__,
-        epilog="In a managed Claude Bash session, 'devshell-env reload' refreshes the next Bash command's environment.",
-    )
-    parser.add_argument("command", choices=["trust", "untrust", "status"])
-    parser.add_argument("directory", nargs="?", default=".")
-    args = parser.parse_args()
-    try:
-        trust_command(args.command, Repository.discover(args.directory))
-    except (InvalidContext, OSError, ValueError) as error:
-        print(f"devshell-env: {error}", file=sys.stderr)
-        return 1
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+# exec frame には .env の値が入るため、一時ファイルを経由せずプロセス置換で受け取る。
+# 末尾に glue の終了状態を足し、失敗時は対象を起動せず同じ状態で終了する。
+# 以降の内部変数は __dse_ 接頭辞を使い、同名の環境変数は export せず env に回して衝突を避ける。
+mapfile -d '' -t __dse_fields < <(
+  __dse_status=0
+  # fd 3: runner が変更する前の起動元の環境。dotenv の展開と exec 差分の基準にする。
+  run_glue "$@" 3< <(env -0) || __dse_status=$?
+  printf '%s\0' "$__dse_status"
+)
+__dse_status="${__dse_fields[-1]}"
+[[ "$__dse_status" =~ ^[0-9]+$ ]] || {
+  echo "devshell-env: invalid exec plan" >&2
+  exit 1
+}
+unset '__dse_fields[-1]'
+if ((__dse_status != 0)); then
+  exit "$__dse_status"
+fi
+[[ "${__dse_fields[0]-}" == exec-proof-v1 ]] || {
+  echo "devshell-env: invalid exec plan" >&2
+  exit 1
+}
+__dse_argc="${__dse_fields[3]}"
+__dse_argv=("${__dse_fields[@]:4:__dse_argc}")
+__dse_index=$((4 + __dse_argc))
+__dse_removed="${__dse_fields[__dse_index]}"
+# env の場所は、PATH を書き換える前に解決する。
+__dse_env_bin="$(command -v env || true)"
+# 値が argv（/proc/<pid>/cmdline）に載らないよう、bash 自身が export / unset してから exec する。
+# 識別子として使えない名前・readonly 変数・内部変数と衝突する名前だけは env へ回す。
+__dse_env_args=()
+__dse_env_sets=()
+for __dse_name in "${__dse_fields[@]:__dse_index+1:__dse_removed}"; do
+  if [[ "$__dse_name" == __dse_* ]]; then
+    __dse_env_args+=(-u "$__dse_name")
+  else
+    unset -v -- "$__dse_name" 2>/dev/null || __dse_env_args+=(-u "$__dse_name")
+  fi
+done
+__dse_index=$((__dse_index + 1 + __dse_removed))
+for __dse_assignment in "${__dse_fields[@]:__dse_index+1:${__dse_fields[__dse_index]}}"; do
+  if [[ "$__dse_assignment" == __dse_* ]]; then
+    __dse_env_sets+=("$__dse_assignment")
+  else
+    # shellcheck disable=SC2163 # NAME=VALUE を丸ごと export する
+    export -- "$__dse_assignment" 2>/dev/null || __dse_env_sets+=("$__dse_assignment")
+  fi
+done
+# 起動できないコマンドは、旧版と同じく 127 ではなく 1 で終了する。
+if ! type -P -- "${__dse_argv[0]}" >/dev/null 2>&1; then
+  echo "with-env: ${__dse_argv[0]}: command not found" >&2
+  exit 1
+fi
+if ((${#__dse_env_args[@]} + ${#__dse_env_sets[@]})); then
+  [[ -n "$__dse_env_bin" ]] || {
+    echo "with-env: env: command not found" >&2
+    exit 1
+  }
+  exec "$__dse_env_bin" "${__dse_env_args[@]}" -- "${__dse_env_sets[@]}" "${__dse_argv[@]}"
+fi
+exec "${__dse_argv[@]}"

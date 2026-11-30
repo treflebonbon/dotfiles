@@ -1,9 +1,13 @@
 # Real public raw entry fixtures. Only dummy, explicitly enumerated inputs enter.
 raw_fixture() {
   RAW_BASE="$BATS_TEST_TMPDIR/raw"
-  RAW_PLUGIN_PYTHON="${TREFLEBONBON_SKILLS_LIB:?run tests in the pinned skills-plugin devShell}"
-  RAW_PLUGIN_ROOT="$(cd "$RAW_PLUGIN_PYTHON/../.." && pwd)"
+  RAW_PLUGIN_LIB="${TREFLEBONBON_SKILLS_LIB:?run tests in the pinned skills-plugin devShell}"
+  RAW_PLUGIN_ROOT="$(cd "$RAW_PLUGIN_LIB/../.." && pwd)"
   mkdir -p "$RAW_BASE/home/.codex" "$RAW_BASE/bin" "$RAW_BASE/state"
+  # 0.4.x の raw admit は、payload 外に準備済みの native file-safety module を要求する。
+  RAW_FILE_SAFETY_DIR="$BATS_FILE_TMPDIR/file-safety"
+  export TREFLEBONBON_FILE_SAFETY_DIR="$RAW_FILE_SAFETY_DIR"
+  "$TREFLEBONBON_SKILLS_LIB/run" run "$TREFLEBONBON_SKILLS_LIB/prepare-file-safety.ts" >/dev/null
   git init -q "$RAW_BASE/repo"
   git -C "$RAW_BASE/repo" config user.name Fixture
   git -C "$RAW_BASE/repo" config user.email fixture@example.invalid

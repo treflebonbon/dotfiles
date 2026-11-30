@@ -3,7 +3,6 @@
 import argparse
 from contextlib import contextmanager
 import fcntl
-import importlib
 import json
 import os
 from pathlib import Path
@@ -18,14 +17,50 @@ sys.dont_write_bytecode = True
 from verification_env import SCRATCH_ROOT, new_runtime, write_json
 
 
+class _GitContext:
+    @staticmethod
+    def git_environment():
+        # 固定版 plugin の gitEnvironment() と同じく、GIT_ で始まる継承変数を除く。
+        return {
+            key: value
+            for key, value in os.environ.items()
+            if not key.startswith("GIT_")
+        }
+
+    @staticmethod
+    def linked_root(source):
+        """固定版 plugin の Repository で linked worktree を検証し、root を返す。"""
+        library = Path(os.environ["TREFLEBONBON_SKILLS_LIB"])
+        # テストが subprocess.run を差し替えるため、Popen で起動する。
+        process = subprocess.Popen(
+            [
+                str(library / "run"),
+                "run",
+                str(Path(__file__).resolve().with_name("linked-worktree-root.ts")),
+                str(source),
+            ],
+            env={**os.environ, "PUBLISH_TOPIC_LIB": str(library)},
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        try:
+            output, _ = process.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.communicate()
+            raise ValueError("linked task worktree の検証が時間内に終わりません") from None
+        if process.returncode != 0:
+            raise ValueError("validated linked task worktree が必要です")
+        # 末尾の空白を含む path を保つため、console.log が足した改行だけを除く。
+        return Path(output.removesuffix("\n"))
+
+
 def dependencies():
     library = Path(os.environ.get("TREFLEBONBON_SKILLS_LIB", "")).resolve(strict=True)
     if library.parts[:3] != ("/", "nix", "store"):
         raise ValueError("ユーザー devShell の固定版 skills library が必要です")
-    sys.path.insert(0, str(library))
-    return importlib.import_module(
-        "treflebonbon_skills.git_context"
-    ), library.parent.parent
+    return _GitContext, library.parent.parent
 
 
 def record_path(directory):
@@ -64,15 +99,12 @@ def topic_identity(source, repo):
     """linked task worktree の origin・topic を確認し、引継ぎ用の識別情報を返す。"""
     valid_repo(repo)
     context, _ = dependencies()
-    try:
-        worktree = context.Repository.discover(source, linked_only=True)
-    except context.InvalidContext as error:
-        raise ValueError("validated linked task worktree が必要です") from error
+    root = context.linked_root(source)
     environment = context.git_environment()
 
     def git(*args):
         return subprocess.check_output(
-            ["git", *args], cwd=worktree.root, env=environment, text=True
+            ["git", *args], cwd=root, env=environment, text=True
         ).strip()
 
     origin = git("remote", "get-url", "origin")
@@ -82,7 +114,7 @@ def topic_identity(source, repo):
     if not branch or branch in ("main", "master"):
         raise ValueError("topic branch が必要です")
     return {
-        "source": str(worktree.root),
+        "source": str(root),
         "repo": repo,
         "branch": branch,
         "head": git("rev-parse", "HEAD"),
