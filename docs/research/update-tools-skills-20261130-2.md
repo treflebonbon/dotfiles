@@ -12,3 +12,7 @@
 | Cloudflare CLI | 採用 | 同日、`min-release-age` を 7 → 3 日へ変更（`0bb6088`）したため、`cf@1.0.0-rc.6`（2026-11-25T16:40Z 公開、満3日以上）を採用。rc.2 → rc.6。install script 無効で npm lock を再生成し（mirror の `npm.flatt.tech` へ書き換わった `resolved` は `registry.npmjs.org` へ戻した）、`npmDepsHash` を更新して package の build に成功。新 package を PATH に置いた `cloudflare-cli.bats`・`cloudflare-inspect.bats`・`cloudflare-d1.bats` は全56件成功（既存7操作の schema・固定 endpoint を含む）。helper の版期待値も rc.6 に更新。 |
 | Matt Pocock | 見送り | 現 pin `6f7f783` と HEAD `9d775f4` の差は 6 commit、`to-tickets` / `domain-modeling` / `setup-matt-pocock-skills` の案内文のみ。専用ゲート（全 Bats・`chezmoi` dry-run）を実施していないため pin を維持。 |
 | Impeccable・Waza・flyline | 維持 | 最新は Impeccable skill 4.12.0 / engine 0.1.32、Waza 0.42.0、flyline 1.11.0 で現行と同じ。 |
+
+## 追記（2026-12-01）
+
+公開 plugin 0.4.4 は `lib/python` を持たず、`devshell-env` と `TREFLEBONBON_SKILLS_LIB` が壊れるため（[#642](https://github.com/treflebonbon/dotfiles/issues/642)、[#643](https://github.com/treflebonbon/dotfiles/issues/643)）、pin を 0.4.2 へ一時的に戻した。TypeScript への移植（[#644](https://github.com/treflebonbon/dotfiles/issues/644)）が済むまで 0.4.3 以降は採用しない。
