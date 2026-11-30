@@ -241,6 +241,7 @@ Gemini / Antigravity 側の公式 CLI は `agy`（Antigravity CLI）。install �
 ## 判断（2026-11-30、`/grill-with-docs` の合意）
 
 - 論点を 2 本に分ける。A: Google ツール、B: AI CLI 3 種の配布経路。`gwq` は Google と無関係で対象外。
-- A: `gws` は未使用のため devShell から外した。公式 `gwscli` は公式 install script で手動導入し、dotfiles では管理しない（配布 URL に版がなく、チェックサムの公式手段がない）。Nix 管理への移行は、版付き・チェックサム付き配布が出てから。`agy` は人が直接起動するか skill 同期だけで使う。
-- B: 切り替えを見送り、llm-agents 経由を維持する。動機（鮮度・ビルド負荷）は 2026-11-30 時点で解消している（公式 npm の Claude Code 2.1.332、公式 release の Codex 0.172.0 がいずれも pin と同じ。Codex の closure は 723 MiB）。再検討の条件は `runtime/ai-runtimes.md` の「Google Workspace CLI（gwscli）と AI CLI 配布経路の判断」に記録した。
+- A: `gws` は未使用のため devShell から外した。公式 `gwscli` は公式 install script で手動導入し（更新も再実行のみ。同梱 skill が必要なら APM の追加候補として扱い、直接配置しない）、dotfiles では管理しない（配布 URL に版がなく、チェックサムの公式手段がない）。Nix 管理への移行は、版付き・チェックサム付き配布が出てから。`agy` は人が直接起動するか skill 同期だけで使う。
+- B: 切り替えを見送り、llm-agents 経由を維持する。動機（鮮度・ビルド負荷）は 2026-11-30 時点で解消している（公式 npm の Claude Code 2.1.332、公式 release の Codex 0.172.0 がいずれも pin と同じ。Codex の closure は 723 MiB）。公式配布へ切り替えると Nix の hash pin、品質 floor の assert、3 system 評価を失う。
+- B の再検討条件（更新作業のたびに確認する）: (1) 公式の最新版が llm-agents の snapshot より 7 日以上先行している。(2) セキュリティ修正が公式にだけあり snapshot にない。(3) Codex の closure が 1.5 GiB を超える、または全 Bats がビルド負荷でタイムアウトする。数値は今日の実測（差 0 日、723 MiB）と 11-26 の問題値（2.8 GiB）の間に置いた。
 - ADR にはしない（元に戻すコストが小さい）。`GLOSSARY.md` への追加用語もない。

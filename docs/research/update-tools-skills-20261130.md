@@ -19,12 +19,11 @@
 
 - `tests/impeccable-engine.bats`、`tests/apm-runtime.bats`、`tests/nix-devshell.bats` は成功。`apm-runtime.bats` の期待値（Impeccable の commit・content hash、`orchestration` の content hash）と `impeccable-engine.bats` の版は新 lock に合わせた。`restore-tui.patch` は歴史的 commit に固定されたままで変更していない。
 - 旧版 `2.1.330` / `0.170.0` / `1.0.114` / `1.5.14` / `0cde397` の固定値が tests・runtime・scripts に残っていないことを grep で確認した。
-- Advisor の内部構造の再検証（Claude Code pin が変わった回の義務）は、binary の `strings` 解析を今回は行っていない。管理値は generic alias のままで、構造の変化は未確認。
+- Advisor の再検証（Claude Code pin 2.1.330 → 2.1.332）を、PR レビューの指摘を受けて公開 `.claude-wrapped` の `strings` / バイト検索で実施した。確認済み: kill switch（`CLAUDE_CODE_DISABLE_ADVISOR_TOOL` 4件）、experimental env var（4件）、`tengu_sage_compass2`（2件）、候補 `["fable","opus","sonnet"]`。構造は 2.1.327 から変化しており、kill switch に provider 判定が加わり、rank 比較は catalog の runtime 行の `advisor_capability_rank` を優先し、無ければ compile 済み `advisor_rank` を使う。compile 済みの rank は `claude-sonnet-5-5` が 6、`claude-opus-5-5` が 7、`claude-fable-5-2` が 10。比較式は `base.api <= advisor.api` の形で、Sonnet 主モデルに Opus advisor は受理される側と読める［推論: runtime 行の値はオフラインで確認できない］。実 advisor 呼出しは未確認。
 
 ## 補足（レビュー指摘と全 Bats の結果）
 
 - APM lock では `animated-arch-diagram` と `find-skills` の floating `resolved_commit` も進んだが、選択内容の `content_hash` は不変。`flake.lock` では `llm-agents` の更新に伴い `nixpkgs`・`treefmt-nix` の推移的 input も進んだ（`nix flake update llm-agents` の結果）。
-- Claude Code の pin が 2.1.330 → 2.1.332 に変わったため、`runtime/ai-runtimes.md` の Advisor 節が求める binary 再検証が発生する。今回は未実施で、構造の変化は未確認。
 - 初回の全 Bats（837件）は成功805・失敗7・スキップ25だった。内訳は次のとおり。
   - `cloudflare-cli.bats` の3件は、live 環境の PATH 上にある旧 rc.1 を呼んだため。新 package を PATH に置くと全件成功する。配備後に解消する。
   - `ai-quality-floor.bats` と `sprites-cli.bats` の4件は、新 snapshot が追加した input の取得メッセージ（`unpacking ...`）が `nix eval --json` の出力に混ざったため。`--quiet` を追加して解消した。
