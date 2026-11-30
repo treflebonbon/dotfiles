@@ -2525,24 +2525,6 @@ dependencies:
     .claude/skills/shadcn/scripts/showcase-coverage.mjs: sha256:fb593e0806414d23b51354a46881f0b2873afc226bda0926a22f83cbd60af2fa
   content_hash: sha256:e976181d1ffe560455eb3c7bd83cec5f111a23b32128c20718fd0db6e071fb2d
 - repo_url: stablyai/orca
-  name: computer-use
-  host: github.com
-  resolved_commit: 1bd67185489c66a9e0d841e0134727f171a33764
-  resolved_ref: 1bd67185489c66a9e0d841e0134727f171a33764
-  version: unknown
-  virtual_path: skills/computer-use
-  is_virtual: true
-  package_type: claude_skill
-  deployed_files:
-  - .agents/skills/computer-use
-  - .agents/skills/computer-use/SKILL.md
-  - .claude/skills/computer-use
-  - .claude/skills/computer-use/SKILL.md
-  deployed_file_hashes:
-    .agents/skills/computer-use/SKILL.md: sha256:2839933fd35216845461466403e6061488005f6df57126d0cd0f769ea45753f3
-    .claude/skills/computer-use/SKILL.md: sha256:2839933fd35216845461466403e6061488005f6df57126d0cd0f769ea45753f3
-  content_hash: sha256:1130dcb48ca8c1cf00e1c15242e95f0141cad5299b9fc2ebbcd2779c8c2f3194
-- repo_url: stablyai/orca
   name: orca-cli
   host: github.com
   resolved_commit: ed149abb125c1c3a5c8d1a9bb94e325054eeb9d0
@@ -2563,7 +2545,7 @@ dependencies:
 - repo_url: stablyai/orca
   name: orchestration
   host: github.com
-  resolved_commit: 303cb6302da8b755878fea4fe6d9fadcad0e39d5
+  resolved_commit: 88fe7610f3add0ed253cbc30a3c80f03c50fb19e
   version: unknown
   virtual_path: skills/orchestration
   is_virtual: true
@@ -3568,24 +3550,6 @@ deployments:
   - vercel-labs/agent-skills/skills/composition-patterns
   active_owner: vercel-labs/agent-skills/skills/composition-patterns
   content_hash: sha256:74c54038a6c554c748fe31cec673b80861b5d920b7553cf78cdf10d18b4b759b
-- kind: project-relative
-  target: claude
-  value: .claude/skills/computer-use
-  runtime: null
-  scope: project
-  owners:
-  - stablyai/orca/skills/computer-use
-  active_owner: stablyai/orca/skills/computer-use
-  content_hash: null
-- kind: project-relative
-  target: claude
-  value: .claude/skills/computer-use/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - stablyai/orca/skills/computer-use
-  active_owner: stablyai/orca/skills/computer-use
-  content_hash: sha256:2839933fd35216845461466403e6061488005f6df57126d0cd0f769ea45753f3
 - kind: project-relative
   target: claude
   value: .claude/skills/diagnosing-bugs
@@ -10471,24 +10435,6 @@ deployments:
   - vercel-labs/agent-skills/skills/composition-patterns
   active_owner: vercel-labs/agent-skills/skills/composition-patterns
   content_hash: sha256:74c54038a6c554c748fe31cec673b80861b5d920b7553cf78cdf10d18b4b759b
-- kind: project-relative
-  target: codex
-  value: .agents/skills/computer-use
-  runtime: null
-  scope: project
-  owners:
-  - stablyai/orca/skills/computer-use
-  active_owner: stablyai/orca/skills/computer-use
-  content_hash: null
-- kind: project-relative
-  target: codex
-  value: .agents/skills/computer-use/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - stablyai/orca/skills/computer-use
-  active_owner: stablyai/orca/skills/computer-use
-  content_hash: sha256:2839933fd35216845461466403e6061488005f6df57126d0cd0f769ea45753f3
 - kind: project-relative
   target: codex
   value: .agents/skills/diagnosing-bugs
