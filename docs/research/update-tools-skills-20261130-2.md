@@ -6,7 +6,7 @@
 
 | 更新単位 | 判断 | 根拠 |
 | --- | --- | --- |
-| 公開 plugin | 採用 | [v0.4.3](https://github.com/treflebonbon/skills/releases/tag/v0.4.3)（commit `249e067`、2026-11-30T09:45Z 公開）へ pin を更新。tree `f5413a2`、NAR `sha256-o6Cy+nNF…`（`nix flake prefetch` で取得）、532 files（Git tree の blob 数。同じ方法で旧 tree が 458 と一致することを確認）、plugin.json の version 0.4.3 を照合。ADR-0082 の現行 pin と `runtime/skill-harness.md` の移行手順リンクを 0.4.3 に更新。 |
+| 公開 plugin | 採用 | [v0.4.4](https://github.com/treflebonbon/skills/releases/tag/v0.4.4)（commit `9ae87df`、2026-11-30T10:52Z 公開。作業中に 0.4.3 から更新）へ pin を更新。変更は Sprites 日次 recipe の置換のみ。tree `eeca4a3`、NAR `sha256-kK7wHJW+…`（`nix flake prefetch`）、533 files（Git tree の blob 数。同じ方法で旧 tree 458 の一致を確認済み）、plugin.json の version 0.4.4 を照合。ADR-0082 の現行 pin と `runtime/skill-harness.md` の移行手順リンクも更新。 |
 | 通常 APM | 採用（lock のみ） | 隔離 runtime で native 生成（APM 0.35.0 一致）、frozen 前後の lock SHA-256 不変、`apm audit --ci` 10件成功。変化は `orchestration` と `find-skills` の floating `resolved_commit` のみで、`content_hash` と配備 file は不変。 |
 | AI snapshot | 見送り | `llm-agents` の HEAD は `e9bd839` に進んだが、Claude Code 2.1.332・Codex 0.172.0・Copilot CLI 1.0.117・Antigravity CLI 1.5.20・Herdr 0.9.5・code-review-graph 2.4.0 は現行と同一。版が動かない更新は採らない。 |
 | Cloudflare CLI | 採用 | 同日、`min-release-age` を 7 → 3 日へ変更（`0bb6088`）したため、`cf@1.0.0-rc.6`（2026-11-25T16:40Z 公開、満3日以上）を採用。rc.2 → rc.6。install script 無効で npm lock を再生成し（mirror の `npm.flatt.tech` へ書き換わった `resolved` は `registry.npmjs.org` へ戻した）、`npmDepsHash` を更新して package の build に成功。新 package を PATH に置いた `cloudflare-cli.bats`・`cloudflare-inspect.bats`・`cloudflare-d1.bats` は全56件成功（既存7操作の schema・固定 endpoint を含む）。helper の版期待値も rc.6 に更新。 |
