@@ -13,11 +13,11 @@ copy_codex_skills_retirement_inputs() {
 
 create_codex_skills_verifier_source() {
   local source="$1" name
-  mkdir -p "$source/bin" "$source/lib/python/treflebonbon_skills"
+  mkdir -p "$source/bin" "$source/lib/bun"
   for name in git-push-topic git-push-reviewed gh-review-thread orca-send codex-reviewer; do
     printf '#!/usr/bin/env bash\nexit 0\n' >"$source/bin/$name"
     chmod 755 "$source/bin/$name"
   done
-  printf 'fixture module\n' >"$source/lib/python/treflebonbon_skills/devshell_environment.py"
-  chmod 644 "$source/lib/python/treflebonbon_skills/devshell_environment.py"
+  printf 'fixture module\n' >"$source/lib/bun/devshell-environment.ts"
+  chmod 644 "$source/lib/bun/devshell-environment.ts"
 }

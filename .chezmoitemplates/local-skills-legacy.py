@@ -219,7 +219,7 @@ def verified_plugin_state(source_root, encoded_managed, encoded_plugin):
         path = source / "bin" / name
         if not canonical_file(path) or not path.stat(follow_symlinks=False).st_mode & 0o111:
             raise ValueError(f"pinned global CLI がありません: {path}")
-    module = source / "lib/python/treflebonbon_skills/devshell_environment.py"
+    module = source / "lib/bun/devshell-environment.ts"
     if not canonical_file(module, 0o644):
         raise ValueError(f"pinned global CLI module がありません: {module}")
 

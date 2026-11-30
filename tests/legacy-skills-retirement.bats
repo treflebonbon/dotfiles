@@ -65,13 +65,13 @@ install_old_dogfood_copy() {
 @test "an unavailable current global CLI or required module holds legacy copies" {
   local target="$SKILL_HOME/.agents/skills/dogfood"
   install_old_dogfood_copy "$target"
-  rm "$RETIREMENT_SOURCE/lib/python/treflebonbon_skills/devshell_environment.py"
+  rm "$RETIREMENT_SOURCE/lib/bun/devshell-environment.ts"
 
   run run_skill_retirement
 
   [ "$status" -ne 0 ]
   [ -d "$target" ]
-  [[ "$output" == *'devshell_environment.py'* ]]
+  [[ "$output" == *'devshell-environment.ts'* ]]
 }
 
 @test "retirement holds known copies when safe dirfd operations are unavailable" {
