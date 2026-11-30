@@ -2053,6 +2053,43 @@ class VerifyCheckoutTests(unittest.TestCase):
             config["marketplaces"]["treflebonbon"]["source"], str(stale)
         )
 
+    def test_codex_sync_restores_the_drifted_registration_when_replacement_fails(
+        self,
+    ) -> None:
+        env, codex_home, new_source, stale = self.drifted_codex_fixture("a" * 40, True)
+        (codex_home / "mock-fail-marketplace-source").write_text(str(new_source))
+        with patch.dict(os.environ, env):
+            with self.assertRaises(sync_skills_plugin.PluginCliError):
+                sync_skills_plugin.sync_codex(
+                    self.root, new_source, self.pin, codex_home, None
+                )
+        config = tomllib.loads((codex_home / "config.toml").read_text())
+        self.assertEqual(
+            config["marketplaces"]["treflebonbon"]["source"], str(stale)
+        )
+
+    def test_codex_sync_rejects_a_symlinked_or_misnamed_snapshot_registration(
+        self,
+    ) -> None:
+        env, codex_home, new_source, stale = self.drifted_codex_fixture(
+            "b" * 40, True
+        )
+        misnamed = stale.parent / "not-a-revision"
+        stale.rename(misnamed)
+        link = stale.parent / ("c" * 40)
+        link.symlink_to(misnamed)
+        for registered in (misnamed, link):
+            (codex_home / "config.toml").write_text(
+                '[marketplaces.treflebonbon]\nsource_type = "local"\nsource = "'
+                + str(registered)
+                + '"\n'
+            )
+            with patch.dict(os.environ, env):
+                with self.assertRaises(sync_skills_plugin.PluginCliError):
+                    sync_skills_plugin.sync_codex(
+                        self.root, new_source, self.pin, codex_home, None
+                    )
+
     def make_mock_agy(self) -> Path:
         agy_bin = self.temporary / "agy-bin"
         agy_bin.mkdir()

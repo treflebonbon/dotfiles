@@ -1146,6 +1146,8 @@ def managed_marketplace_snapshot(source: str | None) -> Path | None:
     root = cache_root().parent / "marketplaces"
     if path.parent != root or not re.fullmatch(r"[0-9a-f]{40}", path.name):
         return None
+    if root.is_symlink() or path.is_symlink():
+        return None
     return path
 
 
