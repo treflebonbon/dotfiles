@@ -452,3 +452,23 @@ NIX
   [ "$status" -eq 2 ]
   [[ "$output" == *'usage: devshell-env'* ]]
 }
+
+@test "dotenv closes quoted values that end in an escaped backslash and rejects a split assignment" {
+  printf 'DQ="trail\\\\"\nSQ='"'"'trail\\\\'"'"'\nNEXT=ok\n' >"$FIXTURE/worktree/.env"
+  run with_env sh -c 'printf "%s|%s|%s" "$DQ" "$SQ" "$NEXT"'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'trail\\|trail\|ok'* || "$output" == *'trail\|trail\|ok'* ]]
+  printf 'FOO\n=value\n' >"$FIXTURE/worktree/.env"
+  run with_env touch launched
+  [ "$status" -ne 0 ]
+  [ ! -e "$FIXTURE/worktree/launched" ]
+  [[ "$output" == *'invalid root .env at line 2'* ]]
+}
+
+@test "the launcher's own variable names never replace the caller's exported values" {
+  run env lib=caller-lib self=caller-self glue=caller-glue helper=caller-helper HOME="$FIXTURE/home" XDG_STATE_HOME="$FIXTURE/state" \
+    PATH="$FIXTURE/bin:$PATH" bash -c 'cd "$1"; shift; exec "$@"' _ "$FIXTURE/worktree" "$CLI" with-env -- \
+    sh -c 'printf "%s|%s|%s|%s" "$lib" "$self" "$glue" "$helper"'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'caller-lib|caller-self|caller-glue|caller-helper'* ]]
+}

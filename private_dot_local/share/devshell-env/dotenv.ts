@@ -34,7 +34,7 @@ const ESCAPES: Record<string, string> = {
 
 // python-dotenv の文法: `export` 接頭辞、単一・二重引用符（複数行可）、行末コメント、値なしの bare key。
 const LINE =
-  /\s*(?:export\s+)?(?:'(?<quotedKey>[^']*)'|(?<plainKey>[^=#\s]+))\s*(?:(?<equals>=)[^\S\r\n]*(?:'(?<single>(?:\\'|[^'])*)'|"(?<double>(?:\\"|[^"])*)"|(?!['"])(?<bare>(?:[^\r\n#]|(?<=\S)#)*))?)?[^\S\r\n]*(?:#[^\r\n]*)?(?:\r\n|\n|\r|$)/uy;
+  /[^\S\r\n]*(?:export[^\S\r\n]+)?(?:'(?<quotedKey>[^']*)'|(?<plainKey>[^=#\s]+))[^\S\r\n]*(?:(?<equals>=)[^\S\r\n]*(?:'(?<single>(?:\\[\s\S]|[^'\\])*)'|"(?<double>(?:\\[\s\S]|[^"\\])*)"|(?!['"])(?<bare>(?:[^\r\n#]|(?<=\S)#)*))?)?[^\S\r\n]*(?:#[^\r\n]*)?(?:\r\n|\n|\r|$)/uy;
 
 const BLANK = /[^\S\r\n]*(?:#[^\r\n]*)?(?:\r\n|\n|\r|$)/uy;
 const NEWLINE = /\r\n|\n|\r/gu;
@@ -113,10 +113,11 @@ export const readRootDotenv = (root: string): string | null => {
   }
   let descriptor: number | undefined;
   try {
+    const physicalRoot = realpathSync(root);
     const target = realpathSync(file);
-    if (!target.startsWith(root + path.sep)) {
+    if (!target.startsWith(physicalRoot + path.sep)) {
       throw new DotenvError(
-        target === root
+        target === physicalRoot
           ? "root .env must be a regular file"
           : "root .env must stay inside the current worktree"
       );

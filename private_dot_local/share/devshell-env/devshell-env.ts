@@ -61,12 +61,12 @@ const FILTERED = [
 
 // 固定版の runner は起動前に環境を変える（DO_NOT_TRACK、BUN_*、NODE_* など）。
 // wrapper が fd 3 に渡す起動元の環境へ戻し、dotenv の展開と exec 差分の基準を旧版と揃える。
-const restoreCallerEnvironment = () => {
+const restoreCallerEnvironment = (): Environment | null => {
   let bytes: Buffer;
   try {
     bytes = readFileSync(3);
   } catch {
-    return;
+    return null;
   }
   const entries = environmentModule
     .decodeSurrogateEscape(bytes)
@@ -75,12 +75,17 @@ const restoreCallerEnvironment = () => {
   for (const key of Object.keys(process.env)) {
     Reflect.deleteProperty(process.env, key);
   }
+  // process.env への代入は不対サロゲート（非 UTF-8 の値）を U+FFFD に変えるため、正確な値はこの辞書で持つ。
+  const exact: Environment = {};
   for (const entry of entries) {
     const separator = entry.indexOf("=");
     if (separator > 0) {
-      process.env[entry.slice(0, separator)] = entry.slice(separator + 1);
+      const name = entry.slice(0, separator);
+      exact[name] = entry.slice(separator + 1);
+      process.env[name] = exact[name];
     }
   }
+  return exact;
 };
 
 const withEnv = async (): Promise<number> => {
@@ -99,8 +104,9 @@ const withEnv = async (): Promise<number> => {
       "usage: devshell-env with-env [--prepared] -- command [args...]"
     );
   }
-  restoreCallerEnvironment();
-  const inherited: Environment = { ...process.env };
+  const inherited: Environment = restoreCallerEnvironment() ?? {
+    ...process.env,
+  };
   const repo = Repository.discover(process.cwd(), { allowGitfile: true });
   let prepared: Environment;
   if (reusePrepared) {
