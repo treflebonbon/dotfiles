@@ -1996,6 +1996,63 @@ class VerifyCheckoutTests(unittest.TestCase):
                 str(new_source.resolve()),
             )
 
+    def drifted_codex_fixture(self, registered_name: str, managed: bool):
+        cli = self.make_mock_codex()
+        home = self.temporary / "home"
+        codex_home = home / "codex"
+        codex_home.mkdir(parents=True)
+        new_source = sync_skills_plugin.ensure_marketplace_source(
+            self.root, self.pin, self.temporary / "new-marketplaces"
+        )
+        parent = (
+            home / ".cache/treflebonbon-skills/marketplaces"
+            if managed
+            else self.temporary / "elsewhere"
+        )
+        parent.mkdir(parents=True)
+        stale = parent / registered_name
+        shutil.copytree(new_source, stale)
+        env = {
+            "PATH": f"{cli.parent}:{os.environ['PATH']}",
+            "HOME": str(home),
+            "CODEX_HOME": str(codex_home),
+        }
+        with patch.dict(os.environ, env):
+            sync_skills_plugin.run_cli(
+                "codex",
+                ["plugin", "marketplace", "add", str(stale), "--json"],
+                "fixture registration",
+                env=os.environ.copy(),
+                executable=cli,
+            )
+        return env, codex_home, new_source, stale
+
+    def test_codex_sync_replaces_a_drifted_managed_snapshot_registration(self) -> None:
+        env, codex_home, new_source, _ = self.drifted_codex_fixture("a" * 40, True)
+        with patch.dict(os.environ, env):
+            sync_skills_plugin.sync_codex(
+                self.root, new_source, self.pin, codex_home, None
+            )
+        config = tomllib.loads((codex_home / "config.toml").read_text())
+        self.assertEqual(
+            config["marketplaces"]["treflebonbon"]["source"],
+            str(new_source.resolve()),
+        )
+
+    def test_codex_sync_keeps_a_foreign_registration_without_a_receipt(self) -> None:
+        env, codex_home, new_source, stale = self.drifted_codex_fixture(
+            "a" * 40, False
+        )
+        with patch.dict(os.environ, env):
+            with self.assertRaises(sync_skills_plugin.PluginCliError):
+                sync_skills_plugin.sync_codex(
+                    self.root, new_source, self.pin, codex_home, None
+                )
+        config = tomllib.loads((codex_home / "config.toml").read_text())
+        self.assertEqual(
+            config["marketplaces"]["treflebonbon"]["source"], str(stale)
+        )
+
     def make_mock_agy(self) -> Path:
         agy_bin = self.temporary / "agy-bin"
         agy_bin.mkdir()
