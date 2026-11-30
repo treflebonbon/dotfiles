@@ -6,7 +6,7 @@ setup() {
 }
 
 evaluate_floor() {
-  run nix eval --json --impure --no-write-lock-file \
+  run nix eval --json --impure --no-write-lock-file --quiet \
     --option use-xdg-base-directories true \
     --file "$PROJECT_ROOT/tests/helpers/ai-quality-floor.nix" \
     --apply "floor: floor { tool = \"$1\"; metadata = $2; }"

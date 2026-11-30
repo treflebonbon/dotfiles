@@ -21,6 +21,15 @@
 - 旧版 `2.1.330` / `0.170.0` / `1.0.114` / `1.5.14` / `0cde397` の固定値が tests・runtime・scripts に残っていないことを grep で確認した。
 - Advisor の内部構造の再検証（Claude Code pin が変わった回の義務）は、binary の `strings` 解析を今回は行っていない。管理値は generic alias のままで、構造の変化は未確認。
 
+## 補足（レビュー指摘と全 Bats の結果）
+
+- APM lock では `animated-arch-diagram` と `find-skills` の floating `resolved_commit` も進んだが、選択内容の `content_hash` は不変。`flake.lock` では `llm-agents` の更新に伴い `nixpkgs`・`treefmt-nix` の推移的 input も進んだ（`nix flake update llm-agents` の結果）。
+- Claude Code の pin が 2.1.330 → 2.1.332 に変わったため、`runtime/ai-runtimes.md` の Advisor 節が求める binary 再検証が発生する。今回は未実施で、構造の変化は未確認。
+- 初回の全 Bats（837件）は成功805・失敗7・スキップ25だった。内訳は次のとおり。
+  - `cloudflare-cli.bats` の3件は、live 環境の PATH 上にある旧 rc.1 を呼んだため。新 package を PATH に置くと全件成功する。配備後に解消する。
+  - `ai-quality-floor.bats` と `sprites-cli.bats` の4件は、新 snapshot が追加した input の取得メッセージ（`unpacking ...`）が `nix eval --json` の出力に混ざったため。`--quiet` を追加して解消した。
+  - `ai-quality-floor.bats` の Codex 一致判定は、Codex 0.172.0 が `cargoDeps` を null にして `cargoArtifacts`（crane）へ移ったため、比較対象を `cargoArtifacts` に変更した。
+
 ## 別途の調査
 
-「Google の公式 CLI/MCP を理由とする第三者ツール制限」と「Claude / Codex / Antigravity を llm-agents 経由から公式配布へ移す是非」は、本更新の範囲外。[tool-distribution-official-vs-llm-agents-20261130.md](tool-distribution-official-vs-llm-agents-20261130.md) に調査を分離し、判断は別途行う。
+「Google の公式 CLI/MCP を理由とする第三者ツール制限」と「Claude / Codex / Antigravity を llm-agents 経由から公式配布へ移す是非」は、本更新の範囲外。[tool-distribution-official-vs-llm-agents-20261130.md](tool-distribution-official-vs-llm-agents-20261130.md) に調査を分離した。判断は未実施で、後続の `/grill-with-docs` で行う。
