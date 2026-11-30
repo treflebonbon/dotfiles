@@ -17,7 +17,7 @@ flake devShell は、リポジトリ編集用の `./flake.nix` と、汎用ラ�
 
 ## Skill 配布経路の選択
 
-- 10件の Agent Skill と共用 CLI・browser 資産の正本は公開 `treflebonbon/skills`。dotfiles の固定 pin は `private_dot_config/nix-devshell/skills-plugin.json`、導入確認は `sync-skills-plugin` が担う。
+- Agent Skill と共用 CLI・browser 資産の正本は公開 `treflebonbon/skills`。dotfiles の固定 pin は `private_dot_config/nix-devshell/skills-plugin.json`、導入確認は `sync-skills-plugin` が担う。
 - 第三者 skill は `apm.yml` / `apm.lock.yaml` から別途導入し、独自 dependency resolver や payload の dotfiles 内コピーは作らない。hook を含む別の Claude plugin は `private_dot_claude/settings.json.tmpl` の `enabledPlugins` で管理する。
 - dotfiles は固定版の選択、runtime ごとの公式導入・設定、Nix / 端末固有の配線、移行前コピーの安全な撤去を所有する。契約と復旧は [ADR-0082](docs/adr/0082-extract-local-skills-to-public-repository.md) と `runtime/skill-harness.md` を読む。
 
@@ -35,4 +35,4 @@ GitHub Issues（`gh` CLI）。外部 PR は triage 対象外。See `docs/agents/
 
 ### Domain docs
 
-Single-context（`GLOSSARY.md` は必要になり次第 lazy に作成、`docs/adr/` は意思決定記録の唯一の置き場）。`runtime/` は別レイヤー（home-wide 配備の ambient 環境知識のみ、決定記録は持たない）。See `docs/agents/domain.md`.
+Single-context（用語集は root の `GLOSSARY.md`、`docs/adr/` は意思決定記録の唯一の置き場）。`runtime/` は別レイヤー（home-wide 配備の ambient 環境知識のみ、決定記録は持たない）。See `docs/agents/domain.md`.
