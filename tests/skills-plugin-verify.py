@@ -2090,6 +2090,24 @@ class VerifyCheckoutTests(unittest.TestCase):
                         self.root, new_source, self.pin, codex_home, None
                     )
 
+    def test_codex_sync_rejects_a_snapshot_registration_behind_a_symlinked_ancestor(
+        self,
+    ) -> None:
+        env, codex_home, new_source, stale = self.drifted_codex_fixture("d" * 40, True)
+        managed = Path(env["HOME"]) / ".cache/treflebonbon-skills"
+        real = self.temporary / "real-cache"
+        managed.rename(real)
+        managed.symlink_to(real)
+        with patch.dict(os.environ, env):
+            with self.assertRaises(sync_skills_plugin.PluginCliError):
+                sync_skills_plugin.sync_codex(
+                    self.root, new_source, self.pin, codex_home, None
+                )
+        config = tomllib.loads((codex_home / "config.toml").read_text())
+        self.assertEqual(
+            config["marketplaces"]["treflebonbon"]["source"], str(stale)
+        )
+
     def make_mock_agy(self) -> Path:
         agy_bin = self.temporary / "agy-bin"
         agy_bin.mkdir()
