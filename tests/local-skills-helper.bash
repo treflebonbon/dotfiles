@@ -68,7 +68,7 @@ setup_retirement_verifier_mocks() {
   SYNC_LOG="$BATS_TEST_TMPDIR/sync.log"
   mkdir -p \
     "$RETIREMENT_SOURCE/bin" \
-    "$RETIREMENT_SOURCE/lib/python/treflebonbon_skills" \
+    "$RETIREMENT_SOURCE/lib/bun" \
     "$SKILL_HOME/.codex" \
     "$BATS_TEST_TMPDIR/custom-codex" \
     "$BATS_TEST_TMPDIR/bin"
@@ -77,8 +77,8 @@ setup_retirement_verifier_mocks() {
     printf '#!/usr/bin/env bash\nexit 0\n' >"$RETIREMENT_SOURCE/bin/$name"
     chmod 755 "$RETIREMENT_SOURCE/bin/$name"
   done
-  printf 'verified module\n' >"$RETIREMENT_SOURCE/lib/python/treflebonbon_skills/devshell_environment.py"
-  chmod 644 "$RETIREMENT_SOURCE/lib/python/treflebonbon_skills/devshell_environment.py"
+  printf 'verified module\n' >"$RETIREMENT_SOURCE/lib/bun/devshell-environment.ts"
+  chmod 644 "$RETIREMENT_SOURCE/lib/bun/devshell-environment.ts"
   export CODEX_HOME="$BATS_TEST_TMPDIR/custom-codex"
   python3 - "$PROJECT_ROOT/private_dot_config/nix-devshell/skills-plugin.json" \
     "$RETIREMENT_SOURCE" "$SKILL_HOME/.codex" "$CODEX_HOME" \
