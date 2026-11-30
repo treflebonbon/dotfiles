@@ -208,6 +208,19 @@ Gemini / Antigravity 側の公式 CLI は `agy`（Antigravity CLI）。install �
 | `private_dot_local/bin/executable_sync-skills-plugin:942-1299`（`agy` の探索・同期） | `resolve_cli("agy")` で CLI を解決 | `agy` の場所が変わる場合に確認 |
 | 設定配備（`private_dot_claude/settings.json.tmpl`、`private_dot_config/codex/`） | 自動更新抑止の設定なし | 抑止設定の追加が必要 |
 
+## 追加検証（2026-11-30、blog 原文と Addendum 原文）
+
+ユーザーが示した blog を `curl` で取得した生 HTML と、`https://workspace.google.com/terms/ai-tools`（Last modified: November 24, 2026）、`https://developers.google.com/workspace/guides/workspace-cli` の生 HTML から本文を抽出して確認した（WebFetch の要約は使っていない）。
+
+- [確認済み] 公式 CLI の実体名は `gwscli`。「`gwscli` is the official Google Workspace command-line interface. The `gws` command-line tool on GitHub is a separate, community-maintained project. If you're using `gws`, we encourage you to migrate to `gwscli`.」配布は `curl -fsSL https://dl.google.com/workspace-cli/install.sh | bash`（`~/.local/bin`、`GWSCLI_INSTALL_DIR` で変更）。Linux / macOS / Windows の x86_64 / ARM64。1.2 節の記述と一致する。
+- [確認済み] blog は「Starting today」と書く。Addendum の Last modified が 2026-11-24 であることは 1.2 節の GA 日と整合する。blog 自体の投稿日付は HTML から直接取り出せていない [未確認]。
+- [確認済み] blog: 「AI agents or similar access tools must use Workspace MCP servers or the Workspace CLI to access Workspace data, rather than calling Workspace REST APIs directly. Technical enforcement begins on February 1, 2027.」Scaled tier は 2027-04-01 から利用量課金（無料枠超過分のみ）。「If no action is taken, your projects may be throttled to the published usage quotas.」
+- [確認済み・重要] **Addendum 本文は blog より狭い**。追加条項 1 は「The GWS Access Tool must use a Google MCP where the GWS Access Tool is or is driven by an AI Agent, an AI Harness or an AI model...」と **MCP だけ**を挙げ、CLI を許容経路としていない。blog は MCP と CLI の両方を挙げる。両者の食い違いは未解消 [未確認: どちらが優先されるか]。
+- [確認済み] Addendum の定義: 「GWS Access Point」に「command line interface」が含まれる。「GWS Access Tool」は「any AI Agent, AI Harness, software, application...」。「AI Harness」は「software layer that can deploy an AI Agent, invoke tools or APIs」。「Third-Party Access Tool」は第三者提供、または第三者の AI Harness 経由で実行されるもの。
+- [推論] Claude Code や Codex のような AI harness が `gws` を駆動する利用は、上の定義では「AI Harness に駆動される GWS Access Tool」に当たりうる。`gws` が REST を直接呼ぶなら、条項 1 の要件を満たさない可能性が高い。人が手で実行する `gws` は、定義上は対象外と読めるが確定できない。
+- [確認済み] 制限・停止の条件は限定的。条項 3「if Google reasonably believes that the GWS Access Tool has engaged in any of the activities in subsections (a) through (g)」に限り、アクセスの制限・削除や停止ができる。(a)-(g) は、利用者データの規定外の保存・処理、Google Technical Information の30日超の保存、同情報の目的外処理、切断後の保持、scraping・systematic probing、モデル訓練・評価データ作成・蒸留、類似製品の開発。ほかに「obfuscate ... to circumvent this requirement」を禁じる。**MCP 要件への単なる違反が停止条件として列挙されている記述は見つからなかった。** quota 面では Standard tier の上限へのスロットルが明記されている。
+- 結論の訂正: 1.3 節の「BAN は確認できない」は維持する。ただし「AI harness が駆動する `gws`」は規約違反になりうる利用形態であり、技術的強制（2027-02-01）で quota 制限を受ける。`gwq` は無関係。
+
 ## 論点
 
 1. 前提の再確認: ユーザーが言う「BAN」は、(a) 2027-02-01 の Workspace AI Tools Addendum、(b) Antigravity 規約のアカウント停止、のどちらを指すか。一次情報で確認できた範囲では、`gws` は「BAN」ではなく「公式 `gwscli` への移行が推奨され、AI 駆動で REST 直叩きなら 2027-02-01 以降 quota 制限」である。
