@@ -1,11 +1,16 @@
 {
   "permissions": {
-    "allow": ["Skill", "Bash(cloudflare-inspect:*)", "Bash(gcloud-inspect:*)"],
+    "allow": [
+      "Skill",
+      "Bash(cloudflare-inspect:*)",
+      "Bash(gcloud-inspect:*)",
+      "Bash(aws --version)",
+      "Bash(aws sts get-caller-identity)"
+    ],
     "ask": [
       "Bash(cloudflare-inspect --reviewed:*)",
       "Bash(gcloud-inspect --reviewed:*)",
-      "Bash(gh api:*)",
-      "Bash(aws:*)"
+      "Bash(gh api:*)"
     ],
     "deny": [
       "Read(**/.env*)",
