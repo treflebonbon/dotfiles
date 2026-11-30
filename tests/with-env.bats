@@ -382,3 +382,29 @@ EOF
   [ ! -e "$FIXTURE/worktree/launched" ]
   [[ "$output" == *'invalid root .env at line 3'* && "$output" != *dummy* ]]
 }
+
+@test "dotenv keeps a hash that is not preceded by whitespace and strips real trailing comments" {
+  cat >"$FIXTURE/worktree/.env" <<'DOTENV'
+TOKEN=abc#def
+URL=https://example.test/#fragment
+SPACED=value # comment
+QUOTED="kept # inside" # comment
+DOTENV
+  run with_env sh -c 'printf "%s|%s|%s|%s" "$TOKEN" "$URL" "$SPACED" "$QUOTED"'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'abc#def|https://example.test/#fragment|value|kept # inside'* ]]
+}
+
+@test "environment names that match the launcher's own variables never change which command runs" {
+  cat >"$FIXTURE/bin/nix" <<'NIX'
+#!/bin/sh
+printf 'export argv=project-value\n'
+printf 'export env_args=project-value\n'
+printf 'export fields=project-value\n'
+printf 'export __dse_argv=project-value\n'
+NIX
+  printf 'index=from-dotenv\n' >"$FIXTURE/worktree/.env"
+  run with_env sh -c 'printf "%s|%s|%s|%s|%s" "$argv" "$env_args" "$fields" "$__dse_argv" "$index"'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'project-value|project-value|project-value|project-value|from-dotenv'* ]]
+}

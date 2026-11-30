@@ -64,36 +64,45 @@ fi
 
 # exec frame には .env の値が入るため、一時ファイルを経由せずプロセス置換で受け取る。
 # 末尾に glue の終了状態を足し、失敗時は対象を起動せず同じ状態で終了する。
-mapfile -d '' -t fields < <(
-  status=0
-  run_glue "$@" || status=$?
-  printf '%s\0' "$status"
+# 以降の内部変数は __dse_ 接頭辞を使い、同名の環境変数は export せず env に回して衝突を避ける。
+mapfile -d '' -t __dse_fields < <(
+  __dse_status=0
+  run_glue "$@" || __dse_status=$?
+  printf '%s\0' "$__dse_status"
 )
-status="${fields[-1]}"
-unset 'fields[-1]'
-if ((status != 0)); then
-  exit "$status"
+__dse_status="${__dse_fields[-1]}"
+unset '__dse_fields[-1]'
+if ((__dse_status != 0)); then
+  exit "$__dse_status"
 fi
-[[ "${fields[0]-}" == exec-proof-v1 ]] || {
+[[ "${__dse_fields[0]-}" == exec-proof-v1 ]] || {
   echo "devshell-env: invalid exec plan" >&2
   exit 1
 }
-argc="${fields[3]}"
-argv=("${fields[@]:4:argc}")
-index=$((4 + argc))
-removed_count="${fields[index]}"
+__dse_argc="${__dse_fields[3]}"
+__dse_argv=("${__dse_fields[@]:4:__dse_argc}")
+__dse_index=$((4 + __dse_argc))
+__dse_removed="${__dse_fields[__dse_index]}"
 # 値が argv（/proc/<pid>/cmdline）に載らないよう、bash 自身が export / unset してから exec する。
-# 識別子として使えない名前や readonly 変数だけは env へ回す。
-env_args=()
-for name in "${fields[@]:index+1:removed_count}"; do
-  unset -v "$name" 2>/dev/null || env_args+=(-u "$name")
+# 識別子として使えない名前・readonly 変数・内部変数と衝突する名前だけは env へ回す。
+__dse_env_args=()
+for __dse_name in "${__dse_fields[@]:__dse_index+1:__dse_removed}"; do
+  if [[ "$__dse_name" == __dse_* ]]; then
+    __dse_env_args+=(-u "$__dse_name")
+  else
+    unset -v "$__dse_name" 2>/dev/null || __dse_env_args+=(-u "$__dse_name")
+  fi
 done
-index=$((index + 1 + removed_count))
-for assignment in "${fields[@]:index+1:${fields[index]}}"; do
-  # shellcheck disable=SC2163 # NAME=VALUE を丸ごと export する
-  export "$assignment" 2>/dev/null || env_args+=("$assignment")
+__dse_index=$((__dse_index + 1 + __dse_removed))
+for __dse_assignment in "${__dse_fields[@]:__dse_index+1:${__dse_fields[__dse_index]}}"; do
+  if [[ "$__dse_assignment" == __dse_* ]]; then
+    __dse_env_args+=("$__dse_assignment")
+  else
+    # shellcheck disable=SC2163 # NAME=VALUE を丸ごと export する
+    export "$__dse_assignment" 2>/dev/null || __dse_env_args+=("$__dse_assignment")
+  fi
 done
-if ((${#env_args[@]})); then
-  exec "$(command -v env)" "${env_args[@]}" "${argv[@]}"
+if ((${#__dse_env_args[@]})); then
+  exec "$(command -v env)" "${__dse_env_args[@]}" "${__dse_argv[@]}"
 fi
-exec "${argv[@]}"
+exec "${__dse_argv[@]}"

@@ -34,7 +34,7 @@ const ESCAPES: Record<string, string> = {
 
 // python-dotenv の文法: `export` 接頭辞、単一・二重引用符（複数行可）、行末コメント、値なしの bare key。
 const LINE =
-  /\s*(?:export\s+)?(?:'(?<quotedKey>[^']*)'|(?<plainKey>[^=#\s]+))\s*(?:(?<equals>=)[^\S\r\n]*(?:'(?<single>(?:\\'|[^'])*)'|"(?<double>(?:\\"|[^"])*)"|(?!['"])(?<bare>[^\r\n]*?))?)?[^\S\r\n]*(?:#[^\r\n]*)?(?:\r\n|\n|\r|$)/uy;
+  /\s*(?:export\s+)?(?:'(?<quotedKey>[^']*)'|(?<plainKey>[^=#\s]+))\s*(?:(?<equals>=)[^\S\r\n]*(?:'(?<single>(?:\\'|[^'])*)'|"(?<double>(?:\\"|[^"])*)"|(?!['"])(?<bare>(?:[^\r\n#]|(?<=\S)#)*))?)?[^\S\r\n]*(?:#[^\r\n]*)?(?:\r\n|\n|\r|$)/uy;
 
 const BLANK = /[^\S\r\n]*(?:#[^\r\n]*)?(?:\r\n|\n|\r|$)/uy;
 const NEWLINE = /\r\n|\n|\r/gu;
