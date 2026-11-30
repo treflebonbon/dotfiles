@@ -375,7 +375,7 @@ WSL2 の Playwright と Dogfood は、Nix browser package に同梱する `manag
 
 PR 本文の末尾に追加する場合は `gh pr edit NUMBER --repo OWNER/REPO --attach './after.png#説明'` を使う。複数画像では `--attach` を繰り返す。掲載位置を指定する場合は最新の本文から通常の Markdown 画像参照を含む原稿を作り、送信直前に本文を再取得して並行編集を取り込む。`--body-file` と画像の `--attach` を渡し、実行後も本文を読み直して掲載を確認する。一部の画像だけで本文が更新される場合があり、結果不明なら現在の本文を確認してから追加編集を判断する。request ID による重複防止はコメント依頼に限る。
 
-旧版から移行する場合は、起動中の添付専用ブラウザを旧版の手順で終了し、既存 profile・所有権データ・画像・原稿・receipt を保持する。未完了・結果不明の旧本文添付は保存記録と現在の PR 本文を照合する。 [公開版の移行手順](https://github.com/treflebonbon/skills/blob/v0.4.4/docs/pr-attachments.md#旧版からの移行)
+旧版から移行する場合は、起動中の添付専用ブラウザを旧版の手順で終了し、既存 profile・所有権データ・画像・原稿・receipt を保持する。未完了・結果不明の旧本文添付は保存記録と現在の PR 本文を照合する。 [公開版の移行手順](https://github.com/treflebonbon/skills/blob/v0.4.2/docs/pr-attachments.md#旧版からの移行)
 
 ## Claude Code plugin の二層管理
 
