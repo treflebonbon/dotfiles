@@ -4,7 +4,8 @@
     "ask": [
       "Bash(cloudflare-inspect --reviewed:*)",
       "Bash(gcloud-inspect --reviewed:*)",
-      "Bash(gh api:*)"
+      "Bash(gh api:*)",
+      "Bash(aws:*)"
     ],
     "deny": [
       "Read(**/.env*)",
@@ -51,7 +52,6 @@
       "Bash(env gcloud:*)",
       "Bash(/bin/gcloud:*)",
       "Bash(/usr/bin/gcloud:*)",
-      "Bash(aws:*)",
       "Bash(terraform apply:*)",
       "Bash(terraform destroy:*)",
       "Bash(kubectl delete:*)",

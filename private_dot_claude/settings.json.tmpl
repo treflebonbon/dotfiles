@@ -57,7 +57,7 @@
       "Bash(gh label create:*)",
       "Bash(gh label edit:*)"
     ],
-    "ask": ["Bash(cloudflare-inspect --reviewed:*)", "Bash(gcloud-inspect --reviewed:*)", "Bash(gh api:*)"],
+    "ask": ["Bash(cloudflare-inspect --reviewed:*)", "Bash(gcloud-inspect --reviewed:*)", "Bash(gh api:*)", "Bash(aws:*)"],
     "deny": [
       "Read(**/.env*)",
       "Read(**/*.pem)",
@@ -116,7 +116,6 @@
       "Bash(env gcloud:*)",
       "Bash(/bin/gcloud:*)",
       "Bash(/usr/bin/gcloud:*)",
-      "Bash(aws:*)",
       "Bash(terraform apply:*)",
       "Bash(terraform destroy:*)",
       "Bash(kubectl delete:*)",

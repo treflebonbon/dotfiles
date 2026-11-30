@@ -53,6 +53,11 @@ args = [
   "false",
 ]
 
+[mcp_servers.aws-mcp]
+command = "uvx"
+args = ["mcp-proxy-for-aws@latest", "https://aws-mcp.us-east-1.api.aws/mcp", "--metadata", "INSTALL_SOURCE=aws-cli"]
+env = { AWS_MCP_PROXY_PROFILES = "telmeii" }
+
 [permissions."dotfiles"]
 extends = ":workspace"
 
