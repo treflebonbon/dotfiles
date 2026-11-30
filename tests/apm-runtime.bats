@@ -130,9 +130,7 @@ assert_lock_entry() {
   assert_lock_entry "$lock" 'shadcn-ui/ui' 'shadcn' \
     '[0-9a-f]{40}' \
     'sha256:e976181d1ffe560455eb3c7bd83cec5f111a23b32128c20718fd0db6e071fb2d'
-  assert_lock_entry "$lock" 'stablyai/orca' 'computer-use' \
-    '[0-9a-f]{40}' \
-    'sha256:1130dcb48ca8c1cf00e1c15242e95f0141cad5299b9fc2ebbcd2779c8c2f3194'
+  ! grep -Fq 'virtual_path: skills/computer-use' "$lock"
   assert_lock_entry "$lock" 'stablyai/orca' 'orca-cli' \
     'ed149abb125c1c3a5c8d1a9bb94e325054eeb9d0' \
     'sha256:7937f8f508206f9e962e1fdf1dd32efc368026a784674098ca3b7bd3d19f396a'

@@ -38,3 +38,7 @@ ORCA Agent IDE をメイン IDE として利用するため、[公式ドキュ�
 - ORCA 公式手順（npx skills add）とは意図的に乖離する。将来 upstream の skill 追加・改名があった場合は `stablyai/orca` の skills/ 一覧と apm.yml を突き合わせて再棚卸しする（ADR-0010 の mattpocock 棚卸しと同型）。
 
 関連: [ADR-0010](0010-productivity-skill-audit.md) / [skill-harness](../../runtime/skill-harness.md)
+
+## 2026-11-30 改訂: `computer-use` を APM 管理から外す
+
+upstream の `skills/computer-use` は `skills/orca-computer-use` に改名され、Orca アプリが `~/.agents/skills/orca-computer-use` を直接配備する（`computer-use` は互換 symlink）。APM が `computer-use` を配備しようとすると未管理ファイルと衝突し、`apm install` が失敗した。依存を `apm.yml` と lock から外し、導入する skill は `orca-cli` / `orchestration` の 2 件とする。skill 名の参照は `orca-computer-use` に改める。

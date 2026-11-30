@@ -195,7 +195,7 @@ setup() {
 
   grep -Fq 'Orca 内蔵 page は `orca-cli`' "$instructions"
   grep -Fq '外部 Web page の自動操作は `playwright-cli` または CDP' "$instructions"
-  grep -Fq '外部 browser window や native app の OS/window-level 操作は `computer-use`' "$instructions"
+  grep -Fq '外部 browser window や native app の OS/window-level 操作は `orca-computer-use`' "$instructions"
   grep -Fq 'Chrome MV3 拡張は persistent Chromium context' "$instructions"
   grep -Fq '要素指差しフィードバック機能' "$instructions"
 }

@@ -39,8 +39,7 @@ dependencies:
     - Effect-TS/skills/skills/effect-ts
     # stablyai/orca — ORCA Agent IDE 連携。orca CLI 自体は Orca アプリが terminal に
     # 注入するため dotfiles では配線しない。公式手順の npx skills add ではなく apm 管理
-    # を選ぶ理由と 8 skill 中 3 skill のみ導入する選定理由は ADR-0011 参照。
+    # を選ぶ理由と 8 skill 中 2 skill のみ導入する選定理由は ADR-0011 参照。
+    # computer-use は upstream で orca-computer-use に改名され、Orca アプリが直接配備するため管理しない。
     - stablyai/orca/skills/orca-cli#ed149abb125c1c3a5c8d1a9bb94e325054eeb9d0
     - stablyai/orca/skills/orchestration
-    # upstream HEAD では削除済みのため、既存 payload を保持する revision に固定する。
-    - stablyai/orca/skills/computer-use#1bd67185489c66a9e0d841e0134727f171a33764
