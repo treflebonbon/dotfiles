@@ -140,16 +140,17 @@ const claudeSession = (sessionId: unknown): string => {
   );
 };
 
-const libc = dlopen("libc.so.6", {
-  flock: { args: [FFIType.i32, FFIType.i32], returns: FFIType.i32 },
-});
 const LOCK_EX = 2;
+const flock = (descriptor: number): number =>
+  dlopen("libc.so.6", {
+    flock: { args: [FFIType.i32, FFIType.i32], returns: FFIType.i32 },
+  }).symbols.flock(descriptor, LOCK_EX);
 
 // 排他 lock を保持したまま action を実行する。fd を閉じると lock が解放される。
 const locked = <T>(directory: string, action: () => T): T => {
   const descriptor = openSync(path.join(directory, "lock"), "a");
   try {
-    if (libc.symbols.flock(descriptor, LOCK_EX) !== 0) {
+    if (flock(descriptor) !== 0) {
       throw new InvalidContext("cannot lock Claude session");
     }
     return action();
@@ -370,9 +371,6 @@ try {
       try {
         process.exitCode = claudeHook();
       } catch (error) {
-        if (!expected(error)) {
-          throw error;
-        }
         console.log(
           JSON.stringify({
             systemMessage: `devshell-env: ${(error as Error).message}; no project environment`,

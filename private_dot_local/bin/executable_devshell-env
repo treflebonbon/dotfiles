@@ -82,8 +82,18 @@ argc="${fields[3]}"
 argv=("${fields[@]:4:argc}")
 index=$((4 + argc))
 removed_count="${fields[index]}"
-unset_args=()
-for name in "${fields[@]:index+1:removed_count}"; do unset_args+=(-u "$name"); done
+# 値が argv（/proc/<pid>/cmdline）に載らないよう、bash 自身が export / unset してから exec する。
+# 識別子として使えない名前や readonly 変数だけは env へ回す。
+env_args=()
+for name in "${fields[@]:index+1:removed_count}"; do
+  unset -v "$name" 2>/dev/null || env_args+=(-u "$name")
+done
 index=$((index + 1 + removed_count))
-changed=("${fields[@]:index+1:${fields[index]}}")
-exec "$(command -v env)" "${unset_args[@]}" "${changed[@]}" "${argv[@]}"
+for assignment in "${fields[@]:index+1:${fields[index]}}"; do
+  # shellcheck disable=SC2163 # NAME=VALUE を丸ごと export する
+  export "$assignment" 2>/dev/null || env_args+=("$assignment")
+done
+if ((${#env_args[@]})); then
+  exec "$(command -v env)" "${env_args[@]}" "${argv[@]}"
+fi
+exec "${argv[@]}"

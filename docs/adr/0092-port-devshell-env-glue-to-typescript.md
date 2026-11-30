@@ -15,11 +15,14 @@ status: accepted
 
 ## 決定
 
-- **process 置換**: Bun は process を置換できず、upstream の専用 launcher は未製品化だった。`executable_devshell-env` を薄い bash wrapper にし、TypeScript が環境を計算して `exec-proof-v1` frame（upstream の `writeExecFrame`）を出力し、wrapper が `exec env` で置換する。PID・FD・signal・終了状態が保たれる。frame には `.env` の値が入るので、一時ファイルではなくプロセス置換で受け取る。
+- **process 置換**: Bun は process を置換できず、upstream の専用 launcher は未製品化だった。`executable_devshell-env` を薄い bash wrapper にし、TypeScript が環境を計算して `exec-proof-v1` frame（upstream の `writeExecFrame`）を出力し、wrapper が `exec env` で置換する。PID・FD・signal・終了状態が保たれる。frame には `.env` の値が入るので、一時ファイルではなくプロセス置換で受け取る。値が `/proc/<pid>/cmdline` に出ないよう、wrapper の bash が `export` / `unset` してから `exec` する。識別子として使えない名前と readonly 変数だけは `env` の引数に回る。
 - **lock**: 短命な hook process が保持中に更新するだけなので、`bun:ffi` で libc の `flock(2)` を直接呼ぶ。upstream の Perl `flock` 方式は使わない。Linux／WSL2 のみが対象。
 - **`.env`**: `.env` の文法は、python-dotenv と同じ `export` 接頭辞・引用符（複数行可）・コメント・`${VAR}`・`${VAR:-default}` を自前の parser で扱う。Bun の `util.parseEnv` は変数展開も不正行の検出もしないため使わない。優先順位は起動元、devShell、`.env` の順で変えない。
 - **symlink 安全性**: Node/Bun に `openat` が無いので、`realpath` で root 内へ解決し、`O_NOFOLLOW` で開き、`fstat` の dev/ino と再解決した path の照合で差し替えを拒否する。成分ごとの `openat` による保証より弱い。検査と open の間の差し替えは検出するが、防ぐものではない。native C（upstream の `file-safety-native.c`）は `devshell-env` に持ち込まない。
+- **Python の残り**: `sync-skills-plugin`（固定版 verifier）は Python のままで、lib の解決（`verify_fixed_source()`）と `codex` / `admit` の `--run-raw` が `python3 -I` で呼ぶ。この Python は新規依存ではなく、移植の範囲外にある既存の verifier への依存。
 - **lib の解決**: `TREFLEBONBON_SKILLS_LIB` は `lib/bun` を指し、設定されていれば尊重する。未設定なら `sync-skills-plugin` の `verify_fixed_source()` が返す検証済み source を使う。`codex` / `admit` は従来どおり `sync-skills-plugin --run-raw` 経由。
+
+- **Claude 向けの env 名フィルタ**: `CLAUDE_` / `ANTHROPIC_` / `DEVSHELL_ENV_` / `BASH` / `__devshell_` の接頭辞を除く現行の deny-list を、そのまま移した。allow-list への変更はこの移植の範囲外。
 
 ## 0.4.4 の raw Codex host が要求する前提
 

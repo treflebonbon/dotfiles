@@ -374,3 +374,11 @@ EOF
     _ "$FIXTURE/worktree" "$FIXTURE/home/.local/bin/devshell-env"
   [ "$status" -eq 0 ]
 }
+
+@test "invalid dotenv reports the offending line number without printing its text" {
+  printf 'GOOD=before\n# comment\nINVALID="dummy\n' >"$FIXTURE/worktree/.env"
+  run with_env touch launched
+  [ "$status" -ne 0 ]
+  [ ! -e "$FIXTURE/worktree/launched" ]
+  [[ "$output" == *'invalid root .env at line 3'* && "$output" != *dummy* ]]
+}
