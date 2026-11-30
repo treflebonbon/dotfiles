@@ -429,6 +429,17 @@ Claude Code は 2.1.260 で `permissions.blockReadsOutsideWorkingDirectories` �
 
 2026-09-08 JST、Issue #243 の第1更新単位として `llm-agents.nix` を `868527bc9eb4e8bee8610fa1d4027fbb37cfc012` へ更新する。Claude Code 2.1.263、APM 0.30.0、Herdr 0.9.0 が候補となり、Codex 0.153.4、Copilot CLI 1.0.83、Antigravity CLI 1.1.27、RTK 0.48.0 は不変。品質 floor とモデル・権限設定を維持し、通常スキルと Impeccable はそれぞれ前段の merge を待つ別単位にする。全6 devShell の評価、Linux 両 shell の build / 7 CLI 起動、隔離 Herdr の再接続・server 再起動が成功した。採用範囲と残る gate は[Verification Matrix](../docs/research/ai-tool-snapshot-243.md)を参照する。
 
+## Google Workspace CLI（gwscli）と AI CLI 配布経路の判断（2026-11-30）
+
+コミュニティ製 `gws` は devShell から外した。Google 公式の Workspace CLI は `gwscli` で、Nix では管理せず、公式 install script で手動導入する。
+
+- 導入: `curl -fsSL https://dl.google.com/workspace-cli/install.sh | bash`（`~/.local/bin`、`GWSCLI_INSTALL_DIR` で変更）。配布 URL に版がなく、公式文書にチェックサム・署名の手段がないため、Nix の hash 固定は壊れやすいので採らない。版付き・チェックサム付きの配布が出たら Nix 管理へ移し、その時に ADR を検討する。更新は install script の再実行と `gwscli skills install --dir ~/.agents/skills --overwrite`。
+- 規約: 2027-02-01 から、AI agent が駆動する Workspace 利用は Google MCP（blog は公式 CLI も許容、Addendum 本文は MCP のみ）を使う要件が技術的に強制される。AI agent に `gwscli` を使わせる前に、blog と Addendum の食い違いを再確認する。人が手で使う分は対象外と読めるが確定していない。
+- `gwq` は Google と無関係の git worktree 管理ツールで、変更しない。`agy` は人が直接起動するか skill 同期（`sync_agy`）だけで使い、第三者 agent の内側から呼ばない。
+- AI CLI 3 種（Claude Code / Codex / Antigravity CLI）は llm-agents 経由を維持する。2026-11-30 時点で公式の最新版と pin の差は 0（Claude Code 2.1.332、Codex 0.172.0）で、Codex の closure は 723 MiB だった。公式配布へ切り替えて失うのは Nix の hash pin、品質 floor の assert、3 system 評価である。
+- 再検討は、更新作業のたびに次のいずれかを確認して行う。(1) 公式の最新版が snapshot より 7 日以上先行している。(2) セキュリティ修正が公式にだけあり snapshot にない。(3) Codex の closure が 1.5 GiB を超える、または全 Bats がビルド負荷でタイムアウトする。
+- 根拠と一次情報は [調査記録](../docs/research/tool-distribution-official-vs-llm-agents-20261130.md) を参照する。
+
 ## claude-code 2.1.199 以降の挙動変更（設計→実装ワークフローへの影響）
 
 以下は release 更新時の認識記録であり、現在の managed settings は上記「Claude Code / Codex マルチランタイム」を正とする。ワークフロー側ドキュメント（CLAUDE.md の設計→実装ワークフロー / [skill-harness](skill-harness.md)）からはここを参照する。

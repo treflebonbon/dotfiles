@@ -237,3 +237,10 @@ Gemini / Antigravity 側の公式 CLI は `agy`（Antigravity CLI）。install �
 - Q2 の範囲: 3 CLI 一括か個別か。個別なら最初に評価する対象（情報量の多い Codex の公式 musl 版の再評価、または Claude Code）。
 - 再評価するなら受入基準: 品質 floor、cleanup 全 8 件と FD 回帰（`docs/research/codex-binary-distribution-design-20261015.md:98-110` の条件を流用）、3 system 評価、自動更新の抑止、チェックサムまたは署名の検証手段。
 - 作業ツリーに他の作業の未コミット差分（`llm-agents` pin が HEAD の `0cde3970` から `541bbe73` へ進む変更）があるため、切替の検討はその受入後の pin を起点にする。
+
+## 判断（2026-11-30、`/grill-with-docs` の合意）
+
+- 論点を 2 本に分ける。A: Google ツール、B: AI CLI 3 種の配布経路。`gwq` は Google と無関係で対象外。
+- A: `gws` は未使用のため devShell から外した。公式 `gwscli` は公式 install script で手動導入し、dotfiles では管理しない（配布 URL に版がなく、チェックサムの公式手段がない）。Nix 管理への移行は、版付き・チェックサム付き配布が出てから。`agy` は人が直接起動するか skill 同期だけで使う。
+- B: 切り替えを見送り、llm-agents 経由を維持する。動機（鮮度・ビルド負荷）は 2026-11-30 時点で解消している（公式 npm の Claude Code 2.1.332、公式 release の Codex 0.172.0 がいずれも pin と同じ。Codex の closure は 723 MiB）。再検討の条件は `runtime/ai-runtimes.md` の「Google Workspace CLI（gwscli）と AI CLI 配布経路の判断」に記録した。
+- ADR にはしない（元に戻すコストが小さい）。`GLOSSARY.md` への追加用語もない。
