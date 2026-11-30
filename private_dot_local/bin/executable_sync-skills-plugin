@@ -1138,6 +1138,61 @@ def restore_previous_verified(
     return recovery
 
 
+def managed_marketplace_snapshot(source: str | None) -> Path | None:
+    """The registered source, when it is one of our own immutable snapshots."""
+    if not source:
+        return None
+    path = Path(source)
+    root = cache_root().parent / "marketplaces"
+    if path.parent != root or not re.fullmatch(r"[0-9a-f]{40}", path.name):
+        return None
+    home = Path(os.environ.get("HOME", "~")).expanduser()
+    current = path
+    while current != home and current != current.parent:
+        if current.is_symlink():
+            return None
+        current = current.parent
+    return path
+
+
+def replace_drifted_codex_marketplace(
+    cli: Path,
+    env: dict[str, str],
+    codex_home: Path,
+    source_root: Path,
+    stale: Path,
+) -> None:
+    run_cli(
+        "codex",
+        ["plugin", "marketplace", "remove", "treflebonbon", "--json"],
+        f"Codex marketplace replacement for {codex_home}",
+        env=env,
+        executable=cli,
+    )
+    try:
+        run_cli(
+            "codex",
+            ["plugin", "marketplace", "add", str(source_root), "--json"],
+            f"Codex marketplace registration for {codex_home}",
+            env=env,
+            executable=cli,
+        )
+    except PluginSyncError:
+        # Best effort: put the registration we removed back before failing.
+        if stale.is_dir():
+            try:
+                run_cli(
+                    "codex",
+                    ["plugin", "marketplace", "add", str(stale), "--json"],
+                    f"Codex marketplace restoration for {codex_home}",
+                    env=env,
+                    executable=cli,
+                )
+            except PluginSyncError:
+                pass
+        raise
+
+
 def sync_codex(
     checkout: Path,
     source_root: Path,
@@ -1176,47 +1231,52 @@ def sync_codex(
         if conflict not in error.stderr:
             raise
         previous = validated_previous_codex_install(previous_verified, codex_home)
-        if previous is None or codex_marketplace_source(codex_home) != str(
-            previous["source"]
-        ):
-            raise
-        run_cli(
-            "codex",
-            ["plugin", "marketplace", "remove", "treflebonbon", "--json"],
-            f"Codex marketplace replacement for {codex_home}",
-            env=env,
-            executable=cli,
-        )
-        try:
+        registered = codex_marketplace_source(codex_home)
+        if previous is None or registered != str(previous["source"]):
+            # The receipt no longer describes the registration (drift). Only
+            # our own immutable snapshot may be replaced without a receipt.
+            stale = managed_marketplace_snapshot(registered)
+            if stale is None:
+                raise
+            replace_drifted_codex_marketplace(cli, env, codex_home, source_root, stale)
+        else:
             run_cli(
                 "codex",
-                ["plugin", "marketplace", "add", str(source_root), "--json"],
-                f"Codex marketplace registration for {codex_home}",
+                ["plugin", "marketplace", "remove", "treflebonbon", "--json"],
+                f"Codex marketplace replacement for {codex_home}",
                 env=env,
                 executable=cli,
             )
-        except PluginSyncError as add_error:
-            recovery: dict[str, Any] = {
-                "runtime": "codex",
-                "codex_home": str(codex_home),
-                "update_error_type": type(add_error).__name__,
-                "previous_source": str(previous["source"]),
-                "previous_version": previous["pin"]["version"],
-                "previous_plugin_usable": False,
-            }
             try:
-                restore_previous_codex_registration(
-                    cli=cli,
+                run_cli(
+                    "codex",
+                    ["plugin", "marketplace", "add", str(source_root), "--json"],
+                    f"Codex marketplace registration for {codex_home}",
                     env=env,
-                    codex_home=codex_home,
-                    previous=previous,
-                    attempted_source=source_root,
-                    plugin_id=plugin_id,
+                    executable=cli,
                 )
-                recovery["previous_plugin_usable"] = True
-            except Exception as restore_error:
-                recovery["recovery_error_type"] = type(restore_error).__name__
-            raise CodexMarketplaceUpdateError(recovery) from add_error
+            except PluginSyncError as add_error:
+                recovery: dict[str, Any] = {
+                    "runtime": "codex",
+                    "codex_home": str(codex_home),
+                    "update_error_type": type(add_error).__name__,
+                    "previous_source": str(previous["source"]),
+                    "previous_version": previous["pin"]["version"],
+                    "previous_plugin_usable": False,
+                }
+                try:
+                    restore_previous_codex_registration(
+                        cli=cli,
+                        env=env,
+                        codex_home=codex_home,
+                        previous=previous,
+                        attempted_source=source_root,
+                        plugin_id=plugin_id,
+                    )
+                    recovery["previous_plugin_usable"] = True
+                except Exception as restore_error:
+                    recovery["recovery_error_type"] = type(restore_error).__name__
+                raise CodexMarketplaceUpdateError(recovery) from add_error
     run_cli(
         "codex",
         ["plugin", "add", plugin_id, "--json"],
