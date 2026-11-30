@@ -20,6 +20,8 @@ status: accepted
 - **`.env`**: `.env` の文法は、python-dotenv と同じ `export` 接頭辞・引用符（複数行可）・コメント・`${VAR}`・`${VAR:-default}` を自前の parser で扱う。Bun の `util.parseEnv` は変数展開も不正行の検出もしないため使わない。優先順位は起動元、devShell、`.env` の順で変えない。
 - **symlink 安全性**: Node/Bun に `openat` が無いので、`realpath` で root 内へ解決し、`O_NOFOLLOW` で開き、`fstat` の dev/ino と再解決した path の照合で差し替えを拒否する。成分ごとの `openat` による保証より弱い。検査と open の間の差し替えは検出するが、防ぐものではない。native C（upstream の `file-safety-native.c`）は `devshell-env` に持ち込まない。
 - **Python の残り**: `sync-skills-plugin`（固定版 verifier）は Python のままで、lib の解決（`verify_fixed_source()`）と `codex` / `admit` の `--run-raw` が `python3 -I` で呼ぶ。この Python は新規依存ではなく、移植の範囲外にある既存の verifier への依存。
+- **起動元の環境の基準**: 固定版の runner は Bun の起動前に `DO_NOT_TRACK`・`BUN_*`・`NODE_*` などを変える。wrapper が起動前の環境を fd 3 で glue へ渡し、dotenv の展開と exec の差分を旧版と同じ基準で計算する。`nix run` の `with-env` は同梱 Bun を glue の起動にだけ PATH の先頭へ置き（`DEVSHELL_ENV_BUN_BIN`）、対象へは渡さない。
+- **起動できないコマンド**: 旧版と同じく終了コード 1 にする（bash の `exec` の 127 にはしない）。
 - **lib の解決**: `TREFLEBONBON_SKILLS_LIB` は `lib/bun` を指し、設定されていれば尊重する。未設定なら `sync-skills-plugin` の `verify_fixed_source()` が返す検証済み source を使う。`codex` / `admit` は従来どおり `sync-skills-plugin --run-raw` 経由。
 
 - **Claude 向けの env 名フィルタ**: `CLAUDE_` / `ANTHROPIC_` / `DEVSHELL_ENV_` / `BASH` / `__devshell_` の接頭辞を除く現行の deny-list を、そのまま移した。allow-list への変更はこの移植の範囲外。

@@ -116,6 +116,7 @@ pkgs.testers.runNixOSTest {
             (toStorePath skillsPluginSource)
             (toStorePath batsRoot)
             pkgs.cacert
+            rawCodexLauncher
           ];
       };
 

@@ -65,6 +65,7 @@
                   bun
                 ]
               }"
+              DEVSHELL_ENV_BUN_BIN=${bun}/bin \
               TREFLEBONBON_SKILLS_LIB=${skillsPluginSource}/lib/bun \
                 exec ${pkgs.bash}/bin/bash ${withEnvSource}/bin/devshell-env with-env "$@"
             '';

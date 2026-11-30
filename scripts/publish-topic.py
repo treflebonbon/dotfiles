@@ -44,10 +44,16 @@ class _GitContext:
             stderr=subprocess.DEVNULL,
             text=True,
         )
-        output, _ = process.communicate(timeout=30)
+        try:
+            output, _ = process.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.communicate()
+            raise ValueError("linked task worktree の検証が時間内に終わりません") from None
         if process.returncode != 0:
             raise ValueError("validated linked task worktree が必要です")
-        return Path(output.strip())
+        # 末尾の空白を含む path を保つため、console.log が足した改行だけを除く。
+        return Path(output.removesuffix("\n"))
 
 
 def dependencies():

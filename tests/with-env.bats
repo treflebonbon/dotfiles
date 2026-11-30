@@ -408,3 +408,47 @@ NIX
   [ "$status" -eq 0 ]
   [[ "$output" == *'project-value|project-value|project-value|project-value|from-dotenv'* ]]
 }
+
+@test "dotenv expansion ignores inherited object properties and keeps CRLF multi-line values as LF" {
+  printf 'LOCAL=${constructor:-local}\r\nMULTI="first\r\nsecond"\r\n' >"$FIXTURE/worktree/.env"
+  run with_env sh -c 'test "$LOCAL" = local && test "$MULTI" = "$(printf "first\nsecond")"'
+  [ "$status" -eq 0 ]
+}
+
+@test "dotenv expansion sees the caller's environment, not the runner's own settings" {
+  printf 'SEEN=${DO_NOT_TRACK:-unset}/${BUN_RUNTIME_TRANSPILER_CACHE_PATH:-unset}\n' >"$FIXTURE/worktree/.env"
+  run env -u DO_NOT_TRACK -u BUN_RUNTIME_TRANSPILER_CACHE_PATH HOME="$FIXTURE/home" PATH="$FIXTURE/bin:$PATH" \
+    bash -c 'cd "$1"; shift; exec "$@"' _ "$FIXTURE/worktree" "$CLI" with-env -- printenv SEEN
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"unset/unset"* ]]
+  run env DO_NOT_TRACK=0 HOME="$FIXTURE/home" PATH="$FIXTURE/bin:$PATH" \
+    bash -c 'cd "$1"; shift; exec "$@"' _ "$FIXTURE/worktree" "$CLI" with-env -- printenv SEEN
+  [[ "$output" == *'0/unset'* ]]
+}
+
+@test "a command that cannot be started exits 1 like the previous implementation" {
+  run with_env definitely-not-a-command-257
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'definitely-not-a-command-257'* ]]
+}
+
+@test "the bundled Bun is preferred for the glue without leaking into the target" {
+  local bun_bin
+  bun_bin="$(dirname "$(command -v bun)")"
+  mkdir "$FIXTURE/old-bun"
+  printf '#!/bin/sh\necho 1.3.0\n' >"$FIXTURE/old-bun/bun"
+  chmod +x "$FIXTURE/old-bun/bun"
+  run env HOME="$FIXTURE/home" XDG_STATE_HOME="$FIXTURE/state" DEVSHELL_ENV_BUN_BIN="$bun_bin" \
+    PATH="$FIXTURE/old-bun:$FIXTURE/bin:$PATH" \
+    bash -c 'cd "$1"; shift; exec "$@"' _ "$FIXTURE/worktree" "$CLI" with-env -- \
+    sh -c 'printf "%s|%s" "${DEVSHELL_ENV_BUN_BIN-unset}" "$PATH"'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"unset|$FIXTURE/old-bun:"* ]]
+}
+
+@test "trust, untrust and status reject extra arguments instead of ignoring them" {
+  run env HOME="$FIXTURE/home" XDG_STATE_HOME="$FIXTURE/state" PATH="$FIXTURE/bin:$PATH" \
+    bash -c 'cd "$1"; exec "$2" status . extra' _ "$FIXTURE/worktree" "$CLI"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *'usage: devshell-env'* ]]
+}

@@ -89,14 +89,18 @@ export const parseDotenv = (
   return bindings;
 };
 
+const own = (environment: Environment, name: string): string | undefined =>
+  Object.hasOwn(environment, name) ? environment[name] : undefined;
+
 export const expand = (value: string, environment: Environment): string =>
   value.replaceAll(
     REFERENCE,
     (_match, name: string, fallback?: string) =>
-      environment[name] ?? fallback ?? ""
+      own(environment, name) ?? fallback ?? ""
   );
 
-// root の `.env` だけを読む。root 内の通常ファイルへ解決され、読込み中に差し替わらないことを確かめる。
+// root の `.env` だけを読む。root 内の通常ファイルへ解決し、開いた inode が解決結果と一致することを確かめる。
+// 検査と open の間の差替えは検出するが、防ぐものではない（ADR-0092 参照）。
 export const readRootDotenv = (root: string): string | null => {
   const file = `${root + path.sep}.env`;
   try {
@@ -155,12 +159,18 @@ export const dotenvEnvironment = (
   prepared: Environment,
   inherited: Environment
 ): Environment => {
-  const text = readRootDotenv(root);
-  if (text === null) {
+  const raw = readRootDotenv(root);
+  if (raw === null) {
     return prepared;
   }
-  const environment = { ...prepared };
-  const expansion = { ...prepared, ...inherited };
+  // 旧版は Python のテキストストリームで読み、CRLF と CR を LF にしていた。
+  const text = raw.replaceAll(/\r\n?/gu, "\n");
+  const environment: Environment = Object.assign(Object.create(null), prepared);
+  const expansion: Environment = Object.assign(
+    Object.create(null),
+    prepared,
+    inherited
+  );
   for (const { key, value, line } of parseDotenv(text)) {
     if (
       !key ||
@@ -171,7 +181,7 @@ export const dotenvEnvironment = (
       throw new DotenvError(`invalid root .env at line ${line}`);
     }
     const resolved = expand(value, expansion);
-    environment[key] = inherited[key] ?? prepared[key] ?? resolved;
+    environment[key] = own(inherited, key) ?? own(prepared, key) ?? resolved;
     expansion[key] = environment[key];
   }
   return environment;

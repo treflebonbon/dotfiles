@@ -4,6 +4,10 @@
 # with-env だけは glue が起動計画（exec frame）を書き、ここで exec env に置換する。
 set -euo pipefail
 
+# nix run の with-env が供給する同梱 Bun の bin。glue の起動にだけ PATH の先頭へ置き、対象へは渡さない。
+bun_bin="${DEVSHELL_ENV_BUN_BIN-}"
+unset DEVSHELL_ENV_BUN_BIN
+
 self="$(readlink -f -- "${BASH_SOURCE[0]}")"
 bin_dir="$(dirname -- "$self")"
 helper="$bin_dir/sync-skills-plugin"
@@ -54,7 +58,7 @@ fi
 
 glue="$bin_dir/../share/devshell-env/devshell-env.ts"
 run_glue() {
-  DEVSHELL_ENV_LIB="$lib" DEVSHELL_ENV_SELF="$self" "$lib/run" run "$glue" "$@"
+  PATH="${bun_bin:+$bun_bin:}$PATH" DEVSHELL_ENV_LIB="$lib" DEVSHELL_ENV_SELF="$self" "$lib/run" run "$glue" "$@"
 }
 
 if [[ "${1-}" != with-env ]]; then
@@ -67,7 +71,8 @@ fi
 # 以降の内部変数は __dse_ 接頭辞を使い、同名の環境変数は export せず env に回して衝突を避ける。
 mapfile -d '' -t __dse_fields < <(
   __dse_status=0
-  run_glue "$@" || __dse_status=$?
+  # fd 3: runner が変更する前の起動元の環境。dotenv の展開と exec 差分の基準にする。
+  run_glue "$@" 3< <(env -0) || __dse_status=$?
   printf '%s\0' "$__dse_status"
 )
 __dse_status="${__dse_fields[-1]}"
@@ -102,6 +107,11 @@ for __dse_assignment in "${__dse_fields[@]:__dse_index+1:${__dse_fields[__dse_in
     export "$__dse_assignment" 2>/dev/null || __dse_env_args+=("$__dse_assignment")
   fi
 done
+# 起動できないコマンドは、旧版と同じく 127 ではなく 1 で終了する。
+if ! type -P -- "${__dse_argv[0]}" >/dev/null 2>&1; then
+  echo "with-env: ${__dse_argv[0]}: command not found" >&2
+  exit 1
+fi
 if ((${#__dse_env_args[@]})); then
   exec "$(command -v env)" "${__dse_env_args[@]}" "${__dse_argv[@]}"
 fi

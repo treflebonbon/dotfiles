@@ -4,6 +4,7 @@
 import { dlopen, FFIType } from "bun:ffi";
 import { createHash, randomUUID } from "node:crypto";
 import {
+  appendFileSync,
   closeSync,
   existsSync,
   lstatSync,
@@ -58,6 +59,30 @@ const FILTERED = [
   "__devshell_",
 ];
 
+// 固定版の runner は起動前に環境を変える（DO_NOT_TRACK、BUN_*、NODE_* など）。
+// wrapper が fd 3 に渡す起動元の環境へ戻し、dotenv の展開と exec 差分の基準を旧版と揃える。
+const restoreCallerEnvironment = () => {
+  let bytes: Buffer;
+  try {
+    bytes = readFileSync(3);
+  } catch {
+    return;
+  }
+  const entries = environmentModule
+    .decodeSurrogateEscape(bytes)
+    .split("\0")
+    .filter(Boolean);
+  for (const key of Object.keys(process.env)) {
+    Reflect.deleteProperty(process.env, key);
+  }
+  for (const entry of entries) {
+    const separator = entry.indexOf("=");
+    if (separator > 0) {
+      process.env[entry.slice(0, separator)] = entry.slice(separator + 1);
+    }
+  }
+};
+
 const withEnv = async (): Promise<number> => {
   const { rawArguments, writeExecFrame } = await load("raw-exec-frame.ts");
   let args: string[] = rawArguments();
@@ -74,6 +99,7 @@ const withEnv = async (): Promise<number> => {
       "usage: devshell-env with-env [--prepared] -- command [args...]"
     );
   }
+  restoreCallerEnvironment();
   const inherited: Environment = { ...process.env };
   const repo = Repository.discover(process.cwd(), { allowGitfile: true });
   let prepared: Environment;
@@ -247,7 +273,7 @@ const updateClaudeEnvironment = (
   }
   const state = path.join(directory, "state.json");
   const serialized = JSON.stringify(target, (_, value) =>
-    typeof value === "bigint" ? Number(value) : value
+    typeof value === "bigint" ? String(value) : value
   );
   try {
     if (
@@ -296,7 +322,7 @@ const claudeHook = (): number => {
     if (envFile) {
       const current = existsSync(envFile) ? readFileSync(envFile, "utf-8") : "";
       if (!current.includes(source)) {
-        writeFileSync(envFile, current + source);
+        appendFileSync(envFile, source);
       }
     }
     // CwdChanged is asynchronous and is absent on EnterWorktree in Claude
@@ -338,6 +364,8 @@ const expected = (error: unknown) =>
   ) ||
   error instanceof SyntaxError;
 
+const usage =
+  "usage: devshell-env {trust|untrust|status|with-env|reload|claude-hook}";
 const [command, ...rest] = process.argv.slice(2);
 try {
   switch (command) {
@@ -383,13 +411,21 @@ try {
     case "trust":
     case "untrust":
     case "status": {
+      if (rest.length > 1 || rest[0]?.startsWith("-")) {
+        console.error(usage);
+        process.exitCode = 2;
+        break;
+      }
       console.log(trustCommand(command, Repository.discover(rest[0] ?? ".")));
       break;
     }
+    case "-h":
+    case "--help": {
+      console.log(usage);
+      break;
+    }
     default: {
-      console.error(
-        "usage: devshell-env {trust|untrust|status|with-env|reload|claude-hook}"
-      );
+      console.error(usage);
       process.exitCode = 2;
     }
   }
