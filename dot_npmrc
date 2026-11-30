@@ -2,5 +2,5 @@ audit=true
 engine-strict=true
 ignore-scripts=true
 legacy-peer-deps=true
-min-release-age=7
+min-release-age=3
 registry=https://npm.flatt.tech

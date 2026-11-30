@@ -2563,7 +2563,7 @@ dependencies:
 - repo_url: stablyai/orca
   name: orchestration
   host: github.com
-  resolved_commit: 41d5ec31518ceacc9653fbf7528df522080fece2
+  resolved_commit: 303cb6302da8b755878fea4fe6d9fadcad0e39d5
   version: unknown
   virtual_path: skills/orchestration
   is_virtual: true
@@ -3193,7 +3193,7 @@ dependencies:
 - repo_url: vercel-labs/skills
   name: find-skills
   host: github.com
-  resolved_commit: b839dd8e0d661738d1e47239e397e7a4bf4611b3
+  resolved_commit: 281623211e5a315d8c60dc08bf5cd911c1d8fd46
   version: unknown
   virtual_path: skills/find-skills
   is_virtual: true
