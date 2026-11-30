@@ -36,7 +36,7 @@ status: accepted
 
 ## 現行の固定版と所有権（2026-11-26）
 
-dotfiles が導入する正本は、[`skills-plugin.json`](../../private_dot_config/nix-devshell/skills-plugin.json) にある単一 pin である。0.4.2 の固定版は `treflebonbon/skills` の commit `41f7703b2a475653ebacb1de822d8fabb52d5aa3`、tree `8fd23d9e6e3d7a61aff8cb5385b05b7daab74c34`、NAR `sha256-1lAhqMWI9gjlkPVYmEL+oyg8rqoPrgCMkRBir9Jykkk=`、458 files。owner / repo / full `rev` / tree / version / NAR hash / file count を一組として照合し、別の runtime 用 pin は作らない。0.4.2 の採用は[更新記録](../research/update-tools-skills-20261126.md)、0.3.0・0.4.1 の採用は[前回の記録](../research/update-skills-plugin-20261119.md)を参照する。
+dotfiles が導入する正本は、[`skills-plugin.json`](../../private_dot_config/nix-devshell/skills-plugin.json) にある単一 pin である。0.4.3 の固定版は `treflebonbon/skills` の commit `249e067b3ff65f4e103c6f204832aa855ab21c34`、tree `f5413a2c0afeb21ea95a9141378b57462a80a681`、NAR `sha256-o6Cy+nNFVPOJ3eOvY3sGV9y2+mKGaQzRoPGCTWKdoh4=`、532 files。owner / repo / full `rev` / tree / version / NAR hash / file count を一組として照合し、別の runtime 用 pin は作らない。0.4.3 の採用は[更新記録](../research/update-tools-skills-20261130-2.md)、0.4.2 の採用は[11-26 の記録](../research/update-tools-skills-20261126.md)、0.3.0・0.4.1 の採用は[前回の記録](../research/update-skills-plugin-20261119.md)を参照する。
 
 2026-11-05 の 0.2.7 では、所有権 CLI の既定 Windows 資産と開発用指示の配置の修正を検証した。新規モデルセッションでの11 skill × 3 runtime の呼出し33件は、0.2.7 に限って未実施のままユーザーが省略を受け入れた。候補・公開 commit の同一性、公式 CLI、Nix 配布物と dotfiles 側の検証は [#574 の記録](../research/fix-managed-chrome-owner-default-assets-20261105.md)を参照する。
 
