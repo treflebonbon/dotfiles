@@ -25,7 +25,7 @@
 
     llm-agents = {
       # Immutable installed AI toolset snapshot; modules/ai.nix enforces safety floors.
-      url = "github:numtide/llm-agents.nix/0cde3970ab62414aaba209787c74b11b951ec7e8";
+      url = "github:numtide/llm-agents.nix/541bbe7336b8a40a5ed2908887fc18d983015441";
     };
 
     # APM は更新対象から外し、修正済みの既存 output を維持する（ADR-0045）。
@@ -65,7 +65,6 @@
           };
 
           gwq = pkgs.callPackage ./packages/gwq.nix { };
-          gws = pkgs.callPackage ./packages/gws.nix { };
           flyline = pkgs.callPackage ./packages/flyline.nix { };
           sprite = pkgs.callPackage ./packages/sprite.nix { };
           wslXdgOpen = pkgs.callPackage ./packages/wsl-xdg-open.nix { };
@@ -115,7 +114,6 @@
                   graphviz
                 ])
                 ++ [
-                  gws
                   gwq
                   sprite
                 ];

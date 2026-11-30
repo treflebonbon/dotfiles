@@ -26,7 +26,7 @@ setup() {
     ) { inherit (outputs) default wsl; }
   ) shells'
 
-  run nix eval --json --no-write-lock-file --option use-xdg-base-directories true \
+  run nix eval --json --no-write-lock-file --quiet --option use-xdg-base-directories true \
     "$flake#devShells" --apply "$select_sprite"
   [ "$status" -eq 0 ]
   jq -e '

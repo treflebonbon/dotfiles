@@ -44,7 +44,7 @@ assert builtins.length selected == 1;
   matchesSource =
     if tool == "codex" && pkgs.stdenv.isLinux then
       package.src.drvPath == candidate.src.drvPath
-      && package.cargoDeps.drvPath == candidate.cargoDeps.drvPath
+      && package.cargoArtifacts.drvPath == candidate.cargoArtifacts.drvPath
     else
       package.drvPath == candidate.drvPath;
 }

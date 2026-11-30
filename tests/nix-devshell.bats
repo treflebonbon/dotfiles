@@ -323,25 +323,9 @@ setup() {
   grep -Fq '"$out/bin/designmd"' "$pkg"
 }
 
-@test "gws package uses pinned 0.22.5 release binaries" {
-  local pkg="$PROJECT_ROOT/private_dot_config/nix-devshell/packages/gws.nix"
-  local flake="$PROJECT_ROOT/private_dot_config/nix-devshell/flake.nix"
-  local lock="$PROJECT_ROOT/private_dot_config/nix-devshell/flake.lock"
-
-  grep -q 'version = "0.22.5";' "$pkg"
-  grep -q 'google-workspace-cli-x86_64-unknown-linux-gnu.tar.gz' "$pkg"
-  grep -q 'google-workspace-cli-aarch64-unknown-linux-gnu.tar.gz' "$pkg"
-  grep -q 'google-workspace-cli-aarch64-apple-darwin.tar.gz' "$pkg"
-  grep -q 'sha256-3njs29LxqEzKAGOn7LxEAkD8FLbrzLsX9GRreSqMXB8=' "$pkg"
-  grep -q 'sha256-lEkCldlYDh6IV05xWgoWKZF0fRLWL4x7jcyCaLbBzqA=' "$pkg"
-  grep -q 'sha256-HSqf/VvJssLEtIYw2vCC+tE9nlfXQZiKLCSO7VYvfaw=' "$pkg"
-  run grep -q 'x86_64-apple-darwin' "$pkg"
-  [ "$status" -ne 0 ]
-  grep -q 'sourceRoot = "\.";' "$pkg"
-  grep -q './packages/gws.nix' "$flake"
-  ! grep -q 'github:googleworkspace/cli' "$flake"
-  ! grep -q 'inputs\.gws-cli' "$flake"
-  ! grep -q '"gws-cli"' "$lock"
+@test "community gws is no longer packaged (official gwscli is installed manually)" {
+  [ ! -e "$PROJECT_ROOT/private_dot_config/nix-devshell/packages/gws.nix" ]
+  ! grep -Eq '(^|[^a-z-])gws([^a-z-]|$)' "$PROJECT_ROOT/private_dot_config/nix-devshell/flake.nix"
 }
 
 @test "waza package uses fixed standalone release binaries" {
