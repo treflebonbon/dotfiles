@@ -114,7 +114,11 @@ in
     claudeCode
     codex
   ]
-  ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.bubblewrap ]
+  ++ lib.optionals pkgs.stdenv.isLinux [
+    pkgs.bubblewrap
+    pkgs.iproute2
+    pkgs.util-linux
+  ]
   ++ lib.optionals (forWsl && pkgs.stdenv.isLinux) [ llm.herdr ]
   ++ [
     llm.copilot-cli

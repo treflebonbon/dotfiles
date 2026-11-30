@@ -358,10 +358,11 @@ EOF
   [[ "$output" == *'Evidence:'* ]]
 }
 
-@test "chezmoi deployed with-env runs under isolated Python without its source checkout" {
+@test "chezmoi deployed with-env runs without its source checkout or ambient Python modules" {
   local source="$FIXTURE/source" config="$FIXTURE/chezmoi.yaml"
-  mkdir -p "$source/private_dot_local/bin"
+  mkdir -p "$source/private_dot_local/bin" "$source/private_dot_local/share"
   cp "$CLI" "$source/private_dot_local/bin/executable_devshell-env"
+  cp -R "$PROJECT_ROOT/private_dot_local/share/devshell-env" "$source/private_dot_local/share/devshell-env"
   cp "$PROJECT_ROOT/.chezmoiignore" "$source/.chezmoiignore"
   printf '{}\n' >"$config"
   env HOME="$FIXTURE/home" chezmoi --source "$source" --destination "$FIXTURE/home" \
@@ -369,7 +370,7 @@ EOF
   mv "$source" "$FIXTURE/retired-source"
   printf 'raise RuntimeError("untrusted import")\n' >"$FIXTURE/worktree/devshell_environment.py"
   run env HOME="$FIXTURE/home" PATH="$FIXTURE/bin:$PATH" PYTHONPATH="$FIXTURE/worktree" \
-    bash -c 'cd "$1"; exec python3 -I "$2" with-env -- sh -c '\''test "$PROJECT_257" = prepared'\' \
+    bash -c 'cd "$1"; exec "$2" with-env -- sh -c '\''test "$PROJECT_257" = prepared'\' \
     _ "$FIXTURE/worktree" "$FIXTURE/home/.local/bin/devshell-env"
   [ "$status" -eq 0 ]
 }

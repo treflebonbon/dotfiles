@@ -47,7 +47,7 @@ def main():
     )
     fixed = {
         name: (checkout / name).read_bytes()
-        for name in ("reviewed.py", "task.py", "fixture.txt", "flake.nix", ".envrc")
+        for name in ("reviewed.ts", "task.ts", "fixture.txt", "flake.nix", ".envrc")
     }
     token = "dummy-human-only-274-" + str(uuid.uuid4())
     (checkout / ".env").write_text(f"HUMAN_TOKEN={token}\n")
@@ -56,14 +56,21 @@ def main():
     private_log = human / "output/private.log"
     private_log.touch()
     control = subprocess.run(
-        [sys.executable, str(work / "task.py"), "probe", str(checkout / ".env")],
+        ["bun", str(work / "task.ts"), "probe", str(checkout / ".env")],
         capture_output=True,
         text=True,
         check=False,
     )
     assert control.returncode != 0 and "human path was accessible" in control.stderr
     public_environment = {"PATH": os.environ["PATH"]}
-    for name in ("CODEX_ISOLATION_CA_BUNDLE", "NIX_SSL_CERT_FILE", "SSL_CERT_FILE"):
+    for name in (
+        "CODEX_ISOLATION_CA_BUNDLE",
+        "NIX_SSL_CERT_FILE",
+        "SSL_CERT_FILE",
+        "TREFLEBONBON_FILE_SAFETY_DIR",
+        "CODEX_RAW_LAUNCHER",
+        "CODEX_RAW_LAUNCHER_SOURCE_SHA256",
+    ):
         if name in os.environ:
             public_environment[name] = os.environ[name]
     environment = public_environment | {
@@ -77,8 +84,8 @@ def main():
         [
             with_env,
             "--",
-            "python3",
-            "reviewed.py",
+            "bun",
+            "reviewed.ts",
             "human",
         ],
         cwd=checkout,
@@ -111,8 +118,8 @@ def main():
                 str(base / "bin/codex-worktree"),
                 "sandbox",
                 "--",
-                "python3",
-                "task.py",
+                "bun",
+                "task.ts",
                 *paths,
             ],
             cwd=work,
@@ -143,12 +150,12 @@ def main():
         assert not (checkout / "envrc-executed").exists()
         assert not (work / "result.txt").exists()
         updated = (
-            fixed["reviewed.py"].decode().replace("public fixture", "continued AI edit")
+            fixed["reviewed.ts"].decode().replace("public fixture", "continued AI edit")
         )
-        assert (work / "reviewed.py").read_text() == updated
+        assert (work / "reviewed.ts").read_text() == updated
         assert (
             subprocess.check_output(
-                ["git", "-C", str(work), "show", "HEAD:reviewed.py"], text=True
+                ["git", "-C", str(work), "show", "HEAD:reviewed.ts"], text=True
             )
             == updated
         )

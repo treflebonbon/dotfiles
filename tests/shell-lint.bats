@@ -39,9 +39,10 @@ PY
 import json, sys
 from pathlib import Path
 rows=[json.loads(line) for line in Path(sys.argv[1]).read_text().splitlines()]
+checked = ['private_dot_local/bin/executable_sync-codex-managed-config', 'private_dot_local/bin/executable_devshell-env']
 assert sorted(row[0] for row in rows)==['shellcheck', 'shfmt']
 for row in rows:
-    assert row[1:]==(['-w'] if row[0]=='shfmt' else [])+['private_dot_local/bin/executable_sync-codex-managed-config']
+    assert row[1:]==(['-w'] if row[0]=='shfmt' else [])+checked
 PY
 }
 

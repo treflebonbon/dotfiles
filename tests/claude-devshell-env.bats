@@ -237,3 +237,21 @@ EOF
   ' _ "$CLAUDE_ENV_FILE" "$CLI" "$HOME"
   [ "$status" -eq 0 ]
 }
+
+@test "concurrent hooks for one session are serialized by the session lock" {
+  "$CLI" trust "$PROJECT"
+  cat >"$HOME/.local/bin/nix" <<'NIX'
+#!/bin/bash
+printf 'start\n' >>"$HOME/lock-order"
+sleep 1
+printf 'end\n' >>"$HOME/lock-order"
+cat "$PWD/environment.sh"
+NIX
+  hook SessionStart "$PROJECT" &
+  local first=$!
+  hook SessionStart "$PROJECT" &
+  local second=$!
+  wait "$first"
+  wait "$second"
+  [ "$(paste -sd, "$HOME/lock-order")" = "start,end,start,end" ]
+}

@@ -255,10 +255,6 @@ from pathlib import Path
 with_env = shutil.which("with-env")
 print(f"python3: {Path(sys.executable).resolve()}")
 print(f"with-env: {Path(with_env).resolve() if with_env else '未検出'}")
-try:
-    import dotenv.parser
-except ImportError as error:
-    raise SystemExit(f"python3 -I: {error}") from None
 if not with_env or not Path(with_env).resolve().is_relative_to("/nix/store"):
     raise SystemExit("with-env が Nix store の実行ファイルに解決されない")
 parallel = shutil.which("parallel")

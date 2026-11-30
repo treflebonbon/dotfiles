@@ -64,6 +64,9 @@
             hash = skillsPluginPin.nar_hash;
           };
 
+          # raw Codex host が選ぶ隔離内 launcher。同じ pin の derivation をビルドして固定する。
+          rawCodexLauncher = pkgs.callPackage "${skillsPluginSource}/nix/raw-codex-launcher.nix" { };
+
           gwq = pkgs.callPackage ./packages/gwq.nix { };
           flyline = pkgs.callPackage ./packages/flyline.nix { };
           sprite = pkgs.callPackage ./packages/sprite.nix { };
@@ -126,7 +129,11 @@
               {
                 packages = mergedPackages ++ cicdPackages;
                 shellHook = mergedShellHook;
-                TREFLEBONBON_SKILLS_LIB = "${skillsPluginSource}/lib/python";
+                TREFLEBONBON_SKILLS_LIB = "${skillsPluginSource}/lib/bun";
+              }
+              // lib.optionalAttrs pkgs.stdenv.isLinux {
+                CODEX_RAW_LAUNCHER = "${rawCodexLauncher}";
+                CODEX_RAW_LAUNCHER_SOURCE_SHA256 = rawCodexLauncher.sourceSha256;
               }
               // mergedEnv
             );

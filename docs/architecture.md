@@ -77,7 +77,7 @@ pin の完全な識別情報と、更新・旧配備撤去・復旧条件は [AD
 
 ## プロジェクト環境準備
 
-固定版 plugin の `lib/python/treflebonbon_skills/devshell_environment.py` が Repository・trust・環境準備を所有する。dotfiles は Nix shell と `with-env` app からこの module を供給し、generic CLI はそれを利用する。`prepare_environment` は準備前後の Git 所属と flake の対応を確認して環境を返し、`reuse_environment` は Nix を再評価せず準備済み環境を照合する。`.env` の読込み、Claude session、reload/hook、raw 起動 adapter は dotfiles 側に残す。
+固定版 plugin の `lib/bun/devshell-environment.ts` と `git-context.ts` が Repository・trust・環境準備を所有する。dotfiles は Nix shell と `with-env` app から `lib/bun` の場所を供給し、generic CLI（bash wrapper + `private_dot_local/share/devshell-env/*.ts`）がそれを import する。`prepareEnvironment` は準備前後の Git 所属と flake の対応を確認して環境を返し、`reuseEnvironment` は Nix を再評価せず準備済み環境を照合する。`.env` の読込み、Claude session の lock・reload/hook、`exec env` による起動の adapter は dotfiles 側に残す（[ADR-0092](adr/0092-port-devshell-env-glue-to-typescript.md)）。
 
 `devshell-env codex|admit` と `codex-worktree` は固定版の public entry を検証して起動する。public source と current installation の照合に失敗した raw 経路は保留し、旧ローカル実装へ無保護で fallback しない。共通化は raw の初期化場所を変えず、Nix の評価は隔離後に行う（[ADR-0044](adr/0044-runtime-owned-worktree-entry-and-codex-activation.md)）。
 
