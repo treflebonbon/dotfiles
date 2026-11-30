@@ -8,10 +8,10 @@
 
 buildNpmPackage {
   pname = "cloudflare-cli";
-  version = "1.0.0-rc.2";
+  version = "1.0.0-rc.6";
 
   src = ./cloudflare-cli;
-  npmDepsHash = "sha256-FnfrM56hMvLkMssz/0u1ZZH2e12/eMYlg9iCiFS+pYQ=";
+  npmDepsHash = "sha256-ATbnBXHll7VFbpLyWGShwoj03DCBMg/nse7jN1GrHIM=";
   npmFlags = [ "--ignore-scripts" ];
   dontNpmBuild = true;
   nativeBuildInputs = [ makeWrapper ];
