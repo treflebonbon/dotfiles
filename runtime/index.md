@@ -26,8 +26,8 @@ chezmoi が `~/runtime/` へ配備するため、home 配下のどの repo で�
 - 別ディレクトリの git は `cd <dir> && git …` で実行する。
 - worktree に隔離された Claude Code セッションは、自分の worktree の外（共有 checkout など）へ `cd` した git を拒否される。
 - その worktree で完結させ、別 checkout の操作が要るときはユーザーへ戻す。
-- `git -C` などの global option は push を承認規則から隠せるため、Claude の deny（dotfiles の `private_dot_claude/settings.json.tmpl` の `Bash(git -C:*)`）と Codex の forbidden rule（`private_dot_config/codex/rules/default.rules`）で拒否される。
-- `W=<dir>; git -C $W …` のような変数代入つきの複合コマンドも `git -C` を含むため拒否された。
+- Claude の deny は force push（`--force*`・` -f`・`+refspec`）だけ（main への push は GitHub 側の保護で防ぐ）。`git -C` など global option は拒否しない（dotfiles の `private_dot_claude/settings.json.tmpl`）。Codex は forbidden rule（`private_dot_config/codex/rules/default.rules`）が従来どおり `git -C` を拒否する。
+- Codex では `W=<dir>; git -C $W …` のような変数代入つきの複合コマンドも `git -C` を含むため拒否された。
 - 変数代入そのものが拒否されるかは未確認。
 - 他の変数展開の形に一般化できるかは unconfirmed。
 - #458 の隔離 session（Claude Code 2.1.296）では、git を含まないコマンドも、実行内容を検証できない形だと拒否された。

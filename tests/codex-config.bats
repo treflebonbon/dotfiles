@@ -1224,18 +1224,19 @@ for rule in [
 ]:
     assert rule in data["permissions"]["allow"]
 assert "Bash(herdr worktree remove:*)" not in data["permissions"]["allow"]
-assert "Bash(git push:*)" in data["permissions"]["deny"]
 for rule in [
-    "Bash(/usr/bin/git push:*)",
+    "Bash(git*push*--force*)",
+    "Bash(git*push* -f*)",
+    "Bash(git*push* +*)",
+]:
+    assert rule in data["permissions"]["deny"]
+for rule in [
+    "Bash(git push:*)",
     "Bash(git -C:*)",
-    "Bash(git --git-dir:*)",
     "Bash(command git:*)",
     "Bash(env git:*)",
 ]:
-    assert rule in data["permissions"]["deny"]
-assert not any(
-    rule.startswith("Bash(git push --force") for rule in data["permissions"]["deny"]
-)
+    assert rule not in data["permissions"]["deny"]
 PY
 }
 
