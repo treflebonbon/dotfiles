@@ -1086,8 +1086,12 @@ PY
     "$PROJECT_ROOT/private_dot_gemini/AGENTS.md"; do
     grep -Fq 'Routine GitHub collaboration writes do not need a second confirmation' "$guidance"
     grep -Fq 'pushes from the current topic branch using `git-push-topic`' "$guidance"
-    grep -Fq 'Force pushes are prohibited by policy' "$guidance"
-    grep -Fq 'Direct raw `git push` commands and common wrapper or global-option variants are blocked by runtime rules' "$guidance"
+    if [ "$guidance" = "$PROJECT_ROOT/private_dot_claude/CLAUDE.md" ]; then
+      grep -Fq 'force pushes to a topic branch are allowed' "$guidance"
+    else
+      grep -Fq 'Force pushes are prohibited by policy' "$guidance"
+      grep -Fq 'Direct raw `git push` commands and common wrapper or global-option variants are blocked by runtime rules' "$guidance"
+    fi
     grep -Fq 'Use `git-push-reviewed` for a default-branch push only after explicit approval' "$guidance"
     grep -Fq 'direct pushes to a default branch' "$guidance"
     ! grep -Fq 'Visible to others: pushing code, commenting on PRs/issues' "$guidance"
@@ -1225,18 +1229,15 @@ for rule in [
     assert rule in data["permissions"]["allow"]
 assert "Bash(herdr worktree remove:*)" not in data["permissions"]["allow"]
 for rule in [
-    "Bash(git*push*--force*)",
-    "Bash(git*push* -f*)",
-    "Bash(git*push* +*)",
-]:
-    assert rule in data["permissions"]["deny"]
-for rule in [
     "Bash(git push:*)",
     "Bash(git -C:*)",
     "Bash(command git:*)",
     "Bash(env git:*)",
 ]:
     assert rule not in data["permissions"]["deny"]
+assert not any(
+    "push" in rule for rule in data["permissions"]["deny"]
+)
 PY
 }
 

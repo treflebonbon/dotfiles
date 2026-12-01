@@ -48,7 +48,7 @@ Requests to address pull request review feedback authorize a Review Round. For t
 
 When starting implementation, check the current branch. On the default branch, create a topic branch before changing or committing, unless the user explicitly approved committing there.
 
-Force pushes are prohibited by policy. Direct raw `git push` commands and common wrapper or global-option variants are blocked by runtime rules. Use `git-push-topic` for the current topic branch. Use `git-push-reviewed` for a default-branch push only after explicit approval.
+Force pushes to the default branch are prohibited (GitHub branch protection enforces this); force pushes to a topic branch are allowed. `git-push-topic` is the preferred way to publish the current topic branch. Use `git-push-reviewed` for a default-branch push only after explicit approval.
 
 ## Clarifying questions
 
@@ -108,7 +108,7 @@ Google Cloud の自動調査は `gcloud-inspect`、Cloudflare は通常の `cf` 
 
 ## Shell 操作
 
-別ディレクトリの git は `git -C` ではなく `cd <dir> && git …` で実行する。worktree に隔離されたセッションは自分の worktree で完結させ、別 checkout へ `cd` した git は拒否されるため、必要ならユーザーへ戻す。シェル構文で拒否されたら、許可された単一のコマンドへ書き直す（scratchpad のスクリプトは runtime が実行を許す場合だけ）。それも拒否されたら同じ形の再試行をせず、人の操作が要る手順を外部のターミナル向けにまとめて渡す。権限による拒否の迂回には使わない。観測した形は `~/runtime/index.md`。
+別ディレクトリの git は `git -C <dir> …` でも `cd <dir> && git …` でもよい。worktree に隔離されたセッションは自分の worktree で完結させ、別 checkout へ `cd` した git は拒否されるため、必要ならユーザーへ戻す。シェル構文で拒否されたら、許可された単一のコマンドへ書き直す（scratchpad のスクリプトは runtime が実行を許す場合だけ）。それも拒否されたら同じ形の再試行をせず、人の操作が要る手順を外部のターミナル向けにまとめて渡す。権限による拒否の迂回には使わない。観測した形は `~/runtime/index.md`。
 
 ## ブラウザ操作ツール
 
