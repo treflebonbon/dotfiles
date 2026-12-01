@@ -26,10 +26,7 @@ chezmoi が `~/runtime/` へ配備するため、home 配下のどの repo で�
 - 別ディレクトリの git は `cd <dir> && git …` で実行する。
 - worktree に隔離された Claude Code セッションは、自分の worktree の外（共有 checkout など）へ `cd` した git を拒否される。
 - その worktree で完結させ、別 checkout の操作が要るときはユーザーへ戻す。
-- Claude の deny には git の制限を置かない。force push を含め `git push` と `git -C` などの global option を拒否せず、`main` への push は GitHub 側の保護で防ぐ（dotfiles の `private_dot_claude/settings.json.tmpl`）。Codex は forbidden rule（`private_dot_config/codex/rules/default.rules`）が従来どおり `git push`・`git -C` を拒否する。
-- Codex では `W=<dir>; git -C $W …` のような変数代入つきの複合コマンドも `git -C` を含むため拒否された。
-- 変数代入そのものが拒否されるかは未確認。
-- 他の変数展開の形に一般化できるかは unconfirmed。
+- Claude の deny には git の制限を置かない。force push を含め `git push` と `git -C` などの global option を拒否せず、`main` への push は GitHub 側の保護で防ぐ（dotfiles の `private_dot_claude/settings.json.tmpl`）。Codex も `private_dot_config/codex/rules/default.rules` で git の forbidden を置かない。
 - #458 の隔離 session（Claude Code 2.1.296）では、git を含まないコマンドも、実行内容を検証できない形だと拒否された。
 - 実行権限を付けたスクリプトを絶対パスで呼ぶと通った。
 - #468 の隔離 session（同じ 2.1.296、2026-10-23）でも、scratchpad のスクリプトを `bash` で呼ぶと「git を検証できない形」として拒否された（confirmed）。
