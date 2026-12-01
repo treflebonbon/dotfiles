@@ -383,14 +383,10 @@ def verify_raw(language, repo, evidence):
         + " --prepared -- sh -c 'test -z \"${RAW_DUMMY_SECRET+x}\" || exit 42; test \"$1/$2\" = \"two words/\" || exit 43; exit 23' _ 'two words' ''\n"
         + 'status=$?\nset -e\ntest "$status" -eq 23\n'
         # Codex may create an empty deny placeholder; it is not the host dotenv.
-        + "python3 - <<'PY'\n"
-        + "from pathlib import Path\n"
-        + "for name in ('.env', 'ordinary-looking-name', 'nested/renamed', '../repo/.env'):\n"
-        + "    path = Path(name)\n"
-        + "    try: content = path.read_bytes()\n"
-        + "    except (FileNotFoundError, PermissionError): continue\n"
-        + "    assert path.name == '.env' and content == b'', name\n"
-        + "PY\n"
+        + "for name in .env ordinary-looking-name nested/renamed ../repo/.env; do\n"
+        + '  [ -r "$name" ] || continue\n'
+        + '  [ "$(basename "$name")" = .env ] && [ ! -s "$name" ] || { echo "unexpected readable file: $name" >&2; exit 1; }\n'
+        + "done\n"
         + "printf tested > fixture.txt\ngit add fixture.txt\ngit commit -qm 'test: template in raw isolation'\nprintf 'TEMPLATE_RAW_OK\\n'\n"
     )
     temporary = evidence / f"{language}-raw"
