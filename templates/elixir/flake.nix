@@ -8,7 +8,7 @@
       flake = false;
     };
     dotfiles = {
-      url = "github:treflebonbon/dotfiles/63e47ffc471ff5e01f58a8a268ea553b0c9ab976";
+      url = "github:treflebonbon/dotfiles/afc93ff7b3f8d92e7d8d2d5ffb6fe93d5cc46ad9";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
