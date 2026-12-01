@@ -1086,8 +1086,12 @@ PY
     "$PROJECT_ROOT/private_dot_gemini/AGENTS.md"; do
     grep -Fq 'Routine GitHub collaboration writes do not need a second confirmation' "$guidance"
     grep -Fq 'pushes from the current topic branch using `git-push-topic`' "$guidance"
-    grep -Fq 'Force pushes are prohibited by policy' "$guidance"
-    grep -Fq 'Direct raw `git push` commands and common wrapper or global-option variants are blocked by runtime rules' "$guidance"
+    if [ "$guidance" != "$PROJECT_ROOT/private_dot_gemini/AGENTS.md" ]; then
+      grep -Fq 'force pushes to a topic branch are allowed' "$guidance"
+    else
+      grep -Fq 'Force pushes are prohibited by policy' "$guidance"
+      grep -Fq 'Direct raw `git push` commands and common wrapper or global-option variants are blocked by runtime rules' "$guidance"
+    fi
     grep -Fq 'Use `git-push-reviewed` for a default-branch push only after explicit approval' "$guidance"
     grep -Fq 'direct pushes to a default branch' "$guidance"
     ! grep -Fq 'Visible to others: pushing code, commenting on PRs/issues' "$guidance"
@@ -1224,17 +1228,15 @@ for rule in [
 ]:
     assert rule in data["permissions"]["allow"]
 assert "Bash(herdr worktree remove:*)" not in data["permissions"]["allow"]
-assert "Bash(git push:*)" in data["permissions"]["deny"]
 for rule in [
-    "Bash(/usr/bin/git push:*)",
+    "Bash(git push:*)",
     "Bash(git -C:*)",
-    "Bash(git --git-dir:*)",
     "Bash(command git:*)",
     "Bash(env git:*)",
 ]:
-    assert rule in data["permissions"]["deny"]
+    assert rule not in data["permissions"]["deny"]
 assert not any(
-    rule.startswith("Bash(git push --force") for rule in data["permissions"]["deny"]
+    "push" in rule for rule in data["permissions"]["deny"]
 )
 PY
 }
@@ -1373,7 +1375,6 @@ PY
   grep -q 'pattern = \["terraform", \["apply", "destroy"\]\]' "$rules"
   grep -q 'pattern = \["kubectl", "delete"\]' "$rules"
   grep -q 'pattern = \["gh", "repo", "delete"\]' "$rules"
-  grep -q 'pattern = \["git", "push"\]' "$rules"
   grep -q 'pattern = \["git-push-topic"\]' "$rules"
   grep -q 'pattern = \["git-push-reviewed"\]' "$rules"
   grep -q 'pattern = \["rm", \["-r", "-R", "-rf", "-fr"\]\]' "$rules"
@@ -1419,28 +1420,19 @@ PY
 
   for command in \
     "git push origin HEAD" \
-    "git push -u origin HEAD" \
-    "git push --set-upstream origin HEAD" \
-    "git push origin main" \
-    "git push -u origin master" \
     "git push origin HEAD --force" \
-    "git push -u origin HEAD --force-with-lease" \
-    "git push -u --force origin HEAD" \
-    "git push origin +HEAD" \
-    "git push upstream HEAD --force" \
-    "/bin/git push origin HEAD" \
-    "/usr/bin/git push origin HEAD --force" \
     "git -C . push origin HEAD" \
-    "git -c core.hooksPath=/dev/null push origin HEAD --force" \
-    "git --git-dir .git push origin HEAD" \
-    "git --work-tree . push origin HEAD --force-with-lease" \
-    "command git push origin HEAD" \
-    "env git push origin +HEAD" \
-    "gh repo delete owner/repo"; do
+    "git -C . status" \
+    "command git status" \
+    "env git status"; do
     run bash -c "codex execpolicy check --pretty --rules '$rules' -- $command"
     [ "$status" -eq 0 ]
-    [[ "$output" == *'"decision": "forbidden"'* ]]
+    [[ "$output" != *'"decision": "forbidden"'* ]]
   done
+
+  run bash -c "codex execpolicy check --pretty --rules '$rules' -- gh repo delete owner/repo"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'"decision": "forbidden"'* ]]
 }
 
 @test "Codex Desktop login uses the standard or explicitly selected Codex home" {
