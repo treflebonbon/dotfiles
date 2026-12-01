@@ -5,7 +5,8 @@ raw_fixture() {
   RAW_PLUGIN_ROOT="$(cd "$RAW_PLUGIN_LIB/../.." && pwd)"
   mkdir -p "$RAW_BASE/home/.codex" "$RAW_BASE/bin" "$RAW_BASE/state"
   # 0.4.x の raw admit は、payload 外に準備済みの native file-safety module を要求する。
-  RAW_FILE_SAFETY_DIR="$BATS_FILE_TMPDIR/file-safety"
+  # bats の外（template-with-env.py など）から source されても使えるよう、BATS_FILE_TMPDIR が無ければ作る。
+  RAW_FILE_SAFETY_DIR="${BATS_FILE_TMPDIR:-$(mktemp -d "${TMPDIR:-/tmp}/raw-file-safety.XXXXXX")}/file-safety"
   export TREFLEBONBON_FILE_SAFETY_DIR="$RAW_FILE_SAFETY_DIR"
   "$TREFLEBONBON_SKILLS_LIB/run" run "$TREFLEBONBON_SKILLS_LIB/prepare-file-safety.ts" >/dev/null
   git init -q "$RAW_BASE/repo"
