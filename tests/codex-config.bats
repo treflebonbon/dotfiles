@@ -250,16 +250,18 @@ for path in sys.argv[1:]:
     assert config["default_permissions"] == "dotfiles-secure"
     daily = config["permissions"]["dotfiles"]
     assert daily["extends"] == ":workspace"
-    assert daily.get("network", {}).get("enabled", False) is False
-    assert daily["filesystem"].get(":root", "read") == "read"
+    assert daily["filesystem"].get(":root") == "deny", "dotfiles must deny workspace-external reads"
     assert daily["filesystem"]["~/.config/gh/hosts.yml"] == "deny"
 
     profile = config["permissions"]["dotfiles-secure"]
     assert profile["extends"] == ":workspace"
     assert profile["network"]["enabled"] is True
     assert profile["network"]["domains"] == expected_domains
+    assert daily["network"] == profile["network"]
 
     filesystem = profile["filesystem"]
+    for key in (":minimal", ":slash_tmp", ":workspace_roots", "/tmp/codex"):
+        assert daily["filesystem"][key] == filesystem[key], key
     plugin_source = Path(config["marketplaces"]["treflebonbon"]["source"])
     plugin_pin = json.loads((Path(os.environ["PROJECT_ROOT"]) / "private_dot_config/nix-devshell/skills-plugin.json").read_text())
     plugin_home = plugin_source.parents[3]
@@ -555,7 +557,8 @@ assert_codex_strict_config() {
 
 @test "Codex strict parser accepts rendered and merged managed config" {
   local home="$BATS_TEST_TMPDIR/home"
-  local codex_home="$BATS_TEST_TMPDIR/codex-home"
+  local workspace="$BATS_TEST_TMPDIR/workspace"
+  local codex_home="$workspace/codex-home"
   mkdir -p "$home/.config/codex" "$codex_home"
   stage_codex_managed_config "$home"
 
@@ -570,8 +573,6 @@ assert_codex_strict_config() {
   assert_codex_strict_config "$codex_home"
 
   if [ "$(uname -s)" = Linux ]; then
-    local workspace="$BATS_TEST_TMPDIR/workspace"
-    mkdir -p "$workspace"
     printf 'dummy-auth\n' >"$codex_home/auth.json"
     printf 'public fixture\n' >"$codex_home/public.txt"
     run_codex_with_virtual_home "$home" "$workspace" \
@@ -879,21 +880,36 @@ PY
   [ "$status" -eq 0 ]
 }
 
-@test "dotfiles-secure denies files outside the workspace while Nix store tools remain executable" {
+@test "both managed profiles deny files outside the workspace and start Nix store tools" {
   local home="$BATS_TEST_TMPDIR/home"
   local codex_home="$home/.codex"
   local workspace="$BATS_TEST_TMPDIR/workspace"
+  local profile
   mkdir -p "$codex_home" "$workspace" "$home/other-repo"
   prepare_codex_permission_roots "$home"
-  printf 'protected\n' >"$home/other-repo/.env"
+  printf 'protected\n' >"$home/other-repo/private.txt"
+  printf 'dummy credentials\n' >"$home/.config/gh/hosts.yml"
+  printf 'protected fixture\n' >"$home/.config/gh/credentials.json"
   render_codex_managed_config "$PROJECT_ROOT" "$codex_home/config.toml" "$home"
+  for profile in dotfiles dotfiles-secure; do
+    run_codex_with_virtual_home "$home" "$workspace" \
+      sandbox -P "$profile" -C "$workspace" -- sh -c 'cat "$HOME/other-repo/private.txt"'
+    [ "$status" -ne 0 ]
+    run_codex_with_virtual_home "$home" "$workspace" \
+      sandbox -P "$profile" -C "$workspace" -- python3 -c 'print("runtime available")'
+    [ "$status" -eq 0 ] || printf '%s\n' "$output" >&3
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'runtime available'* ]]
+
+    run_codex_with_virtual_home "$home" "$workspace" \
+      sandbox -P "$profile" -C "$workspace" -- sh -c 'cat "$HOME/.config/gh/credentials.json"'
+    [[ "$output" != *'protected fixture'* ]]
+  done
+
   run_codex_with_virtual_home "$home" "$workspace" \
-    sandbox -P dotfiles-secure -C "$workspace" -- sh -c 'cat "$HOME/other-repo/.env"'
+    sandbox -P dotfiles -C "$workspace" -- sh -c 'cat "$HOME/.config/gh/hosts.yml"'
   [ "$status" -ne 0 ]
-  run_codex_with_virtual_home "$home" "$workspace" \
-    sandbox -P dotfiles-secure -C "$workspace" -- python3 -c 'print("runtime available")'
-  [ "$status" -eq 0 ]
-  [[ "$output" == *'runtime available'* ]]
+  [[ "$output" != *'dummy credentials'* ]]
 }
 
 @test "dotfiles-secure permits Environment Contract Files while preserving secret denies" {
