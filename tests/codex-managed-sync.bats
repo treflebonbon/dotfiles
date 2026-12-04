@@ -582,8 +582,16 @@ SH
 "**/local-secret.txt" = "deny"
 
 [permissions.dotfiles.filesystem."~/ghq/github.com"]
+"." = "read"
 "**/.env" = "deny"
 "**/credentials.json" = "deny"
+"**/local-secret.txt" = "deny"
+
+[permissions.dotfiles.filesystem."/nix"]
+"private-fixture" = "deny"
+
+[permissions.dotfiles.filesystem."/var/custom-workspace"]
+"." = "write"
 "**/local-secret.txt" = "deny"
 
 [permissions.dotfiles.filesystem."~/orca/workspaces"]
@@ -593,13 +601,20 @@ SH
 "registry.npmjs.org" = "deny"
 "private.example" = "deny"
 "obsolete.example" = "allow"
+
+[permissions.dotfiles-secure.network.domains]
+"registry.npmjs.org" = "deny"
 EOF
   cat >"$explicit_home/config.toml" <<'EOF'
 [permissions.dotfiles.filesystem]
 ":slash_tmp" = "read"
+"~/orca/workspaces/allowed-checkout" = "read"
 
 [permissions.dotfiles.filesystem."/tmp/codex"]
 "." = "deny"
+
+[permissions.dotfiles.filesystem."~/orca/workspaces"]
+"**/.env" = "deny"
 EOF
 
   run env CODEX_HOME="$explicit_home" "${CHEZMOI_APPLY[@]}"
@@ -623,17 +638,27 @@ migrated_daily = migrated["dotfiles"]["filesystem"]
 assert migrated_daily[":root"] == migrated_daily[":slash_tmp"] == "deny"
 assert migrated_daily["/tmp/codex"]["."] == "write"
 assert migrated_daily["/tmp/codex"]["**/local-secret.txt"] == "deny"
-assert migrated_daily["~/ghq/github.com"] == {"**/local-secret.txt": "deny"}
-assert "~/orca/workspaces" not in migrated_daily
+assert migrated_daily["~/ghq/github.com"] == {
+    ".": "read", "**/.env": "deny", "**/credentials.json": "deny", "**/local-secret.txt": "deny",
+}
+assert migrated_daily["/nix"] == {".": "read", "private-fixture": "deny"}
+assert migrated_daily["/var/custom-workspace"] == {"**/local-secret.txt": "deny"}
+fixture_home = Path(sys.argv[2]).parent.parent
+if fixture_home.is_relative_to("/tmp/codex"):
+    assert migrated_daily["~/orca/workspaces"] == {"**/.env": "deny"}
+else:
+    assert "~/orca/workspaces" not in migrated_daily
 assert "~/.orca-remote/orcad-previous/out/cli/index.js" not in migrated_daily
 assert migrated_daily[str(Path(sys.argv[3]).parent / "auth.json")] == "deny"
 domains = migrated["dotfiles"]["network"]["domains"]
 assert domains["registry.npmjs.org"] == domains["private.example"] == "deny"
 assert "obsolete.example" not in domains
+assert migrated["dotfiles-secure"]["network"]["domains"]["registry.npmjs.org"] == "deny"
 assert migrated["dotfiles-secure"]["filesystem"][":slash_tmp"] == "deny"
 assert migrated["dotfiles-secure"]["filesystem"]["/tmp/codex"]["."] == "write"
 assert custom["dotfiles"]["filesystem"][":slash_tmp"] == "deny"
 assert custom["dotfiles"]["filesystem"]["/tmp/codex"]["."] == "deny"
+assert custom["dotfiles"]["filesystem"]["~/orca/workspaces"] == {"**/.env": "deny"}
 PY
 
   cp "$TEST_HOME/.codex/config.toml" "$BATS_TEST_TMPDIR/migrated-config.toml"
@@ -648,13 +673,17 @@ PY
 @test "Codex permissions read only the verified plugin cache for each managed home" {
   prepare_chezmoi_fixture
   local explicit_home="$BATS_TEST_TMPDIR/explicit-codex-home"
-  local codex_home
+  local codex_home version
+  version="$(jq -r '.version' "$PROJECT_ROOT/private_dot_config/nix-devshell/skills-plugin.json")"
   mkdir -p "$explicit_home"
   for codex_home in "$TEST_HOME/.codex" "$explicit_home"; do
     mkdir -p "$codex_home"
     local cache_root="$codex_home/plugins/cache/treflebonbon/treflebonbon-skills"
     printf '[permissions."%s".filesystem."%s"]\n"." = "read"\n' \
       dotfiles "$cache_root" dotfiles-secure "$cache_root" >"$codex_home/config.toml"
+    printf '[permissions."%s".filesystem."%s"]\n"**/local-cache-note.txt" = "deny"\n' \
+      dotfiles "$cache_root/$version" dotfiles-secure "$cache_root/$version" \
+      >>"$codex_home/config.toml"
   done
 
   run env CODEX_HOME="$explicit_home" "${CHEZMOI_APPLY[@]}"
@@ -677,6 +706,7 @@ for config_path in sys.argv[1:3]:
         filesystem = config["permissions"][profile_name]["filesystem"]
         assert filesystem[":root"] == "deny"
         assert filesystem[cache_path]["."] == "read"
+        assert filesystem[cache_path]["**/local-cache-note.txt"] == "deny"
         for pattern in (
             "**/.env", "*/**/.env", "**/.env[!.r]*", "**/.envrc?*",
             "**/.env.example?*",
@@ -694,6 +724,10 @@ for config_path in sys.argv[1:3]:
         if profile_name == "dotfiles-secure":
             assert "~/.ssh" not in filesystem
 PY
+
+  run env HOME="$TEST_HOME" CODEX_HOME="$explicit_home" "$SYNC_COMMAND" --verify-only
+  [ "$status" -eq 0 ] || printf '%s\n' "$output" >&3
+  [ "$status" -eq 0 ]
 }
 
 @test "Codex managed sync does not publish cache grants when payload verification fails" {

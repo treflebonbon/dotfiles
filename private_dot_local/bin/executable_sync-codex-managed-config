@@ -126,6 +126,20 @@ MANAGED_ORCA_ARTIFACT_PATH = re.compile(
 )
 
 
+def has_overlapping_checkout_grant(filesystem: dict[str, Any], root: str) -> bool:
+    checkout = Path(root).expanduser()
+    for key, rule in filesystem.items():
+        if not (key == "~" or key.startswith(("/", "~/"))):
+            continue
+        path = Path(os.path.normpath(Path(key).expanduser()))
+        if not (checkout.is_relative_to(path) or path.is_relative_to(checkout)):
+            continue
+        modes = rule.values() if isinstance(rule, dict) else (rule,)
+        if any(mode in ("read", "write") for mode in modes):
+            return True
+    return False
+
+
 def strip_stale_managed_filesystem_rules(
     existing: dict[str, Any], managed: dict[str, Any]
 ) -> None:
@@ -150,17 +164,20 @@ def strip_stale_managed_filesystem_rules(
             else None
         )
         if name == "dotfiles" and isinstance(managed_filesystem, dict):
-            # The strict profile no longer scans checkout trees outside the workspace.
+            # Keep masks on customized or explicitly readable checkout paths.
             secret_rules = managed_filesystem.get("/tmp/codex")
             if isinstance(secret_rules, dict):
                 for root in ("~/ghq/github.com", "~/orca/workspaces"):
                     rules = filesystem.get(root)
-                    if not isinstance(rules, dict):
-                        continue
-                    for pattern, mode in secret_rules.items():
-                        if mode == "deny" and rules.get(pattern) == mode:
-                            del rules[pattern]
-                    if not rules:
+                    if (
+                        isinstance(rules, dict)
+                        and all(
+                            mode == "deny" and secret_rules.get(pattern) == mode
+                            for pattern, mode in rules.items()
+                        )
+                        and not has_overlapping_checkout_grant(filesystem, root)
+                        and not has_overlapping_checkout_grant(managed_filesystem, root)
+                    ):
                         del filesystem[root]
         managed_workspace_roots = (
             managed_filesystem.get(":workspace_roots")
@@ -210,7 +227,15 @@ def strip_stale_managed_filesystem_rules(
                 and key not in managed_filesystem
                 and value.get(".") == managed_root_mode
             ):
-                del filesystem[key]
+                denials = {
+                    pattern: mode
+                    for pattern, mode in value.items()
+                    if mode == "deny" and managed_workspace_roots.get(pattern) != mode
+                }
+                if denials:
+                    filesystem[key] = denials
+                else:
+                    del filesystem[key]
             elif (
                 value == "write"
                 and key.startswith("/")
@@ -218,17 +243,19 @@ def strip_stale_managed_filesystem_rules(
             ):
                 del filesystem[key]
 
-        if name == "dotfiles" and isinstance(managed_filesystem, dict):
+        if name in STRICT_PROFILES and isinstance(managed_filesystem, dict):
             for path, local_rule in filesystem.items():
                 managed_rule = managed_filesystem.get(path)
                 if local_rule == "deny" and managed_rule is not None:
                     managed_filesystem[path] = "deny"
-                elif isinstance(local_rule, dict) and isinstance(managed_rule, dict):
-                    managed_rule.update(
-                        (pattern, mode)
-                        for pattern, mode in local_rule.items()
-                        if mode == "deny"
-                    )
+                elif isinstance(local_rule, dict):
+                    denials = {
+                        pattern: mode for pattern, mode in local_rule.items() if mode == "deny"
+                    }
+                    if isinstance(managed_rule, dict):
+                        managed_rule.update(denials)
+                    elif managed_rule in ("read", "write") and denials:
+                        managed_filesystem[path] = {".": managed_rule, **denials}
 
 
 def strip_retired_plugins(existing: dict[str, Any]) -> None:
@@ -263,7 +290,10 @@ def strip_managed_network_domains(existing: dict[str, Any], managed: dict[str, A
         if not isinstance(managed_profile, dict):
             continue
         managed_network = managed_profile.get("network")
-        if not isinstance(managed_network, dict) or "domains" not in managed_network:
+        managed_domains = (
+            managed_network.get("domains") if isinstance(managed_network, dict) else None
+        )
+        if not isinstance(managed_domains, dict):
             continue
         existing_profile = existing_perms.get(name)
         if not isinstance(existing_profile, dict):
@@ -271,8 +301,8 @@ def strip_managed_network_domains(existing: dict[str, Any], managed: dict[str, A
         existing_network = existing_profile.get("network")
         if isinstance(existing_network, dict):
             domains = existing_network.pop("domains", None)
-            if name == "dotfiles" and isinstance(domains, dict):
-                managed_network["domains"].update(
+            if name in STRICT_PROFILES and isinstance(domains, dict):
+                managed_domains.update(
                     (domain, mode) for domain, mode in domains.items() if mode == "deny"
                 )
 
@@ -336,8 +366,22 @@ def verified_skills_plugin_cache(
     return expected
 
 
+def skills_cache_denials(filesystem: dict[str, Any]) -> dict[str, str]:
+    workspace_rules = filesystem.get(":workspace_roots")
+    if not isinstance(workspace_rules, dict):
+        return {}
+    return {
+        ("**/.env" if pattern == ".env" else pattern): mode
+        for pattern, mode in workspace_rules.items()
+        if mode == "deny"
+    }
+
+
 def remove_managed_skills_plugin_cache_rules(
-    existing: dict[str, Any], managed: dict[str, Any], codex_path: Path
+    existing: dict[str, Any],
+    managed: dict[str, Any],
+    codex_path: Path,
+    install_path: Path | None,
 ) -> None:
     existing_permissions = existing.get("permissions")
     managed_permissions = managed.get("permissions")
@@ -347,22 +391,46 @@ def remove_managed_skills_plugin_cache_rules(
         return
     cache_root = codex_path.parent.resolve() / SKILLS_PLUGIN_CACHE
     for profile_name in STRICT_PROFILES:
-        if profile_name not in managed_permissions:
+        managed_profile = managed_permissions.get(profile_name)
+        if not isinstance(managed_profile, dict):
             continue
         profile = existing_permissions.get(profile_name)
         filesystem = profile.get("filesystem") if isinstance(profile, dict) else None
         if not isinstance(filesystem, dict):
             continue
-        for key in list(filesystem):
-            path = Path(key) if isinstance(key, str) else None
-            if path == cache_root or (path is not None and path.parent == cache_root):
+        managed_filesystem = managed_profile.get("filesystem")
+        baseline = (
+            skills_cache_denials(managed_filesystem) if isinstance(managed_filesystem, dict) else {}
+        )
+        for key, rules in list(filesystem.items()):
+            path = Path(key)
+            if path == install_path and isinstance(managed_filesystem, dict):
+                installed_rules = managed_filesystem.get(key)
+                if rules == "deny":
+                    managed_filesystem[key] = "deny"
+                elif isinstance(rules, dict) and isinstance(installed_rules, dict):
+                    installed_rules.update(
+                        (pattern, mode) for pattern, mode in rules.items() if mode == "deny"
+                    )
                 del filesystem[key]
+                continue
+            if (path != cache_root and path.parent != cache_root) or rules == "deny":
+                continue
+            if isinstance(rules, dict):
+                local_denials = {
+                    pattern: mode
+                    for pattern, mode in rules.items()
+                    if mode == "deny" and baseline.get(pattern) != mode
+                }
+                if local_denials:
+                    filesystem[key] = local_denials
+                    continue
+            del filesystem[key]
 
 
 def add_verified_skills_plugin_cache_read(
-    managed: dict[str, Any], codex_path: Path, verification: dict[str, Any] | None
+    managed: dict[str, Any], install_path: Path | None,
 ) -> None:
-    install_path = verified_skills_plugin_cache(codex_path, verification)
     if install_path is None:
         return
     permissions = managed.get("permissions")
@@ -375,21 +443,16 @@ def add_verified_skills_plugin_cache_read(
         filesystem = profile.setdefault("filesystem", {})
         if not isinstance(filesystem, dict):
             continue
-        workspace_rules = filesystem.get(":workspace_roots")
-        denied_names = {
-            ("**/.env" if pattern == ".env" else pattern): mode
-            for pattern, mode in workspace_rules.items()
-            if mode == "deny"
-        } if isinstance(workspace_rules, dict) else {}
-        filesystem[str(install_path)] = {".": "read", **denied_names}
+        filesystem[str(install_path)] = {".": "read", **skills_cache_denials(filesystem)}
 
 
 try:
     verification = json.loads(sys.argv[4]) if sys.argv[4] else None
     if verification is not None and not isinstance(verification, dict):
         raise ValueError("skills plugin verification result is invalid")
-    remove_managed_skills_plugin_cache_rules(existing, managed, codex_path)
-    add_verified_skills_plugin_cache_read(managed, codex_path, verification)
+    install_path = verified_skills_plugin_cache(codex_path, verification)
+    add_verified_skills_plugin_cache_read(managed, install_path)
+    remove_managed_skills_plugin_cache_rules(existing, managed, codex_path, install_path)
 except (json.JSONDecodeError, ValueError) as error:
     print(f"ERROR: {error}", file=sys.stderr)
     sys.exit(1)
@@ -605,7 +668,9 @@ for home, record in zip(requested_homes, records, strict=True):
                 if mode == "deny"
             }
         ) if isinstance(workspace_rules, dict) else []
-        if rule != {".": "read", **{pattern: "deny" for pattern in denied}}:
+        if any(rule.get(pattern) != "deny" for pattern in denied) or any(
+            mode != "deny" for pattern, mode in rule.items() if pattern != "."
+        ):
             raise SystemExit(
                 f"ERROR: exact plugin cache permissions drifted for {profile_name} at {home}"
             )
@@ -621,7 +686,7 @@ for home, record in zip(requested_homes, records, strict=True):
             ) or (str(path).startswith(str(home / "plugins/cache") + "/") and "*" in key):
                 if value == "deny" or (
                     isinstance(value, dict)
-                    and value.get(".") == "deny"
+                    and value
                     and all(mode == "deny" for mode in value.values())
                 ):
                     continue

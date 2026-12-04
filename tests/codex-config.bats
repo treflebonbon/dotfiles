@@ -889,6 +889,7 @@ PY
   prepare_codex_permission_roots "$home"
   printf 'protected\n' >"$home/other-repo/private.txt"
   printf 'dummy credentials\n' >"$home/.config/gh/hosts.yml"
+  printf 'protected fixture\n' >"$home/.config/gh/credentials.json"
   render_codex_managed_config "$PROJECT_ROOT" "$codex_home/config.toml" "$home"
   for profile in dotfiles dotfiles-secure; do
     run_codex_with_virtual_home "$home" "$workspace" \
@@ -899,6 +900,10 @@ PY
     [ "$status" -eq 0 ] || printf '%s\n' "$output" >&3
     [ "$status" -eq 0 ]
     [[ "$output" == *'runtime available'* ]]
+
+    run_codex_with_virtual_home "$home" "$workspace" \
+      sandbox -P "$profile" -C "$workspace" -- sh -c 'cat "$HOME/.config/gh/credentials.json"'
+    [[ "$output" != *'protected fixture'* ]]
   done
 
   run_codex_with_virtual_home "$home" "$workspace" \
