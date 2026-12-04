@@ -25,6 +25,51 @@ run_bashrc() {
     /bin/bash --noprofile --norc -i -c "source '$GENERATED_BASHRC'; true"
 }
 
+@test "bare Codex in a linked worktree grants read access to its Git metadata" {
+  local repo="$BATS_TEST_TMPDIR/primary repo"
+  local worktree="$BATS_TEST_TMPDIR/linked"
+  mkdir -p "$FAKE_HOME/.config/bash"
+  cp "$BATS_TEST_DIRNAME/../private_dot_config/bash/codex-git-metadata.ts" \
+    "$FAKE_HOME/.config/bash/"
+  git init -q "$repo"
+  git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid \
+    -c commit.gpgsign=false commit --allow-empty -qm fixture
+  git -C "$repo" worktree add -qd "$worktree"
+
+  cat >"$TEST_BIN_DIR/codex" <<'SH'
+#!/bin/bash
+printf 'Codex args=%s\n' "$#"
+printf '%s\n' "$@"
+SH
+  chmod +x "$TEST_BIN_DIR/codex"
+  local path="$TEST_BIN_DIR:$(dirname "$(command -v bun)"):/usr/bin:/bin"
+  local library="${TREFLEBONBON_SKILLS_LIB:?ユーザー devShell の固定版 skills library が必要です}"
+  local expected_gits="\"$repo/.git/worktrees/linked\"={\".\"=\"read\"},\"$repo/.git\"={\".\"=\"read\"}"
+  local -a terminal=(
+    env -i HOME="$FAKE_HOME" PATH="$path" TERM=dumb TREFLEBONBON_SKILLS_LIB="$library"
+    /bin/bash --noprofile --rcfile "$GENERATED_BASHRC" -ic
+  )
+  run "${terminal[@]}" 'cd "$1" && codex' _ "$worktree"
+  assert_success
+  assert_line "Codex args=2"
+  assert_line -- "-c"
+  assert_line "permissions.dotfiles-secure.filesystem={$expected_gits}"
+
+  run "${terminal[@]}" 'cd "$1" && codex --version' _ "$worktree"
+  assert_success
+  assert_line "Codex args=1"
+  assert_line -- "--version"
+
+  run "${terminal[@]}" 'cd "$1" && codex' _ "$repo"
+  assert_success
+  assert_line "Codex args=0"
+
+  printf '%s/.git\n' "$repo" >"$repo/.git/worktrees/linked/gitdir"
+  run "${terminal[@]}" 'cd "$1" && codex' _ "$worktree"
+  assert_success
+  assert_line "Codex args=0"
+}
+
 run_bashrc_with_flyline() {
   run /usr/bin/env -i \
     PATH="$TEST_BIN_DIR:/usr/bin:/bin" \

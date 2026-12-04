@@ -73,6 +73,19 @@ if [ -d "$HOME/.config/nix-devshell" ] && command -v nix >/dev/null 2>&1; then
   unset _nd_cache _nd_lib
 fi
 
+codex() {
+  local helper="$HOME/.config/bash/codex-git-metadata.ts"
+  local skills_lib permissions
+  if [ "$#" -eq 0 ] && [ -n "${TREFLEBONBON_SKILLS_LIB:-}" ] && [ -r "$helper" ] &&
+    skills_lib="$(cd -- "$TREFLEBONBON_SKILLS_LIB" 2>/dev/null && pwd -P)" &&
+    [[ "$skills_lib" == /nix/store/*/lib/bun ]] &&
+    permissions="$("$skills_lib/run" run "$helper" "$skills_lib")" &&
+    [ -n "$permissions" ]; then
+    set -- -c "$permissions"
+  fi
+  command codex "$@"
+}
+
 # ワークスペースを Git ルートから動的に解決（サブモジュール対応）
 if command -v git >/dev/null 2>&1; then
   _detected_root="$(git -C "{{ .workspace_folder }}" rev-parse --show-toplevel 2>/dev/null)"
