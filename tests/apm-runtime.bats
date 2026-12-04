@@ -137,6 +137,9 @@ assert_lock_entry() {
   assert_lock_entry "$lock" 'stablyai/orca' 'orchestration' \
     '[0-9a-f]{40}' \
     'sha256:bc20668ce7a7898bba95927840711d408836b30825da959c1155d5d547bbc9ca'
+  assert_lock_entry "$lock" 'stablyai/orca' 'orca-per-workspace-env' \
+    '[0-9a-f]{40}' \
+    'sha256:594b8efb0d31fd2b76f97fffb41dc83271f5327ea88a176de96ccf960121bab3'
   manifest_pins="$(
     sed -nE 's/^[[:space:]]*-[[:space:]]+([^#[:space:]]+)#([0-9a-f]{40})[[:space:]]*$/\1 \2/p' "$manifest" |
       awk '{
