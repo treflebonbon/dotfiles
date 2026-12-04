@@ -48,6 +48,7 @@ LICENSE
 flake.nix
 flake.lock
 install.sh
+orca.yaml
 lefthook.yml
 oxfmt.config.ts
 oxlint.config.ts
