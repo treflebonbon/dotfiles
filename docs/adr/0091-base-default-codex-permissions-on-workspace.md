@@ -9,6 +9,14 @@ status: accepted
 
 # 日常の Codex 権限を標準の workspace から継承する
 
+## 厳格なプロファイルへの移行
+
+[#668](https://github.com/treflebonbon/dotfiles/issues/668) で、同じ厳格な設定を `dotfiles` と `dotfiles-secure` の両方に生成する。workspace 外の既定拒否、許可パス、一時領域、通信 allowlist、固定版 skills の読み取り許可を共有する。`dotfiles` が以前から持つ認証ファイルの明示拒否を引き継ぎ、同期では広い checkout ツリーを走査していた旧管理ルールだけを取り除く。
+
+CLI と Desktop の管理既定は移行中も `dotfiles-secure` とする。新名はセッション単位で明示して利用する。日常起動の切替と linked worktree の受入は [#670](https://github.com/treflebonbon/dotfiles/issues/670) で行う。
+
+## PR #620 の設計記録
+
 通常の `codex` が使用する `dotfiles-secure` は、checkout 外の Git 管理情報を `:root` の読み取り拒否で隠す。Orca の `pyrosome` linked worktree で、Codex 0.170.0 の `git status` と `git rev-parse HEAD` は終了コード 128 になった。同じ設定の `:root` を `read` に変えると両方成功した。別の候補で `:workspace` を継承した場合も両方成功し、Git 管理ファイルは書き込み用に開けなかった。
 
 ## 合意済みの方針

@@ -9,7 +9,7 @@ status: accepted
 
 # Codex の共有一時領域を /tmp/codex に限定する
 
-2026-11-23 追記。日常用の `dotfiles` では、[ADR-0091](0091-base-default-codex-permissions-on-workspace.md) により `/tmp` のアクセスを標準の `:workspace` に委ねる。セッション間の共有先と機密名の拒否は `/tmp/codex` に適用する。以下の `dotfiles-secure` と raw の一時領域の規則は、各用途で引き続き適用する。
+[#668](https://github.com/treflebonbon/dotfiles/issues/668) の併存配備では、`dotfiles` と `dotfiles-secure` の両方に以下の厳格な一時領域の規則を適用する。PR #620 での旧候補の設定は [ADR-0091](0091-base-default-codex-permissions-on-workspace.md) に記録している。
 
 Herdr の通常起動で Codex 0.162.1 を検証すると、管理 profile の `":slash_tmp" = "deny"` により、ホストに存在する `/tmp` の通常ファイルが sandbox 内では見えなかった。worktree 内と、そのセッションの `$TMPDIR` 配下の通常ファイルは読み取れた。
 

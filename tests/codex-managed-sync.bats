@@ -568,17 +568,31 @@ SH
   [ "$(wc -l <"$SYNC_LOG_PATH")" -eq "$count" ]
 }
 
-@test "Codex managed sync retires only the old managed daily temporary path rules" {
+@test "Codex managed sync upgrades dotfiles while preserving local denies" {
   prepare_chezmoi_fixture
   local explicit_home="$BATS_TEST_TMPDIR/explicit-codex-home"
   mkdir -p "$TEST_HOME/.codex" "$explicit_home"
   cat >"$TEST_HOME/.codex/config.toml" <<'EOF'
 [permissions.dotfiles.filesystem]
 ":slash_tmp" = "deny"
+"~/.orca-remote/orcad-previous/out/cli/index.js" = "read"
 
 [permissions.dotfiles.filesystem."/tmp/codex"]
 "." = "write"
 "**/local-secret.txt" = "deny"
+
+[permissions.dotfiles.filesystem."~/ghq/github.com"]
+"**/.env" = "deny"
+"**/credentials.json" = "deny"
+"**/local-secret.txt" = "deny"
+
+[permissions.dotfiles.filesystem."~/orca/workspaces"]
+"**/.env" = "deny"
+
+[permissions.dotfiles.network.domains]
+"registry.npmjs.org" = "deny"
+"private.example" = "deny"
+"obsolete.example" = "allow"
 EOF
   cat >"$explicit_home/config.toml" <<'EOF'
 [permissions.dotfiles.filesystem]
@@ -602,18 +616,33 @@ managed, migrated, custom = (
 )
 
 daily = managed["dotfiles"]["filesystem"]
-assert ":slash_tmp" not in daily and "." not in daily["/tmp/codex"]
+assert daily[":root"] == daily[":slash_tmp"] == "deny"
+assert daily["/tmp/codex"]["."] == "write"
 assert daily["/tmp/codex"]["**/.env"] == "deny"
 migrated_daily = migrated["dotfiles"]["filesystem"]
-assert ":slash_tmp" not in migrated_daily and "." not in migrated_daily["/tmp/codex"]
-assert migrated_daily["/tmp/codex"].pop("**/local-secret.txt") == "deny"
-daily[str(Path(sys.argv[3]).parent / "auth.json")] = "deny"
-assert migrated["dotfiles"] == managed["dotfiles"]
+assert migrated_daily[":root"] == migrated_daily[":slash_tmp"] == "deny"
+assert migrated_daily["/tmp/codex"]["."] == "write"
+assert migrated_daily["/tmp/codex"]["**/local-secret.txt"] == "deny"
+assert migrated_daily["~/ghq/github.com"] == {"**/local-secret.txt": "deny"}
+assert "~/orca/workspaces" not in migrated_daily
+assert "~/.orca-remote/orcad-previous/out/cli/index.js" not in migrated_daily
+assert migrated_daily[str(Path(sys.argv[3]).parent / "auth.json")] == "deny"
+domains = migrated["dotfiles"]["network"]["domains"]
+assert domains["registry.npmjs.org"] == domains["private.example"] == "deny"
+assert "obsolete.example" not in domains
 assert migrated["dotfiles-secure"]["filesystem"][":slash_tmp"] == "deny"
 assert migrated["dotfiles-secure"]["filesystem"]["/tmp/codex"]["."] == "write"
-assert custom["dotfiles"]["filesystem"][":slash_tmp"] == "read"
+assert custom["dotfiles"]["filesystem"][":slash_tmp"] == "deny"
 assert custom["dotfiles"]["filesystem"]["/tmp/codex"]["."] == "deny"
 PY
+
+  cp "$TEST_HOME/.codex/config.toml" "$BATS_TEST_TMPDIR/migrated-config.toml"
+  cp "$explicit_home/config.toml" "$BATS_TEST_TMPDIR/explicit-config.toml"
+  run env HOME="$TEST_HOME" CODEX_HOME="$explicit_home" \
+    "$TEST_HOME/.local/bin/sync-codex-managed-config"
+  [ "$status" -eq 0 ]
+  cmp "$BATS_TEST_TMPDIR/migrated-config.toml" "$TEST_HOME/.codex/config.toml"
+  cmp "$BATS_TEST_TMPDIR/explicit-config.toml" "$explicit_home/config.toml"
 }
 
 @test "Codex permissions read only the verified plugin cache for each managed home" {
@@ -623,9 +652,9 @@ PY
   mkdir -p "$explicit_home"
   for codex_home in "$TEST_HOME/.codex" "$explicit_home"; do
     mkdir -p "$codex_home"
-    printf '[permissions."dotfiles-secure".filesystem."%s"]\n"." = "read"\n' \
-      "$codex_home/plugins/cache/treflebonbon/treflebonbon-skills" \
-      >"$codex_home/config.toml"
+    local cache_root="$codex_home/plugins/cache/treflebonbon/treflebonbon-skills"
+    printf '[permissions."%s".filesystem."%s"]\n"." = "read"\n' \
+      dotfiles "$cache_root" dotfiles-secure "$cache_root" >"$codex_home/config.toml"
   done
 
   run env CODEX_HOME="$explicit_home" "${CHEZMOI_APPLY[@]}"
@@ -644,7 +673,7 @@ for config_path in sys.argv[1:3]:
         / "plugins/cache/treflebonbon/treflebonbon-skills"
     )
     cache_path = str(cache_root / version)
-    for profile_name in ("dotfiles-secure",):
+    for profile_name in ("dotfiles", "dotfiles-secure"):
         filesystem = config["permissions"][profile_name]["filesystem"]
         assert filesystem[":root"] == "deny"
         assert filesystem[cache_path]["."] == "read"
@@ -662,7 +691,8 @@ for config_path in sys.argv[1:3]:
             path.startswith(str(cache_root) + "/") and path != cache_path
             for path in filesystem
         )
-        assert "~/.ssh" not in filesystem
+        if profile_name == "dotfiles-secure":
+            assert "~/.ssh" not in filesystem
 PY
 }
 
@@ -715,7 +745,7 @@ records = result["results"]["codex"]
 assert [record["codex_home"] for record in records] == homes
 for record in records:
     assert record["install_path"].endswith(f"/plugins/cache/treflebonbon/treflebonbon-skills/{version}")
-    assert [profile["profile"] for profile in record["profiles"]] == ["dotfiles-secure"]
+    assert [profile["profile"] for profile in record["profiles"]] == ["dotfiles", "dotfiles-secure"]
     assert all("**/credentials.json" in profile["denied_globs"] for profile in record["profiles"])
 PY
 
@@ -780,7 +810,7 @@ PY
   [ "$status" -eq 0 ]
   local config="$TEST_HOME/.codex/config.toml" profile mode root
   cp "$config" "$BATS_TEST_TMPDIR/clean-config.toml"
-  for profile in dotfiles-secure; do
+  for profile in dotfiles dotfiles-secure; do
     for mode in read write; do
       for root in "$TEST_HOME/.codex/plugins/cache" \
         "$TEST_HOME/.codex/plugins/cache/treflebonbon/treflebonbon-skills/old" \

@@ -58,11 +58,16 @@ command = "uvx"
 args = ["mcp-proxy-for-aws@latest", "https://aws-mcp.us-east-1.api.aws/mcp", "--metadata", "INSTALL_SOURCE=aws-cli"]
 env = { AWS_MCP_PROXY_PROFILES = "telmeii" }
 
-[permissions."dotfiles"]
+{{ range $profile := list "dotfiles" "dotfiles-secure" -}}
+[permissions."{{ $profile }}"]
 extends = ":workspace"
 
-[permissions."dotfiles".filesystem]
-glob_scan_max_depth = 6
+[permissions."{{ $profile }}".filesystem]
+glob_scan_max_depth = 16
+":root" = "deny"
+":minimal" = "read"
+":slash_tmp" = "deny"
+{{ if eq $profile "dotfiles" -}}
 "~/.ssh" = "deny"
 "~/.aws" = "deny"
 "~/.config/gcloud" = "deny"
@@ -73,18 +78,7 @@ glob_scan_max_depth = 6
 "~/.gnupg" = "deny"
 "~/.codex/auth.json" = "deny"
 "~/.codex-app/auth.json" = "deny"
-
-[permissions."dotfiles".network]
-enabled = false
-
-[permissions."dotfiles-secure"]
-extends = ":workspace"
-
-[permissions."dotfiles-secure".filesystem]
-glob_scan_max_depth = 16
-":root" = "deny"
-":minimal" = "read"
-":slash_tmp" = "deny"
+{{ end -}}
 "/nix" = "read"
 "~/.gitconfig" = "read"
 "~/runtime/ai-runtimes.md" = "read"
@@ -99,8 +93,8 @@ glob_scan_max_depth = 16
 {{ printf "%q" $pluginCheckout }} = "read"
 {{ printf "%q" $pluginSource }} = "read"
 {{ printf "%q" $legacyCliBackup }} = "read"
-{{ if eq .chezmoi.os "linux" -}}
-{{ $home := .chezmoi.homeDir -}}
+{{ if eq $.chezmoi.os "linux" -}}
+{{ $home := $.chezmoi.homeDir -}}
 {{ $launcher := printf "%s/.orca/cli/bin/orca" $home -}}
 {{ $launcherFile := lstat $launcher -}}
 {{ if and $launcherFile (eq $launcherFile.type "file") -}}
@@ -119,16 +113,14 @@ glob_scan_max_depth = 16
 {{ end -}}
 {{ end }}
 
-{{ $secretRoots := dict "dotfiles" (list ":workspace_roots" "~/ghq/github.com" "~/orca/workspaces" "/tmp/codex") "dotfiles-secure" (list ":workspace_roots" "~/.local/bin" "~/.config/git" "~/.config/gh" "/tmp/codex") }}
-{{ range $profile, $roots := $secretRoots }}
-{{ range $root := $roots }}
+{{ range $root := list ":workspace_roots" "~/.local/bin" "~/.config/git" "~/.config/gh" "/tmp/codex" }}
 [permissions."{{ $profile }}".filesystem."{{ $root }}"]
-{{ if and (eq $profile "dotfiles-secure") (or (eq $root "/tmp/codex") (eq $root ":workspace_roots")) }}
+{{ if or (eq $root "/tmp/codex") (eq $root ":workspace_roots") }}
 "." = "write"
-{{ else if eq $profile "dotfiles-secure" }}
+{{ else }}
 "." = "read"
 {{ end }}
-{{ if and (eq $profile "dotfiles-secure") (ne $root "/tmp/codex") }}
+{{ if ne $root "/tmp/codex" }}
 ".env" = "deny"
 "*/**/.env" = "deny"
 {{ else }}
@@ -164,12 +156,11 @@ glob_scan_max_depth = 16
 "**/secrets.json" = "deny"
 "**/service-account*.json" = "deny"
 {{ end }}
-{{ end }}
 
-[permissions."dotfiles-secure".network]
+[permissions."{{ $profile }}".network]
 enabled = true
 
-[permissions."dotfiles-secure".network.domains]
+[permissions."{{ $profile }}".network.domains]
 "registry.npmjs.org" = "allow"
 "**.github.com" = "allow"
 "**.githubusercontent.com" = "allow"
@@ -185,6 +176,7 @@ enabled = true
 "static.rust-lang.org" = "allow"
 "**.hex.pm" = "allow"
 "cpan.metacpan.org" = "allow"
+{{ end }}
 
 
 [plugins."github@openai-curated"]
