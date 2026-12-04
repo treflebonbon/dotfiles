@@ -24,10 +24,11 @@ status: accepted
 - 2026-12-04、Claude Code 2.1.332、cwd は task worktree。scratchpad のダミー `.env.test`（秘密ではない値）を Bash から読むと、`cat` も `python3 -c "open(...)"` も成功した。`~/.claude/settings.json` に `Read(**/.env*)` の deny があることは確認済み。ADR-0055 は同種の `.pem` で `cat` が拒否され `python3 -c` は読めたと記録しており、`cat` の結果が食い違う。ダミーの位置、cwd、有効だった設定スコープによる差かは未確認で、断定できるのは「`python3 -c` のような解析できない経路は権限層で止まらない」ことだけ。
 - 同じダミーに `sandbox.filesystem.denyRead` を指定した一時 settings（`claude -p --settings`）では、`cat` と `python3 -c` の両方が OS レベルで `Permission denied` になった。
 - その設定に `~/.config/gh/hosts.yml` を含めると `gh pr view` が失敗した（`gh` が認証設定を読めない）。`chezmoi --version`、`nix --version`、`git status` は成功した。
+- 2026-12-04 の追加実測（`claude -p --settings`、Claude Code 2.1.332）。`excludedCommands` に `gh`・`gh auth status`・`gh:*`・`gh *` を指定しても、`gh auth status` は sandbox 内で動き、`hosts.yml` を開けず失敗した（原因は未確認）。`~/.ssh`・`~/.aws` の denyRead と設定ファイル4件の denyWrite を指定した状態では、`lefthook version` と `nix --version` は通った一方、`git fetch` は `.gitmodules` の `Permission denied`、`git push --dry-run` は github.com への `CONNECT tunnel failed, 403`、`gh pr view` は `hosts.yml` の `permission denied` で失敗した（`hosts.yml` は denyRead に含めていないため、原因は未確認）。`git-push-topic` の実 push、`chezmoi apply` の実書込み、`lefthook run test` は未検証。
 
 ## 検討した案
 
-- **sandbox の導入（denyRead）**: 解析できない経路を止められる唯一の層だが、`gh` が壊れ、`git-push-topic`・`chezmoi apply`・`lefthook` も書込みとネットワークで影響を受けうる。`excludedCommands` の設計が要るため、導入するなら別 ADR とする。見送りは ADR-0055 と整合する。
+- **sandbox の導入（denyRead）**: 解析できない経路を止められる唯一の層だが、`gh` が壊れ、`git-push-topic`・`chezmoi apply`・`lefthook` も書込みとネットワークで影響を受けうる。`excludedCommands` が効かず、既定でネットワークも遮断されるため、`allowedDomains` と書込み許可範囲の設計が済むまで見送る。導入するなら別 ADR とする。見送りは ADR-0055 と整合する。
 - **`rm -rf $HOME:*`・`rm -rf *:*`**: ルール内の `$HOME` と `*` が文字どおり扱われ、狙った範囲に一致しないため入れなかった。
 - **`Bash(git worktree remove:*)` を allow から外すだけ**: 確認が出るかが classifier 任せになるため、ask まで入れた。
 
