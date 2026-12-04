@@ -1211,8 +1211,25 @@ assert data["hooks"]["Stop"] == [
     },
 ]
 assert "Bash(git-push-topic:*)" in data["permissions"]["allow"]
+assert "Bash(git worktree remove:*)" not in data["permissions"]["allow"]
 for rule in [
     "Bash(git worktree remove:*)",
+    "Bash(git clean:*)",
+    "Bash(git -C * worktree remove*)",
+    "Bash(git -C * clean*)",
+    "Bash(gh api:*)",
+]:
+    assert rule in data["permissions"]["ask"]
+for rule in [
+    "Edit(~/.claude/settings.json)",
+    "Edit(~/.claude/settings.local.json)",
+    "Edit(~/.bashrc)",
+    "Edit(~/.profile)",
+    "Bash(rm -fr ~:*)",
+    "Bash(rm -fr /:*)",
+]:
+    assert rule in data["permissions"]["deny"]
+for rule in [
     "Bash(orca worktree rm:*)",
     "Bash(gh pr create:*)",
     "Bash(gh pr edit:*)",
