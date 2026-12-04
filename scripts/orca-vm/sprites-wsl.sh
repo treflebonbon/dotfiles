@@ -83,7 +83,6 @@ remote() {
   local args=(--file "$remote_script:/tmp/orca-sprites.sh")
   env="ORCA_BASE_SHA=$sha,SPRITES_URL=$url"
   if [[ $1 == create ]]; then
-    bundle="$git_dir/orca-sprites-$name.bundle"
     bundle_path="/tmp/orca-sprites-$name.bundle"
     # A bundle needs a ref to carry a commit, and the selected base may be reachable from no branch or tag.
     # Refs are shared by every worktree, so the name carries the instance ID.
@@ -129,6 +128,8 @@ if [[ $mode == create ]]; then
   uuid=$(cat /proc/sys/kernel/random/uuid)
   name="orca-dotfiles-${uuid//-/}"
   name=${name:0:34}
+  # Set in this shell, not in remote()'s command substitution, so the EXIT trap can remove it.
+  bundle="$git_dir/orca-sprites-$name.bundle"
   status=0
   list_name || status=$?
   [[ $status == 1 ]] || fail 'could not confirm the Sprite name is unused'
