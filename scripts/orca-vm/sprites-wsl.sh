@@ -42,6 +42,7 @@ destroy_sprite() {
   1)
     if [[ $create_confirmed != true ]]; then
       printf '[sprites] creation outcome could not be confirmed for %s in %s\n' "$name" "$org" >&2
+      printf '[sprites] if sprite list shows no such Sprite, remove %s to retry or destroy\n' "$state" >&2
       return 1
     fi
     return 0
@@ -85,9 +86,11 @@ remote() {
     bundle="$git_dir/orca-sprites-$name.bundle"
     bundle_path="/tmp/orca-sprites-$name.bundle"
     # A bundle needs a ref to carry a commit, and the selected base may be reachable from no branch or tag.
-    git update-ref refs/orca-sprites/base "$sha"
-    git bundle create "$bundle" HEAD --branches --tags refs/orca-sprites/base >/dev/null 2>&1 || status=$?
-    git update-ref -d refs/orca-sprites/base
+    # Refs are shared by every worktree, so the name carries the instance ID.
+    base_ref="refs/orca-sprites/base-$ORCA_VM_INSTANCE_ID"
+    git update-ref "$base_ref" "$sha"
+    git bundle create "$bundle" HEAD --branches --tags "$base_ref" >/dev/null 2>&1 || status=$?
+    git update-ref -d "$base_ref"
     [[ ${status:-0} == 0 ]] || fail 'could not bundle the local repository'
     args+=(--file "$bundle:$bundle_path")
     env+=",ORCA_BUNDLE=$bundle_path,ORCA_ORIGIN_URL=$origin_url"
