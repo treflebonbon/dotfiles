@@ -1212,7 +1212,13 @@ assert data["hooks"]["Stop"] == [
 ]
 assert "Bash(git-push-topic:*)" in data["permissions"]["allow"]
 assert "Bash(git worktree remove:*)" not in data["permissions"]["allow"]
-for rule in ["Bash(git worktree remove:*)", "Bash(git clean:*)", "Bash(gh api:*)"]:
+for rule in [
+    "Bash(git worktree remove:*)",
+    "Bash(git clean:*)",
+    "Bash(git -C * worktree remove*)",
+    "Bash(git -C * clean*)",
+    "Bash(gh api:*)",
+]:
     assert rule in data["permissions"]["ask"]
 for rule in [
     "Edit(~/.claude/settings.json)",

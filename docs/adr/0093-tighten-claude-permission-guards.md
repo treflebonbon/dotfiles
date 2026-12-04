@@ -13,8 +13,8 @@ status: accepted
 
 ## 決定
 
-- **deny 追加**: `Bash(rm -fr ~:*)`、`Bash(rm -fr /:*)`（既存の `-rf` に対する表記違い）。`Edit(~/.claude/settings.json)`、`Edit(~/.claude/settings.local.json)`、`Edit(~/.bashrc)`、`Edit(~/.profile)`。配備先の直接編集は chezmoi で上書きされるため実害がなく、設定の自己改変だけを防ぐ。
-- **ask 追加**: `Bash(git clean:*)`（`-n` を含め確認する。`-f -d -x` や `-fxd` の表記違いも拾う）、`Bash(git worktree remove:*)`。後者は allow から外した。契約上の正規経路は `orca worktree rm` で、直接呼び出しだけが確認になる。
+- **deny 追加**: `Bash(rm -fr ~:*)`、`Bash(rm -fr /:*)`（既存の `-rf` に対する表記違い）。`Edit(~/.claude/settings.json)`、`Edit(~/.claude/settings.local.json)`、`Edit(~/.bashrc)`、`Edit(~/.profile)`。配備先の直接編集は chezmoi で上書きされるため実害がなく、Edit ツールと、認識できる Bash のリダイレクト・`tee` による書込みを防ぐ。`python3 -c "open(...)"` のように Python が自分でファイルを開く間接書込みは権限層で止まらず、auto の classifier の判断に委ねられる。これを OS レベルで止められるのは sandbox の `denyWrite` だけで、導入は別 ADR とする。したがってこの deny は誤書込みの防止であり、設定の自己改変を封じる境界ではない。
+- **ask 追加**: `Bash(git clean:*)`（`-n` を含め確認する。`-f -d -x` や `-fxd` の表記違いも拾う）、`Bash(git worktree remove:*)`。後者は allow から外した。契約上の正規経路は `orca worktree rm` で、直接呼び出しだけが確認になる。`:*` は先頭一致のため、`git -C <dir> …` の形には `Bash(git -C * clean*)` と `Bash(git -C * worktree remove*)` を別に足した（2026-12-04 に `claude -p` で、`git -C . worktree list` と `git -C . clean -n` が ask に一致して承認待ちになることを確認した。`:*` と途中の `*` を混ぜた形は一致せず、Claude Code が警告する）。`-c`・`--git-dir`・`--work-tree` など `-C` 以外のグローバルオプションは対象外で、classifier の判断に委ねられる。
 - **変更しない**: `Bash(gh api:*)` の ask は維持する。`-X GET` の接頭辞では実効 method を保証できず（`-f`・`-F`・`--input` で POST になる）、ADR-0077 も個別確認を定めている。
 
 `rm` の deny は prefix 一致で、`$HOME` や内側の `*` はルール側で展開されない。`rm` と `git clean` の記述は誤爆防止であり、完全な防御ではない。
