@@ -42,3 +42,7 @@ ORCA Agent IDE をメイン IDE として利用するため、[公式ドキュ�
 ## 2026-11-30 改訂: `computer-use` を APM 管理から外す
 
 upstream の `skills/computer-use` は `skills/orca-computer-use` に改名され、Orca アプリが `~/.agents/skills/orca-computer-use` を直接配備する（`computer-use` は互換 symlink）。APM が `computer-use` を配備しようとすると未管理ファイルと衝突し、`apm install` が失敗した。依存を `apm.yml` と lock から外し、導入する skill は `orca-cli` / `orchestration` の 2 件とする。skill 名の参照は `orca-computer-use` に改める。
+
+## 2026-12-04 改訂: `orca-per-workspace-env` を導入する
+
+Orca workspace ごとの環境（ポート・`.env` などの分離）を設定する用途が生じたため、Decision の「非導入」を改め `stablyai/orca/skills/orca-per-workspace-env` を `apm.yml` に追加する（`orchestration` と同じく無 pin、lock が resolved commit を記録）。導入する skill は `orca-cli` / `orchestration` / `orca-per-workspace-env` の 3 件。`orca-linear` / `linear-tickets` / `orca-emulator*` は引き続き非導入。

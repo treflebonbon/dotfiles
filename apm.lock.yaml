@@ -2543,6 +2543,23 @@ dependencies:
     .claude/skills/orca-cli/SKILL.md: sha256:079d15135390450298249219d7288f94f98c163103e759dc1b6797e98a9d71e6
   content_hash: sha256:7937f8f508206f9e962e1fdf1dd32efc368026a784674098ca3b7bd3d19f396a
 - repo_url: stablyai/orca
+  name: orca-per-workspace-env
+  host: github.com
+  resolved_commit: 42cb08d74fcf1f374834c849b3f212ec899affbf
+  version: unknown
+  virtual_path: skills/orca-per-workspace-env
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/orca-per-workspace-env
+  - .agents/skills/orca-per-workspace-env/SKILL.md
+  - .claude/skills/orca-per-workspace-env
+  - .claude/skills/orca-per-workspace-env/SKILL.md
+  deployed_file_hashes:
+    .agents/skills/orca-per-workspace-env/SKILL.md: sha256:7b449975d16efe714c9a43c1f03e36ca616bf363c128fe381393b6b87c0c9dbe
+    .claude/skills/orca-per-workspace-env/SKILL.md: sha256:7b449975d16efe714c9a43c1f03e36ca616bf363c128fe381393b6b87c0c9dbe
+  content_hash: sha256:594b8efb0d31fd2b76f97fffb41dc83271f5327ea88a176de96ccf960121bab3
+- repo_url: stablyai/orca
   name: orchestration
   host: github.com
   resolved_commit: 88fe7610f3add0ed253cbc30a3c80f03c50fb19e
@@ -6466,6 +6483,24 @@ deployments:
   - stablyai/orca/skills/orca-cli
   active_owner: stablyai/orca/skills/orca-cli
   content_hash: sha256:079d15135390450298249219d7288f94f98c163103e759dc1b6797e98a9d71e6
+- kind: project-relative
+  target: claude
+  value: .claude/skills/orca-per-workspace-env
+  runtime: null
+  scope: project
+  owners:
+  - stablyai/orca/skills/orca-per-workspace-env
+  active_owner: stablyai/orca/skills/orca-per-workspace-env
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/orca-per-workspace-env/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - stablyai/orca/skills/orca-per-workspace-env
+  active_owner: stablyai/orca/skills/orca-per-workspace-env
+  content_hash: sha256:7b449975d16efe714c9a43c1f03e36ca616bf363c128fe381393b6b87c0c9dbe
 - kind: project-relative
   target: claude
   value: .claude/skills/orchestration
@@ -13351,6 +13386,24 @@ deployments:
   - stablyai/orca/skills/orca-cli
   active_owner: stablyai/orca/skills/orca-cli
   content_hash: sha256:079d15135390450298249219d7288f94f98c163103e759dc1b6797e98a9d71e6
+- kind: project-relative
+  target: codex
+  value: .agents/skills/orca-per-workspace-env
+  runtime: null
+  scope: project
+  owners:
+  - stablyai/orca/skills/orca-per-workspace-env
+  active_owner: stablyai/orca/skills/orca-per-workspace-env
+  content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/orca-per-workspace-env/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - stablyai/orca/skills/orca-per-workspace-env
+  active_owner: stablyai/orca/skills/orca-per-workspace-env
+  content_hash: sha256:7b449975d16efe714c9a43c1f03e36ca616bf363c128fe381393b6b87c0c9dbe
 - kind: project-relative
   target: codex
   value: .agents/skills/orchestration
