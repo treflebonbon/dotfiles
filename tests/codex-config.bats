@@ -783,6 +783,42 @@ EOF
   [ "$(cat "$home/.ssh/config")" = "protected" ]
 }
 
+@test "dotfiles-secure grants read access to installed Orca CLI files only" {
+  local home="$BATS_TEST_TMPDIR/home with spaces"
+  local config="$BATS_TEST_TMPDIR/config.toml"
+  local cli_entry="$home/.orca-remote/orcad-0.1.0+fixture/out/cli"
+  local node_bin="$home/.orca-remote/runtimes/node-fixture/bin"
+  local previous_cli="$home/.orca-remote/orcad-0.1.0+previous/out/cli"
+  local previous_node="$home/.orca-remote/runtimes/node-previous/bin"
+  mkdir -p "$home/.orca/cli/bin" "$cli_entry" "$node_bin"
+  mkdir -p "$previous_cli" "$previous_node"
+  touch "$cli_entry/index.js" "$node_bin/node" "$previous_cli/index.js" "$previous_node/node"
+  touch "$cli_entry/adjacent.txt" "$node_bin/adjacent.txt"
+  mkdir -p "$home/.orca-remote/runtimes/node-symlink/bin"
+  local symlink_node="$home/.orca-remote/runtimes/node-symlink/bin/node"
+  ln -s "$node_bin/adjacent.txt" "$symlink_node"
+  printf '#!/bin/sh\n# %s %s\nexec "%s" "%s" "$@"\n' \
+    "$symlink_node" "$node_bin/node" "$node_bin/node" "$cli_entry/index.js" \
+    >"$home/.orca/cli/bin/orca"
+  render_codex_managed_config "$PROJECT_ROOT" "$config" "$home"
+
+  python3 - "$config" <<'PY'
+import platform
+import sys
+import tomllib
+
+with open(sys.argv[1], "rb") as file:
+    filesystem = tomllib.load(file)["permissions"]["dotfiles-secure"]["filesystem"]
+orca_rules = {path: access for path, access in filesystem.items() if path.startswith("~/.orca")}
+expected = {
+    "~/.orca/cli/bin/orca": "read",
+    "~/.orca-remote/orcad-0.1.0+fixture/out/cli/index.js": "read",
+    "~/.orca-remote/runtimes/node-fixture/bin/node": "read",
+} if platform.system() == "Linux" else {}
+assert orca_rules == expected, orca_rules
+PY
+}
+
 @test "dotfiles-secure reads only managed runtime guides and prevents edits to them" {
   local home="$BATS_TEST_TMPDIR/home"
   local workspace="$BATS_TEST_TMPDIR/workspace"
@@ -1809,7 +1845,12 @@ EOF
 @test "Codex config merge script strips stale managed filesystem rules" {
   local home="$BATS_TEST_TMPDIR/home"
   local codex_home="$BATS_TEST_TMPDIR/orca-codex-home"
+  local orca_entry="$home/.orca-remote/orcad-0.1.0+current/out/cli/index.js"
+  local orca_node="$home/.orca-remote/runtimes/node-current/bin/node"
   mkdir -p "$home/.config/codex" "$home/.codex" "$codex_home"
+  mkdir -p "$home/.orca/cli/bin" "${orca_entry%/*}" "${orca_node%/*}"
+  touch "$orca_entry" "$orca_node"
+  printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$orca_node" "$orca_entry" >"$home/.orca/cli/bin/orca"
   stage_codex_managed_config "$home"
 
   # Codex self-expands :workspace_roots into a concrete-path table and writes it
@@ -1825,6 +1866,11 @@ EOF
 "~/.ssh/**" = "deny"
 "~/.aws/**" = "deny"
 "~/.config/gcloud/**" = "deny"
+"~/.orca-remote/orcad-0.1.0+previous/out/cli/index.js" = "read"
+"~/.orca-remote/runtimes/node-previous/bin/node" = "read"
+"~/.orca-remote/orcad-0.1.0+blocked/out/cli/index.js" = "deny"
+"~/.orca-remote/orcad-0.1.0+previous/out/cli/manual.txt" = "read"
+"/home/ubuntu/.orca-remote/runtimes/node-manual/bin/node" = "read"
 
 [permissions.dotfiles-secure.filesystem.":workspace_roots"]
 ".git" = "write"
@@ -1864,6 +1910,15 @@ for path in sys.argv[1:]:
     assert "~/.ssh" not in filesystem
     assert "~/.aws" not in filesystem
     assert "~/.config/gcloud" not in filesystem
+    assert "~/.orca-remote/orcad-0.1.0+previous/out/cli/index.js" not in filesystem
+    assert "~/.orca-remote/runtimes/node-previous/bin/node" not in filesystem
+    assert filesystem["~/.orca-remote/orcad-0.1.0+blocked/out/cli/index.js"] == "deny"
+    assert filesystem["~/.orca-remote/orcad-0.1.0+previous/out/cli/manual.txt"] == "read"
+    assert filesystem["/home/ubuntu/.orca-remote/runtimes/node-manual/bin/node"] == "read"
+    if sys.platform == "linux":
+        assert filesystem["~/.orca/cli/bin/orca"] == "read"
+        assert filesystem["~/.orca-remote/orcad-0.1.0+current/out/cli/index.js"] == "read"
+        assert filesystem["~/.orca-remote/runtimes/node-current/bin/node"] == "read"
     assert filesystem["/home/ubuntu/.config/protected"] == {
         "**/credentials.json": "deny"
     }
