@@ -234,5 +234,38 @@
   "theme": "dark",
   "skipAutoPermissionPrompt": true,
   "model": "sonnet",
-  "advisorModel": "opus"
+  "advisorModel": "opus",
+  "autoMode": {
+    "environment": [
+      "### Org-wide",
+      "**Organization**: None configured",
+      "**Cloud provider(s)**: None configured",
+      "**Repository visibility**: PUBLIC — treflebonbon/dotfiles (origin, https://github.com/treflebonbon/dotfiles.git). Any push here is publishing.",
+      "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
+      "**Secrets management**: GITHUB_TOKEN referenced as a CI secret name (not its value); repo uses .env.example/.envrc patterns gitignored (.env*, !.envrc, !.env.example) for local secrets",
+      "**Default / protected branches**: main (default branch; GitHub ruleset active on `main`; also listed under classic protected branches) — treat main as protected even where rulesets substitute for classic protection",
+      "**CI/CD deploy targets**: None configured",
+      "**Network posture**: None configured",
+      "**Host containment**: None configured — assume Claude Code runs on an ordinary developer machine or CI runner with open internet",
+      "**Source control**: The trusted repo (treflebonbon/dotfiles) and its origin remote only (github.com/treflebonbon/dotfiles) — no additional orgs configured",
+      "**Trusted internal domains**: None configured",
+      "**Trusted cloud buckets**: None configured",
+      "**Key internal services**: None configured",
+      "**Internal package registry**: None configured",
+      "**Sensitive data locations & audiences**: .env.example, .envrc, templates/*/.envrc, docs/research/codex-secret-isolation-protocol-270.md, docs/research/secret-isolation-270.md, docs/research/secret-isolation-linux-vm-270.md, docs/research/secret-isolation-worktree-270.md, scripts/secret-isolation-linux-vm.py, scripts/secret-isolation-probe.py, private_dot_config/nix-devshell/modules/k8s.nix, tests/secret-isolation.bats, private_dot_claude/plugins/installed_plugins.json (gitignored) — share only with audiences cleared at the named+specifics bar",
+      "**Data retention / declassification**: None configured",
+      "**Sensitive remote targets**: any namespace, host, or container whose name carries `prod` or `production` as a whole word or name segment (default heuristic — no additional prod-named targets found in this repo)",
+      "**Protected deployment namespaces / environments**: None configured — fall back to the Sensitive remote targets heuristic",
+      "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment",
+      "### User-specific",
+      "**Primary use of Claude Code**: software development (chezmoi dotfiles management; routine under this repo)",
+      "**Trusted repo**: treflebonbon/dotfiles (origin), public — confidential material should not be committed here beyond this repo's own work; secrets/credentials are never cleared into it regardless of visibility",
+      "**Org-specific CLIs**: None configured beyond this repo's own tooling (chezmoi, lefthook, gh-review-thread, git-push-topic, bats, nix — routine under this repo's workflow)",
+      "**routine under this repo's workflow**: lefthook test runs, chezmoi source-path/apply/re-add, gh-review-thread, git-push-topic, bats test execution are routine within treflebonbon/dotfiles"
+    ],
+    "soft_deny": [
+      "$defaults",
+      "Bash(chezmoi apply:*) — scoped to treflebonbon/dotfiles live source, since CLAUDE.md flags unmerged-worktree apply as a footgun"
+    ]
+  }
 }
