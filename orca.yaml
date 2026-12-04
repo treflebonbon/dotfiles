@@ -1,0 +1,13 @@
+environmentRecipes:
+  - id: sprites-wsl
+    name: Fly.io Sprites
+    passEnv: [ORCA_SPRITES_CLI]
+    timeoutSeconds:
+      create: 900
+      suspend: 60
+      resume: 90
+      destroy: 90
+    create: ./scripts/orca-vm/sprites-wsl.sh create
+    suspend: ./scripts/orca-vm/sprites-wsl.sh suspend
+    resume: ./scripts/orca-vm/sprites-wsl.sh resume
+    destroy: ./scripts/orca-vm/sprites-wsl.sh destroy

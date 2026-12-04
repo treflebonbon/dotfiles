@@ -175,7 +175,8 @@ NIX
 
   [ -f "$source/run_after_setup-herdr.sh" ]
   [ -f "$source/.herdr/herdr-plugin.toml" ]
-  cmp -s "$PROJECT_ROOT/.chezmoiignore" "$source/.chezmoiignore"
+  # orca.yaml is repo-only and absent from this historical source tree.
+  cmp -s <(grep -vx 'orca.yaml' "$PROJECT_ROOT/.chezmoiignore") "$source/.chezmoiignore"
   grep -Fq 'inputs.llm-agents-herdr-recovery.packages.${system}.herdr' "$source/$ai_source"
   grep -Fq 'herdrdev/herdr/skills/herdr#2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01' "$source/apm.yml"
   grep -Fq 'content_hash: sha256:72177e911f55467de8737174072ec6bb08e30bbf62bceabcb69678e944398b18' \
