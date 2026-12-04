@@ -11,7 +11,10 @@ try {
   const paths = [gitDir, commonDir];
   // Codex の glob 構文に当たる path には、個別の読み取り許可を設定できない。
   if (!paths.some((entry) => /[*?[\]]/u.test(entry))) {
-    const entries = paths.map((entry) => `${JSON.stringify(entry)}="read"`);
+    // Scoped table 同士のマージで、利用者の子パスの拒否を保持する。
+    const entries = paths.map(
+      (entry) => `${JSON.stringify(entry)}={"."="read"}`
+    );
     console.log(
       `permissions.dotfiles-secure.filesystem={${entries.join(",")}}`
     );

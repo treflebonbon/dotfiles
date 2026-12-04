@@ -44,7 +44,7 @@ SH
   chmod +x "$TEST_BIN_DIR/codex"
   local path="$TEST_BIN_DIR:$(dirname "$(command -v bun)"):/usr/bin:/bin"
   local library="${TREFLEBONBON_SKILLS_LIB:?ユーザー devShell の固定版 skills library が必要です}"
-  local expected_gits="\"$repo/.git/worktrees/linked\"=\"read\",\"$repo/.git\"=\"read\""
+  local expected_gits="\"$repo/.git/worktrees/linked\"={\".\"=\"read\"},\"$repo/.git\"={\".\"=\"read\"}"
   local -a terminal=(
     env -i HOME="$FAKE_HOME" PATH="$path" TERM=dumb TREFLEBONBON_SKILLS_LIB="$library"
     /bin/bash --noprofile --rcfile "$GENERATED_BASHRC" -ic

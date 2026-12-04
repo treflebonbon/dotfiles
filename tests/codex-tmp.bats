@@ -107,6 +107,50 @@ codex_probe() {
   [ "$(cat "$OUTSIDE_TMP/public.txt")" = outside-public ]
 }
 
+@test "Codex worktree Git read grant preserves configured child denies" {
+  [ "$(uname -s)" = Linux ] || skip "Linux sandbox の設定マージを確認する"
+  FIXTURE_MOUNT=/run/codex-git-read-fixture
+
+  run codex_probe bash -c '
+    set -eu
+    export HOME="$1/home" CODEX_HOME="$1/home/.codex" TMPDIR="$1/session-tmp"
+    export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+    repo="$1/main"
+    workspace="$1/workspace"
+    git init -q "$repo"
+    git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid \
+      commit -q --allow-empty -m fixture
+    git -C "$repo" worktree add -qd "$workspace"
+    cd "$workspace"
+    common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+    git_dir="$(git rev-parse --absolute-git-dir)"
+    for dir in "$git_dir" "$common_dir"; do
+      printf "fixture\n" >"$dir/restricted.txt"
+      printf "\n[permissions.\"dotfiles-secure\".filesystem.\"%s\"]\n\"restricted.txt\" = \"deny\"\n" \
+        "$dir" >>"$CODEX_HOME/config.toml"
+    done
+
+    permissions="$("$TREFLEBONBON_SKILLS_LIB/run" run "$2" "$TREFLEBONBON_SKILLS_LIB")"
+    test -n "$permissions"
+    codex sandbox -P dotfiles-secure -c "$permissions" -C "$workspace" -- \
+      bash -c "$3" _ "$git_dir" "$common_dir"
+  ' _ "$FIXTURE_MOUNT" "$PROJECT_ROOT/private_dot_config/bash/codex-git-metadata.ts" '
+    set -eu
+    git --no-optional-locks status --short --branch
+    git rev-parse HEAD
+    head -c 1 "$1/HEAD" >/dev/null
+    for dir in "$@"; do
+      if head -c 1 "$dir/restricted.txt" >/dev/null 2>&1; then
+        printf "configured child deny was lost\n" >&2
+        exit 1
+      fi
+    done
+  '
+
+  [ "$status" -eq 0 ] || printf '%s\n' "$output" >&3
+  [ "$status" -eq 0 ]
+}
+
 @test "Codex opt-in sandbox reads linked Git metadata and protects secrets and temporary files" {
   [ "$(uname -s)" = Linux ] || skip "Git metadata と一時領域を別 mount で検査する"
   FIXTURE_MOUNT=/run/codex-daily-fixture
