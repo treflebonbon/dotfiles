@@ -35,7 +35,10 @@ status: accepted
 ## 結果
 
 - Orca の task worktree の削除境界は、スクリプトやフックでは強制されず `~/runtime/skill-harness.md` の手順文にある。`orca worktree rm` の allow は残るため、selector・merge・未 push の確認は担当 agent の手順遵守に依存する。この依存を受容する。
-- Codex の `default.rules` との差は揃えない。Codex は `/` と `~` 対象の再帰 `rm` を `forbidden`、その他の再帰 `rm` を `prompt`、`gh api` を method を問わず `prompt` にし、`git clean` と `git worktree remove` に専用ルールを持たない。揃える作業は別 PR とする。
+- Codex の `default.rules` との差は次のとおり整理した（2026-12-04）。
+  - **揃えた**: Claude の `ask` に `gh pr close/reopen/merge`、`gh issue reopen/delete`、`gh label delete`、`git-push-reviewed` を追加し、Codex の `prompt` と対象を合わせた。Codex に `git reset --hard`（`forbidden`、Claude の deny と同じ）、`git clean`・`git worktree remove`（`prompt`）を追加した。`git reset --hard` は承認後もユーザーが実行する。
+  - **意図的に残した**: 再帰 `rm`（Claude は `~` と `/` が対象のときだけ deny。Codex は `/` と `~` を `forbidden`、その他を `prompt`）。再帰 `rm` を全面確認にするとビルド成果物の掃除で確認が増えるため。`aws`（Claude は `--version` と `sts get-caller-identity` を allow、Codex は全面 `forbidden`）。Codex だけの明示 `allow`（`gh label list`、`gh-review-thread inspect/reply-resolve`）。
+  - **揃わない範囲**: Codex の prefix 一致は `git -C <dir> …` と `gh pr --repo … merge` のようにオプションが間に入る形を拾わない。Claude も `git -C` は `*` 入りの別ルールで拾う一方、`gh … --repo` の位置は拾えない。承認の主体も異なり、Claude の `ask` は人への確認、Codex の `prompt` は `auto_review` が審査する。これはルール追加では揃えられない。
 - `Edit` の4件が、`/config` や承認保存での Claude Code 自身の設定書込みに影響するかは実機未確認。
 
 関連: [ADR-0048](0048-extend-additional-directories-with-edit-deny-readonly.md) / [ADR-0055](0055-disable-block-reads-outside-working-directories.md) / [ADR-0077](0077-route-investigation-commands-through-hooks.md)

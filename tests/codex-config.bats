@@ -2223,3 +2223,27 @@ EOF
   [ ! -f "$PROJECT_ROOT/run_onchange_after_claude-settings.sh.tmpl" ]
   ! grep -R "settings.local.json" "$PROJECT_ROOT"/run_onchange_after_*.sh.tmpl 2>/dev/null
 }
+
+@test "Codex execpolicy guards destructive git and label deletion like Claude" {
+  local rules="$PROJECT_ROOT/private_dot_config/codex/rules/default.rules"
+
+  run codex execpolicy check --rules "$rules" -- git reset --hard HEAD~1
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.decision' <<<"$output")" = "forbidden" ]
+
+  local command
+  for command in "git clean -fd" "git worktree remove ../wt" "gh label delete test"; do
+    # shellcheck disable=SC2086
+    run codex execpolicy check --rules "$rules" -- $command
+    [ "$status" -eq 0 ]
+    [ "$(jq -r '.decision' <<<"$output")" = "prompt" ]
+  done
+
+  # prefix rules cannot see through git -C, so these forms stay unmatched (ADR-0093)
+  for command in "git -C . reset --hard" "git -C . clean -n" "git -C . worktree remove x"; do
+    # shellcheck disable=SC2086
+    run codex execpolicy check --rules "$rules" -- $command
+    [ "$status" -eq 0 ]
+    [ "$(jq '.matchedRules | length' <<<"$output")" = "0" ]
+  done
+}

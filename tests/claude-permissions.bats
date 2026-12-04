@@ -59,3 +59,19 @@ setup() {
   [ "$status" -eq 0 ]
   [ "$output" = '["~/.claude/jobs","~/runtime","~/.claude/projects","/nix/store","~/ghq/github.com","~/.cache/nix-devshell-tmp"]' ]
 }
+
+@test "ask list confirms outward GitHub and default-branch actions like Codex does" {
+  local pattern
+  for pattern in \
+    'Bash(gh pr close:*)' \
+    'Bash(gh pr reopen:*)' \
+    'Bash(gh pr merge:*)' \
+    'Bash(gh issue reopen:*)' \
+    'Bash(gh issue delete:*)' \
+    'Bash(gh label delete:*)' \
+    'Bash(git-push-reviewed:*)'; do
+    run jq --arg p "$pattern" '.permissions.ask | index($p) != null' "$SETTINGS"
+    [ "$status" -eq 0 ]
+    [ "$output" = "true" ]
+  done
+}

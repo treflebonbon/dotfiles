@@ -328,3 +328,27 @@ prefix_rule(
     justification = "任意 API と GraphQL は method・本文次第で変更操作になるため個別確認する。",
     match = ["gh api repos/owner/repo", "gh api graphql", "gh api rate_limit"],
 )
+
+prefix_rule(
+    pattern = ["git", "reset", "--hard"],
+    decision = "forbidden",
+    justification = "破壊的 reset は承認後もユーザーが実行する。Claude の deny と揃える。",
+    match = ["git reset --hard", "git reset --hard HEAD~1"],
+    not_match = ["git reset --soft HEAD~1"],
+)
+
+prefix_rule(
+    pattern = ["git", "clean"],
+    decision = "prompt",
+    justification = "未追跡ファイルの削除は対象を示して確認する。",
+    match = ["git clean -n", "git clean -fd"],
+    not_match = ["git status"],
+)
+
+prefix_rule(
+    pattern = ["git", "worktree", "remove"],
+    decision = "prompt",
+    justification = "worktree の削除は正規経路の orca worktree rm を使い、直接呼び出しは確認する。",
+    match = ["git worktree remove ../wt"],
+    not_match = ["git worktree list"],
+)
