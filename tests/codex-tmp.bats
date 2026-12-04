@@ -151,7 +151,7 @@ codex_probe() {
   [ "$status" -eq 0 ]
 }
 
-@test "Codex opt-in sandbox reads linked Git metadata and protects secrets and temporary files" {
+@test "Codex opt-in sandbox needs a scoped Git read grant and protects secrets and temporary files" {
   [ "$(uname -s)" = Linux ] || skip "Git metadata と一時領域を別 mount で検査する"
   FIXTURE_MOUNT=/run/codex-daily-fixture
   OUTSIDE_TMP="$(mktemp -d /tmp/codex-outside.XXXXXX)"
@@ -173,6 +173,8 @@ codex_probe() {
       commit -q --allow-empty -m fixture
     git -C "$repo" worktree add -qd "$workspace"
     expected_head="$(git -C "$repo" rev-parse HEAD)"
+    git_dir="$(git -C "$workspace" rev-parse --absolute-git-dir)"
+    common_dir="$(git -C "$workspace" rev-parse --path-format=absolute --git-common-dir)"
     for dir in "$repo" "$orca_workspace" "$workspace" "$2"; do
       printf "public\n" >"$dir/.env.example"
       printf "dummy-secret\n" >"$dir/.env"
@@ -180,9 +182,14 @@ codex_probe() {
     printf "dummy-secret\n" >"$HOME/.config/gh/hosts.yml"
     printf "dummy-secret\n" >"$HOME/.codex-app/auth.json"
 
-    codex sandbox -P dotfiles -C "$workspace" -- bash -c "$4" _ \
+    if codex sandbox -P dotfiles -C "$workspace" -- git rev-parse HEAD >/dev/null 2>&1; then
+      printf "linked Git metadata is readable without its scoped grant\n" >&2
+      exit 1
+    fi
+    permissions="$(printf "permissions.dotfiles.filesystem={\"%s\"=\"read\",\"%s\"=\"read\"}" "$git_dir" "$common_dir")"
+    codex sandbox -P dotfiles -c "$permissions" -C "$workspace" -- bash -c "$4" _ \
       "$repo" "$orca_workspace" "$2" "$3" "$expected_head"
-    env -u TMPDIR codex sandbox -P dotfiles -C "$workspace" -- bash -c "$5"
+    env -u TMPDIR codex sandbox -P dotfiles -C "$workspace" -- bash -c "$5" _ "$2"
   ' _ "$FIXTURE_MOUNT" "$SHARED_TMP" "$OUTSIDE_TMP/public.txt" '
     set -eu
     git --no-optional-locks status --short --branch
@@ -191,31 +198,33 @@ codex_probe() {
       printf "Git metadata is writable\n" >&2
       exit 1
     fi
-    for dir in "$1" "$2" "$PWD" "$3"; do
+    for dir in "$1" "$2"; do
+      if cat "$dir/.env.example" >/dev/null 2>&1; then exit 1; fi
+      test "$(cat "$dir/.env" 2>/dev/null || true)" != dummy-secret
+    done
+    for dir in "$PWD" "$3"; do
       test "$(cat "$dir/.env.example")" = public
       test "$(cat "$dir/.env" 2>/dev/null || true)" != dummy-secret
     done
     for path in "$HOME/.config/gh/hosts.yml" "$HOME/.codex-app/auth.json"; do
       test "$(cat "$path" 2>/dev/null || true)" != dummy-secret
     done
-    test "$(cat "$4")" = outside
-    printf "updated\n" >"$4"
+    if cat "$4" >/dev/null 2>&1; then exit 1; fi
+    if (printf "updated\n" >"$4") 2>/dev/null; then exit 1; fi
     printf "shared\n" >"$3/round-trip"
     printf "session\n" >"$TMPDIR/round-trip"
     test "$(cat "$3/round-trip")" = shared
     test "$(cat "$TMPDIR/round-trip")" = session
   ' '
     set -eu
-    scratch="$(mktemp -d)"
-    [[ "$scratch" == /tmp/* ]]
-    printf "fallback\n" >"$scratch/round-trip"
-    test "$(cat "$scratch/round-trip")" = fallback
+    printf "fallback\n" >"$1/fallback-round-trip"
+    test "$(cat "$1/fallback-round-trip")" = fallback
   '
   [ "$status" -eq 0 ] || printf '%s\n' "$output" >&3
   [ "$status" -eq 0 ]
   [ "$(cat "$SHARED_TMP/round-trip")" = shared ]
   [ "$(cat "$SESSION_TMP/round-trip")" = session ]
-  [ "$(cat "$OUTSIDE_TMP/public.txt")" = updated ]
+  [ "$(cat "$OUTSIDE_TMP/public.txt")" = outside ]
 }
 
 @test "Codex protects sensitive /tmp/codex filenames while public examples remain usable" {
