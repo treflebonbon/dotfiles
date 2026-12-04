@@ -99,6 +99,25 @@ glob_scan_max_depth = 16
 {{ printf "%q" $pluginCheckout }} = "read"
 {{ printf "%q" $pluginSource }} = "read"
 {{ printf "%q" $legacyCliBackup }} = "read"
+{{ if eq .chezmoi.os "linux" -}}
+{{ $home := .chezmoi.homeDir -}}
+{{ $launcher := printf "%s/.orca/cli/bin/orca" $home -}}
+{{ $launcherFile := lstat $launcher -}}
+{{ if and $launcherFile (eq $launcherFile.type "file") -}}
+"~/.orca/cli/bin/orca" = "read"
+{{/* ランチャーが参照する Orca CLI と Node のパスだけを許可する。 */ -}}
+{{ $orcaPaths := printf `%s/\.orca-remote/[A-Za-z0-9_./+-]+` (regexQuoteMeta $home) -}}
+{{ range $artifact := uniq (regexFindAll $orcaPaths (include $launcher) -1) -}}
+{{ $relative := trimPrefix $home $artifact -}}
+{{ if regexMatch `^/\.orca-remote/(orcad-[A-Za-z0-9_.+-]+/out/cli/index\.js|runtimes/node-[A-Za-z0-9_.+-]+/bin/node)$` $relative -}}
+{{ $file := lstat $artifact -}}
+{{ if and $file (eq $file.type "file") -}}
+{{ printf "%q" (printf "~%s" $relative) }} = "read"
+{{ end -}}
+{{ end -}}
+{{ end -}}
+{{ end -}}
+{{ end }}
 
 {{ $secretRoots := dict "dotfiles" (list ":workspace_roots" "~/ghq/github.com" "~/orca/workspaces" "/tmp/codex") "dotfiles-secure" (list ":workspace_roots" "~/.local/bin" "~/.config/git" "~/.config/gh" "/tmp/codex") }}
 {{ range $profile, $roots := $secretRoots }}

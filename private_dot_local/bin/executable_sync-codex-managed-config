@@ -119,6 +119,10 @@ RETIRED_MANAGED_FILESYSTEM_PATHS: dict[str, tuple[str, ...]] = {
         "~/.config/gcloud/**",
     ),
 }
+MANAGED_ORCA_ARTIFACT_PATH = re.compile(
+    r"~/\.orca-remote/(?:orcad-[A-Za-z0-9_.+-]+/out/cli/index\.js|"
+    r"runtimes/node-[A-Za-z0-9_.+-]+/bin/node)"
+)
 
 
 def strip_stale_managed_filesystem_rules(
@@ -190,6 +194,15 @@ def strip_stale_managed_filesystem_rules(
         if isinstance(workspace_roots, dict) and workspace_roots.get(".git") == "write":
             del workspace_roots[".git"]
         for key, value in list(filesystem.items()):
+            if (
+                name == "dotfiles-secure"
+                and isinstance(managed_filesystem, dict)
+                and value == "read"
+                and key not in managed_filesystem
+                and MANAGED_ORCA_ARTIFACT_PATH.fullmatch(key)
+            ):
+                del filesystem[key]
+                continue
             # Codex-expanded workspace maps use an absolute concrete root and
             # retain the managed "." mode. Independent nested rules do not.
             if (
