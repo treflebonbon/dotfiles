@@ -75,3 +75,19 @@ setup() {
     [ "$output" = "true" ]
   done
 }
+
+@test "autoMode is managed in the template so chezmoi apply keeps it" {
+  run jq -r '.autoMode.environment | length > 0' "$SETTINGS"
+  [ "$status" -eq 0 ]
+  [ "$output" = "true" ]
+
+  run jq -r '.autoMode.soft_deny | index("$defaults") != null' "$SETTINGS"
+  [ "$status" -eq 0 ]
+  [ "$output" = "true" ]
+}
+
+@test "autoMode does not soft-block topic branch force pushes" {
+  run jq -r '.autoMode.soft_deny | any(test("git push --force"))' "$SETTINGS"
+  [ "$status" -eq 0 ]
+  [ "$output" = "false" ]
+}
