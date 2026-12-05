@@ -39,6 +39,7 @@ interface ProjectFile {
 
 const begin = "\n# BEGIN codex-git-read\n";
 const end = "# END codex-git-read\n";
+const conflictingRule = "対象 Git dir の既存の権限設定と衝突しました。";
 // open(2) の読み取り・symlink 拒否フラグ。
 /* oxlint-disable no-bitwise */
 const openFlags =
@@ -71,6 +72,17 @@ const render = (grants: Grant[]): string =>
     )
     .join("");
 
+const normalizeDirectoryKey = (directory: string): string =>
+  directory.replace(/\/+$/u, "") || directory.slice(0, 1);
+
+const rulesForDirectory = (
+  filesystem: Record<string, unknown> | undefined,
+  directory: string
+): unknown[] =>
+  Object.entries(filesystem ?? {})
+    .filter(([key]) => normalizeDirectoryKey(key) === directory)
+    .map(([, rule]) => rule);
+
 const addGrants = (config: Config, grants: Grant[]): Config => {
   const result = structuredClone(config);
   result.permissions ??= {};
@@ -79,8 +91,8 @@ const addGrants = (config: Config, grants: Grant[]): Config => {
     const policy = result.permissions[profile];
     policy.filesystem ??= {};
     const { filesystem } = policy;
-    if (Object.hasOwn(filesystem, directory)) {
-      throw new Error("対象 Git dir の既存の権限設定と衝突しました。");
+    if (rulesForDirectory(filesystem, directory).length > 0) {
+      throw new Error(conflictingRule);
     }
     filesystem[directory] = { ".": "read" };
   }
@@ -275,11 +287,20 @@ try {
       paths.map((directory) => ({ directory, profile }))
     );
     const grants = candidates.filter(({ profile, directory }) => {
-      const existing = config.permissions?.[profile]?.filesystem?.[directory];
-      return (
-        existing !== "read" &&
-        (existing as { "."?: string } | undefined)?.["."] !== "read"
+      const existing = rulesForDirectory(
+        config.permissions?.[profile]?.filesystem,
+        directory
       );
+      if (
+        existing.some(
+          (rule) =>
+            rule !== "read" &&
+            (rule as { "."?: string } | undefined)?.["."] !== "read"
+        )
+      ) {
+        throw new Error(conflictingRule);
+      }
+      return existing.length === 0;
     });
     const next = render(grants);
     if (next) {

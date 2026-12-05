@@ -73,6 +73,57 @@ PY
   cmp "$config" "$BATS_TEST_TMPDIR/original"
 }
 
+@test "refuses a trailing-slash deny even when the same directory already has read" {
+  mkdir "$worktree/.codex"
+  cd "$worktree"
+  local common_dir
+  common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+  printf '[permissions.dotfiles.filesystem]\n"%s/" = "deny"\n' "$common_dir" >"$config"
+  cp "$config" "$BATS_TEST_TMPDIR/original"
+
+  run "$REGISTER"
+  assert_failure
+  assert_output --partial "既存の権限設定"
+  cmp "$config" "$BATS_TEST_TMPDIR/original"
+
+  printf '"%s" = "read"\n' "$common_dir" >>"$config"
+  cp "$config" "$BATS_TEST_TMPDIR/original"
+  run "$REGISTER"
+  assert_failure
+  assert_output --partial "既存の権限設定"
+  cmp "$config" "$BATS_TEST_TMPDIR/original"
+}
+
+@test "retains existing trailing-slash reads without adding duplicate grants" {
+  mkdir "$worktree/.codex"
+  cd "$worktree"
+  local git_dir common_dir
+  git_dir="$(git rev-parse --absolute-git-dir)"
+  common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+  printf '[permissions.dotfiles.filesystem]\n"%s/" = "read"\n"%s//" = "read"\n' \
+    "$git_dir" "$common_dir" >"$config"
+  cp "$config" "$BATS_TEST_TMPDIR/original"
+
+  run "$REGISTER"
+  assert_success
+  run python3 - "$config" "$git_dir" "$common_dir" <<'PY'
+import sys
+import tomllib
+
+filename, git_dir, common_dir = sys.argv[1:]
+with open(filename, "rb") as stream:
+    profiles = tomllib.load(stream)["permissions"]
+assert profiles["dotfiles"]["filesystem"] == {git_dir + "/": "read", common_dir + "//": "read"}
+assert profiles["dotfiles-secure"]["filesystem"] == {
+    git_dir: {".": "read"}, common_dir: {".": "read"}
+}
+PY
+  assert_success
+  run "$REGISTER" --remove
+  assert_success
+  cmp "$config" "$BATS_TEST_TMPDIR/original"
+}
+
 @test "refuses a tracked configuration and a symlinked project directory" {
   mkdir "$worktree/.codex" "$BATS_TEST_TMPDIR/outside"
   printf 'model = "fixture"\n' >"$config"
