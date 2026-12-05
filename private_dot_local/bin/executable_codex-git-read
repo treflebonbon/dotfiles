@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ ${1-} == --help || ${1-} == -h ]]; then
+  printf '使い方: codex-git-read [--remove]\n'
+  exit 0
+fi
+if (($# > 1)) || { (($# == 1)) && [[ "$1" != --remove ]]; }; then
+  printf '使い方: codex-git-read [--remove]\n' >&2
+  exit 2
+fi
+
+if [[ -z ${TREFLEBONBON_SKILLS_LIB:-} ]] ||
+  ! library=$(cd -- "$TREFLEBONBON_SKILLS_LIB" 2>/dev/null && pwd -P) ||
+  [[ "$library" != /nix/store/*/lib/bun ]] || [[ ! -x "$library/run" ]]; then
+  printf 'codex-git-read: 固定版 skills library が利用できません。\n' >&2
+  exit 1
+fi
+exec "$library/run" run "$HOME/.config/bash/codex-git-read.ts" "$library" "$@"
