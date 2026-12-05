@@ -15,13 +15,15 @@ status: accepted
 
 CLI と Desktop の管理既定は移行中も `dotfiles-secure` とする。新名はセッション単位で明示して利用する。日常起動の切替と linked worktree の受入は [#670](https://github.com/treflebonbon/dotfiles/issues/670) で行う。
 
+Linux／WSL の Codex 0.174.0 では、workspace 直下の `.env` が symlink の場合、`dotfiles` と `dotfiles-secure` の両方で起動が止まる。両プロファイルとも `.env` の読み取りを拒否し、Codex は書き込み可能な workspace 内の symlink にその拒否を適用できない。リンク先が workspace の外にあっても結果は同じ。通常起動には `.env` が symlink になっていない checkout を使い、読み取り拒否は維持する。[#670 の比較試験](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7433543760)
+
 ## PR #620 の設計記録
 
 通常の `codex` が使用する `dotfiles-secure` は、checkout 外の Git 管理情報を `:root` の読み取り拒否で隠す。Orca の `pyrosome` linked worktree で、Codex 0.170.0 の `git status` と `git rev-parse HEAD` は終了コード 128 になった。同じ設定の `:root` を `read` に変えると両方成功した。別の候補で `:workspace` を継承した場合も両方成功し、Git 管理ファイルは書き込み用に開けなかった。
 
 ## 合意済みの方針
 
-- PR #620 では CLI と Desktop の管理設定の既定を `dotfiles-secure` に据え置き、`:workspace` を継承する `dotfiles` を追加する。CLI で候補を試すときは `codex -c 'default_permissions="dotfiles"'` でセッション単位に選ぶ。`.env` symlink を含む workspace や機密を扱う作業では `dotfiles-secure` を使う。`dotfiles` の既定化は後続 PR で受入条件を満たした後に行う。
+- PR #620 では CLI と Desktop の管理設定の既定を `dotfiles-secure` に据え置き、`:workspace` を継承する `dotfiles` を追加する。CLI で候補を試すときは `codex -c 'default_permissions="dotfiles"'` でセッション単位に選ぶ。`dotfiles` の既定化は後続 PR で受入条件を満たした後に行う。
 - raw の `codex-worktree` と `codex-reviewer` はそれぞれの既存プロファイルを使い、Orca の Agent Picker は Orca が起動権限を所有する。[raw の隔離](../../runtime/shell-environment.md#raw-codex-のプロジェクト開発環境) · [ADR-0080](0080-grant-reviewer-codex-read-only-git-metadata.md) · [ADR-0046](0046-separate-orca-native-worktree-entry.md)
 - 作業中の workspace、`~/ghq/github.com`、`~/orca/workspaces` では、dotenv・鍵など既存の機密ファイル名の読み取りを拒否する。`.envrc` と `.env.example` は参照できるようにする。
 - 日常用の `/tmp` と `$TMPDIR` のアクセスは `:workspace` に委ねる。通常の `/tmp` も OS のファイル権限の範囲で読み書きできる。セッション間の共有先は [ADR-0074](0074-allow-codex-tmp-workspace.md) の `/tmp/codex` とし、起動時の準備と配下の機密名の拒否を維持する。機密名の走査範囲は一時領域では `/tmp/codex` に留める。`dotfiles-secure` の一時領域の規則は引き続き ADR-0074 に従う。
