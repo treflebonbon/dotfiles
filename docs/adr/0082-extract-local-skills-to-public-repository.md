@@ -34,9 +34,11 @@ status: accepted
 
 `dogfood`、`domain-modeling-studio`、`herdr-peer-refactor`、`marp`、`md-agents-review`、`md-claude-review`、`orca-peer-refactor`、`pr-screenshots`、`rop`、`ui-grill-with-docs`、`worktree-gc` の11件を対象とする。
 
-## 現行の固定版と所有権（2026-11-26）
+## 現行の固定版と所有権（2026-12-05）
 
-dotfiles が導入する正本は、[`skills-plugin.json`](../../private_dot_config/nix-devshell/skills-plugin.json) にある単一 pin である。0.4.4 の固定版は `treflebonbon/skills` の commit `9ae87df6d7ac4502075d8d50fd4a9f1f2a3310e7`、tree `eeca4a39fb8fea5b74ccdbb0ad06c58cdaa031a8`、NAR `sha256-kK7wHJW+Vi2eoO5iTm1pXPW6DhzpUygI0swyxdrZbtk=`、533 files。owner / repo / full `rev` / tree / version / NAR hash / file count を一組として照合し、別の runtime 用 pin は作らない。0.4.3・0.4.4 の採用は[更新記録](../research/update-tools-skills-20261130-2.md)、0.4.2 の採用は[11-26 の記録](../research/update-tools-skills-20261126.md)、0.3.0・0.4.1 の採用は[前回の記録](../research/update-skills-plugin-20261119.md)を参照する。2026-12-01 に一時的に 0.4.2 へ戻した 0.4.4 は、`devshell-env` の TypeScript 移植と raw Codex host の前提整備（[ADR-0092](0092-port-devshell-env-glue-to-typescript.md)）が済んだため、同日に再採用した。
+dotfiles が導入する正本は、[`skills-plugin.json`](../../private_dot_config/nix-devshell/skills-plugin.json) にある単一 pin である。0.4.5 の固定版は `treflebonbon/skills` の commit `39e9d51afb30b99a16b3315230c7443569f50dea`、tree `401a88a5f23e24df3b9b743d42ce52ec776d2152`、NAR `sha256-xFk619rOTVcyWiiFTsygZ4VbbDzqdtTJRP7rjS/fn6Y=`、535 files。owner / repo / full `rev` / tree / version / NAR hash / file count を一組として照合し、別の runtime 用 pin は作らない。0.4.3・0.4.4 の採用は[更新記録](../research/update-tools-skills-20261130-2.md)、0.4.2 の採用は[11-26 の記録](../research/update-tools-skills-20261126.md)、0.3.0・0.4.1 の採用は[前回の記録](../research/update-skills-plugin-20261119.md)を参照する。2026-12-01 に一時的に 0.4.2 へ戻した 0.4.4 は、`devshell-env` の TypeScript 移植と raw Codex host の前提整備（[ADR-0092](0092-port-devshell-env-glue-to-typescript.md)）が済んだため、同日に再採用した。
+
+0.4.5 は [#669](https://github.com/treflebonbon/dotfiles/issues/669) のプロファイル移行を含む。旧固定版と変更候補の両入口を WSL2 で起動し、raw の Git 書き込み・結果返却と、レビュー役の Git 読み取り・書き込み拒否を確認した。リリース PR では版情報と変更履歴だけが変わり、公開タグの tree は公式 CLI 3 種の導入検査を通過した tree と一致した。 [WSL2 の実測](https://github.com/treflebonbon/skills/pull/167) · [リリース PR](https://github.com/treflebonbon/skills/pull/168)
 
 2026-11-05 の 0.2.7 では、所有権 CLI の既定 Windows 資産と開発用指示の配置の修正を検証した。新規モデルセッションでの11 skill × 3 runtime の呼出し33件は、0.2.7 に限って未実施のままユーザーが省略を受け入れた。候補・公開 commit の同一性、公式 CLI、Nix 配布物と dotfiles 側の検証は [#574 の記録](../research/fix-managed-chrome-owner-default-assets-20261105.md)を参照する。
 

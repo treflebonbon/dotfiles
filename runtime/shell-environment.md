@@ -91,7 +91,7 @@ dotfiles repo のように root の `flake.nix` が他のファイルを参照�
 
 Codex の対話画面で行うディレクトリの信頼や操作設定の保存は、session 専用の `config.toml` に限る。host の設定へは戻さない。AGENTS・rules と、標準 permission・当該 Git metadata の write を定義する requirements は読み取り専用のまま維持する。session config に同名 permission profile を追加しても、次の config 読込み時に競合として拒否する。
 
-標準 `dotfiles-secure` を隔離内の `/etc/codex/requirements.toml` に固定し、当該 Git metadata だけ write に加える。追加 workspace root は無効にする。同名 profile を project config で再定義すると起動を拒否する。root dotenv の read 例外は追加しない。Codex が deny 対象に空の placeholder を作る場合はあるが、ホストの内容は入らず、その placeholder を作業結果として返さない。
+固定版が選ぶ管理プロファイルを隔離内の `/etc/codex/requirements.toml` に固定し、当該 Git dir と Git common dir に write を加える。追加 workspace root は無効にする。同名 profile を project config で再定義すると起動を拒否する。root dotenv の read 例外は追加しない。Codex が deny 対象に空の placeholder を作る場合はあるが、ホストの内容は入らず、その placeholder を作業結果として返さない。
 
 終了時は commit SHA・index・未 commit の通常ファイルを元の worktree に返し、次回の入力登録を更新する。実行中は同じ host worktree を並行編集しない。host 側の HEAD・index・入力が変わった場合や、未登録ファイルと結果が衝突した場合は返却を止め、隔離結果を保持する。host で flake や公開ファイルを変更した場合は内容を再確認して `admit` し直し、再起動する。隔離内で変更して返却できたファイルは再登録済みとなる。
 
@@ -99,9 +99,15 @@ Codex の対話画面で行うディレクトリの信頼や操作設定の保�
 
 未登録・信頼解除・flake 不在・不正 metadata／引数は初期化前に拒否する。入力の変更、隔離設定、Nix、shellHook、管理設定の失敗は非0終了し、無保護な調査用起動へ fallback しない。部分的な初期化結果を host へ返さず、表示された session の `store-copy.log`・公開 snapshot を確認し、原因を直して再登録・再起動する。返却途中の I/O 障害では全ファイルの原子的 rollback は保証しない。session の bundle と snapshot を保持して差分を確認し、失敗した返却を盲目的に繰り返さない。
 
-必要条件は rootless user/network namespace を許可した Linux／WSL2、Nix store から選んだ Nix・bash・coreutils・Python 3.13 以上・Git・Codex 0.153.4 以上・gh・bubblewrap、managed `dotfiles-secure`、公開 CA bundle。汎用 devShell は `CODEX_ISOLATION_CA_BUNDLE` を設定する。モデル接続は host の既存 ChatGPT login を専用 gateway が使い、token は隔離内へ置かない。期限切れは host で login を更新して再起動する。API key provider は未統合。管理 MCP と GitHub は以下の明示登録で接続する。
+必要条件は rootless user/network namespace を許可した Linux／WSL2、Nix store から選んだ Nix・bash・coreutils・Python 3.13 以上・Git・Codex 0.153.4 以上・gh・bubblewrap、固定版に対応する管理プロファイル、公開 CA bundle。汎用 devShell は `CODEX_ISOLATION_CA_BUNDLE` を設定する。モデル接続は host の既存 ChatGPT login を専用 gateway が使い、token は隔離内へ置かない。期限切れは host で login を更新して再起動する。API key provider は未統合。管理 MCP と GitHub は以下の明示登録で接続する。
 
 Nix の取得と command network proxy は managed allowlist の HTTPS と公開 IP だけへ接続する。専用 resolver も同じ条件を使う。network namespace 内だけで低位 port を使用可能にし、DNS listener・初期化・Codex は capability を持たない。ホストの DNS・loopback・制御 socket は公開しない。
+
+### raw とレビュー役のプロファイル切り替え
+
+先に `dotfiles` と `dotfiles-secure` を提供する管理設定を同期し、`sync-codex-managed-config --verify-only` で照合する。併存期間は固定版 0.4.4 の `codex-worktree` と `codex-reviewer` が `dotfiles-secure` を使う。固定版 0.4.5 へ切り替えた後は、`sync-codex-managed-config --verify-only` に続けて `sync-skills-plugin --verify-only` で現在の設定と導入内容を照合し、両入口が `dotfiles` で起動することを確認する。raw の保持済みセッションは公開入力の再登録前に返却する。再登録は index が HEAD と一致する状態で行う。
+
+受入ではダミーの linked worktree を使う。raw は隔離側の対象 Git dir と common dir へ書き込めること、および別 checkout・ホスト認証ファイルが公開されないことを確認する。レビュー役は対象の Git 履歴と状態を読み、両 Git dir への書き込み拒否を確認する。レビュー役が読める common dir には同一 repository の別 worktree の管理情報も含まれるため、別 checkout のファイルへのアクセスと分けて観測する。両入口とも worktree の照合が失敗した場合は起動前に停止する。
 
 既存セッション、直接の `codex`、Codex Desktop、Orca native 起動はこの保証の対象外。Herdr App terminal でも、linked worktree の root を確認して `codex-worktree` から新規起動すれば共通の隔離入口を利用できる。既存の worktree に残る未登録・gitignore 済みの private file は、公開入力として登録しない限り隔離内へ渡さない。一方、登録する到達可能な Git 履歴に含まれる commit 済みの private file は、隔離内から読める。入力登録前に履歴全体が公開可能であることを確認する。macOS の raw 隔離起動は未対応で拒否する。受入・merge 後の live source から配備して新しい入口で起動する。未 merge の task source から `chezmoi apply` しない。検証範囲は [#271 の記録](../docs/research/raw-codex-isolation-271.md) を参照。
 
