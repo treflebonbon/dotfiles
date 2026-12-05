@@ -163,6 +163,8 @@ workflow パイプライン（mattpocock skills）は Claude Code の Skill tool
 
 CLI と Desktop の管理既定は `dotfiles-secure`。管理対象の対話 Bash で引数なしの `codex` を起動すると、固定版 skills library で linked worktree を照合し、対象の Git dir と Git common dir に読み取り権限をセッション単位で加える。引数付き起動では指定した引数をそのまま Codex に渡す。
 
+Desktop の WSL モードで既存の linked worktree を開く場合は、利用者が信頼した worktree の通常の WSL2 ターミナルで `codex-git-read` を一度実行し、新規セッションを開く。登録は worktree 直下の `.codex/config.toml` に、`dotfiles` と `dotfiles-secure` の両方で対象の Git dir と Git common dir への読み取りだけを追加する。Codex がプロジェクト設定を読み込むには、そのプロジェクトを信頼済みにする必要がある。Git common dir に含まれる同じリポジトリの他 worktree の管理情報も読み取り対象になる。既存の設定と衝突するか、設定ファイルが Git で追跡されている場合は停止する。登録内容は物理パスに紐づくローカル設定として扱い、解除は同じ worktree で `codex-git-read --remove` を実行する。[#670](https://github.com/treflebonbon/dotfiles/issues/670) · [ADR-0080](../docs/adr/0080-grant-reviewer-codex-read-only-git-metadata.md)
+
 Linux／WSL2 では、設定生成時に Orca の管理ランチャー `~/.orca/cli/bin/orca` と、それが参照する CLI エントリと同梱 Node を個別に読み取り許可する。Orca のサーバー更新で参照先が変わった場合は、live source から `~/.config/codex/config.toml` を再生成し、[Codex の管理設定を同期](#codex-管理設定の同期)してから Codex セッションを起動し直す。同期は旧版の CLI エントリと Node に対する `~/` 表記の読み取り許可を取り除く。個別に追加する許可には絶対パスを使う。
 
 厳格な候補 `dotfiles` は、`codex -c 'default_permissions="dotfiles"'` でセッション単位に選ぶ。両プロファイルで workspace 外の既定拒否と同じ通信 allowlist を適用する。`dotfiles` は `~/.config/gh/hosts.yml` と管理対象 Codex home の認証ファイルの明示拒否も引き継ぐ。日常の linked worktree 参照と新名の既定化は [#670](https://github.com/treflebonbon/dotfiles/issues/670) で受け入れる。[ADR-0091](../docs/adr/0091-base-default-codex-permissions-on-workspace.md)
