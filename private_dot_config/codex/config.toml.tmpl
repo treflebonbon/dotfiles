@@ -63,7 +63,7 @@ env = { AWS_MCP_PROXY_PROFILES = "telmeii" }
 extends = ":workspace"
 
 [permissions."{{ $profile }}".filesystem]
-glob_scan_max_depth = 16
+glob_scan_max_depth = {{ if eq $profile "dotfiles" }}6{{ else }}16{{ end }}
 ":root" = "deny"
 ":minimal" = "read"
 ":slash_tmp" = "deny"
