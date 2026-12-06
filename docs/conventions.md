@@ -191,6 +191,67 @@ printf '引継ぎ対象の記録 %s\n' "$handoff_record"
 
 `confirmed` は PR の branch・HEAD が一致、`not_created` は検索結果0件、`mismatch` は branch または HEAD の不一致、`ambiguous` は複数候補を表す。前者2つは exit 0、不一致と複数候補は exit 1。API・認証・入力エラーも非0終了し、stderr を保存する。`gh` の失敗は終了コードと、認証要求（exit 4）・HTTP 400〜599・一般の API コマンド失敗を固定形式の診断情報として記録する。PR の `state` は観測値として記録する。引継ぎには照合結果と記録先を含め、照合不能はその理由を書く。ローカルの指定 HEAD に対する検証は、PR との対応状況を明記して続行できる。
 
+### 引継ぎからの再開
+
+Issue がある場合は、引継ぎ文書または再開依頼から Issue URL を特定する。リポジトリ名と Issue 番号でも対象を特定できる。URL を `issue_url` に入れ、最初に `gh issue view "$issue_url" --json state,closedAt,comments` を実行する。最新コメントのリンクから受入記録、公開 PR・タグ、配備記録をたどる。受入対象の HEAD または tree、公開タグの revision、配備済み pin と完了記録が対応していることを確かめる。記録が見つからない工程は現状を照会し、未完了と確認できた操作から再開する。Issue の状態と照会に失敗した項目は観測結果として残す。
+
+raw Codex またはレビュー役の実起動が残る場合は、起動予定の Linux／WSL2 セッションで、対象 worktree を cwd にして、導入済みの Python 3 と Git で次を実行する。Nix の評価や launcher の準備より前に、現在の権限でソケットを生成できるか、launcher が使うシステムディレクトリの所有者と mode、Git dir と Git common dir を確認する。
+
+```bash
+python3 - <<'PYTHON'
+import os
+import socket
+import stat
+import subprocess
+import sys
+
+if sys.platform != "linux":
+    raise SystemExit("この確認は Linux／WSL2 用です")
+
+failed = False
+for name, family, kind, protocol in (
+    ("AF_UNIX", socket.AF_UNIX, socket.SOCK_STREAM, 0),
+    ("NETLINK_ROUTE", socket.AF_NETLINK, socket.SOCK_RAW, socket.NETLINK_ROUTE),
+):
+    try:
+        with socket.socket(family, kind, protocol):
+            print(f"{name}: 作成可")
+    except OSError as error:
+        print(f"{name}: {error}", file=sys.stderr)
+        failed = True
+
+for path in ("/usr", "/usr/bin"):
+    try:
+        info = os.lstat(path)
+        mode = stat.S_IMODE(info.st_mode)
+        print(f"{path}: uid={info.st_uid} mode={mode:04o}")
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or mode & 0o022:
+            print(f"{path}: launcher のディレクトリ要件を満たしません", file=sys.stderr)
+            failed = True
+    except OSError as error:
+        print(error, file=sys.stderr)
+        failed = True
+
+git = subprocess.run(
+    ["git", "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"],
+    env={key: value for key, value in os.environ.items() if not key.startswith("GIT_")},
+    capture_output=True,
+    text=True,
+)
+paths = git.stdout.splitlines()
+if git.returncode == 0 and len(paths) == 2 and all(os.path.isdir(path) for path in paths):
+    print(f"Git dir: {paths[0]}")
+    print(f"Git common dir: {paths[1]}")
+else:
+    print(f"Git 管理領域を解決できません: {git.stderr.strip()}", file=sys.stderr)
+    failed = True
+
+sys.exit(int(failed))
+PYTHON
+```
+
+非0終了なら、失敗項目を記録し、そのセッションでの Nix 準備と実起動を保留する。0終了後は [Worktree の開始と復旧](../runtime/skill-harness.md#worktree-の開始と復旧) の linked worktree 照合と、対象版の公開入口を使う受入手順へ進む。上の確認で測るのは起動前の条件までで、Git 権限や結果返却は実起動で測る。
+
 ## topic branch の公開と確認
 
 公開の依頼を受けた場合、repo内の補助入口 `scripts/publish-topic.py` でpushと確認を分けて記録できる。既存の `git-push-topic` を使い、成功を保存してからPRの状態を読む。HOMEを切り替えた検証環境でも既存の認証を使えるよう、呼出元のGitHub CLI設定directoryをselectorとして引き継ぐ。認証値はコピー・出力しない。
