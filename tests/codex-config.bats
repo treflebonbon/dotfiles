@@ -215,7 +215,7 @@ for path in sys.argv[1:]:
 PY
 }
 
-assert_dotfiles_permission_profile() {
+assert_managed_permission_profiles() {
   python3 - "$@" <<'PY'
 import os
 import json
@@ -252,6 +252,7 @@ for path in sys.argv[1:]:
     assert daily["extends"] == ":workspace"
     assert daily["filesystem"].get(":root") == "deny", "dotfiles must deny workspace-external reads"
     assert daily["filesystem"]["~/.config/gh/hosts.yml"] == "deny"
+    assert daily["filesystem"]["glob_scan_max_depth"] == 6, "ADR-0091: 日常用の走査深さは6"
 
     profile = config["permissions"]["dotfiles-secure"]
     assert profile["extends"] == ":workspace"
@@ -533,7 +534,7 @@ assert_codex_strict_config() {
   ! grep -q '^\[notice\.' "$config"
   ! grep -q '^\[tui\.' "$config"
   assert_codex_managed_values "$config"
-  assert_dotfiles_permission_profile "$config"
+  assert_managed_permission_profiles "$config"
 }
 
 @test "Codex config refuses relative XDG state instead of granting the wrong path" {
@@ -762,7 +763,7 @@ EOF
   prepare_codex_permission_roots "$home"
   printf 'protected\n' >"$home/.ssh/config"
   render_codex_managed_config "$PROJECT_ROOT" "$codex_home/config.toml" "$home"
-  assert_dotfiles_permission_profile "$codex_home/config.toml"
+  assert_managed_permission_profiles "$codex_home/config.toml"
 
   run_codex_with_virtual_home "$home" "$workspace" \
     sandbox -P dotfiles-secure -C "$workspace" -- true
@@ -921,7 +922,7 @@ PY
   prepare_codex_permission_roots "$home"
   render_codex_managed_config "$PROJECT_ROOT" "$codex_home/config.toml" "$home"
 
-  assert_dotfiles_permission_profile "$codex_home/config.toml"
+  assert_managed_permission_profiles "$codex_home/config.toml"
   grep -q '^\*\*Environment Contract File\*\*:' "$PROJECT_ROOT/GLOSSARY.md"
 
   for path in .envrc .env.example one/two/three/.envrc one/two/three/.env.example; do
@@ -971,7 +972,7 @@ PY
   prepare_codex_permission_roots "$home"
   render_codex_managed_config "$PROJECT_ROOT" "$codex_home/config.toml" "$home"
   assert_codex_managed_values "$codex_home/config.toml"
-  assert_dotfiles_permission_profile "$codex_home/config.toml"
+  assert_managed_permission_profiles "$codex_home/config.toml"
 
   if [ "$(uname -s)" = Linux ]; then
     # 通信の検査を他 suite の一時 directory 撤去と競合させない。
@@ -1573,7 +1574,7 @@ EOF
 
   grep -q '^approval_policy = "on-request"$' "$home/.codex/config.toml"
   grep -q '^approvals_reviewer = "auto_review"$' "$home/.codex/config.toml"
-  assert_dotfiles_permission_profile "$home/.codex/config.toml"
+  assert_managed_permission_profiles "$home/.codex/config.toml"
   grep -q '^\[permissions\.dotfiles-secure\.filesystem\]$' "$home/.codex/config.toml"
   grep -q '^glob_scan_max_depth = 16$' "$home/.codex/config.toml"
   grep -q '^\[permissions\.dotfiles-secure\.filesystem\.":workspace_roots"\]$' "$home/.codex/config.toml"
@@ -2031,7 +2032,7 @@ EOF
 
   env CODEX_HOME="$fixture_home/.codex-app" HOME="$fixture_home" bash "$CODEX_MANAGED_CONFIG_SYNC"
   for codex_home in "$fixture_home/.codex" "$fixture_home/.codex-app"; do
-    assert_dotfiles_permission_profile "$codex_home/config.toml"
+    assert_managed_permission_profiles "$codex_home/config.toml"
     cp "$codex_home/config.toml" "$codex_home/first-sync.toml"
 
     for path in \
