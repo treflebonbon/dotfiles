@@ -193,7 +193,7 @@ printf '引継ぎ対象の記録 %s\n' "$handoff_record"
 
 ### 引継ぎからの再開
 
-Issue がある場合は、引継ぎに記載された URL を `issue_url` に入れ、最初に `gh issue view "$issue_url" --json state,closedAt,comments` を実行する。最新コメントのリンクから受入記録、公開 PR・タグ、配備記録をたどる。受入対象の HEAD または tree、公開タグの revision、配備済み pin と完了記録が対応していることを確かめる。記録が見つからない工程は現状を照会し、未完了と確認できた操作から再開する。Issue の状態と照会に失敗した項目は観測結果として残す。
+Issue がある場合は、引継ぎ文書または再開依頼から Issue URL を特定する。リポジトリ名と Issue 番号でも対象を特定できる。URL を `issue_url` に入れ、最初に `gh issue view "$issue_url" --json state,closedAt,comments` を実行する。最新コメントのリンクから受入記録、公開 PR・タグ、配備記録をたどる。受入対象の HEAD または tree、公開タグの revision、配備済み pin と完了記録が対応していることを確かめる。記録が見つからない工程は現状を照会し、未完了と確認できた操作から再開する。Issue の状態と照会に失敗した項目は観測結果として残す。
 
 raw Codex またはレビュー役の実起動が残る場合は、起動予定の Linux／WSL2 セッションで、対象 worktree を cwd にして、導入済みの Python 3 と Git で次を実行する。Nix の評価や launcher の準備より前に、現在の権限でソケットを生成できるか、launcher が使うシステムディレクトリの所有者と mode、Git dir と Git common dir を確認する。
 
