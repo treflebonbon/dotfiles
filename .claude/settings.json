@@ -5,7 +5,8 @@
       "Bash(cloudflare-inspect:*)",
       "Bash(gcloud-inspect:*)",
       "Bash(aws --version)",
-      "Bash(aws sts get-caller-identity)"
+      "Bash(aws sts get-caller-identity)",
+      "Bash(gh-review-thread inspect *)"
     ],
     "ask": [
       "Bash(cloudflare-inspect --reviewed:*)",
