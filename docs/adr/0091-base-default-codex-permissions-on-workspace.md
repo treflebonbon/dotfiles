@@ -21,7 +21,11 @@ status: accepted
 
 Codex 0.172.0 の使い捨て設定で、標準と明示した `CODEX_HOME` の既存設定を同期し、両方で旧名の削除、追加の拒否の保持、再同期後の一致を確認した。信頼済みの linked worktree で旧版の登録を更新すると、`dotfiles` で `git status` が成功した。同じ worktree で `codex sandbox -P dotfiles-secure` と `codex -c 'default_permissions="dotfiles-secure"' exec` は、どちらもプロファイルが未定義として起動前に停止した。
 
-Linux／WSL の Codex 0.174.0 では、workspace 直下の `.env` が symlink の場合、`dotfiles` と `dotfiles-secure` の両方で起動が止まる。両プロファイルとも `.env` の読み取りを拒否し、Codex は書き込み可能な workspace 内の symlink にその拒否を適用できない。リンク先が workspace の外にあっても結果は同じ。通常起動には `.env` が symlink になっていない checkout を使い、読み取り拒否は維持する。symlink を含む checkout の起動互換性は [#682](https://github.com/treflebonbon/dotfiles/issues/682) で検証する。[#670 の比較試験](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7433543760)
+### `.env` symlink の扱い
+
+2026-12-07 の WSL2 実測では、Codex CLI 0.174.0 と `dotfiles` で、workspace 直下の `.env` が通常ファイルならセッションは起動し、その内容の読み取りは拒否された。`.env.example` は参照できた。`.env` が symlink の場合は、リンク先が workspace の内側と外側のどちらでも、書き込み可能なリンクに読み取り拒否を適用できず、コマンド実行前に新規セッションが停止した。併存期間中の比較では旧名の `dotfiles-secure` でも同じ箇所で停止した。[再検証結果](https://github.com/treflebonbon/dotfiles/issues/682#issuecomment-7475773885) · [併存期間中の比較](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7433543760)
+
+現行の Orca プロファイルに登録されている `dotfiles` と `telmeii` では、どちらもワークツリー共有パスの登録がなかった。現行運用で `.env` の共有リンクを必要とするケースを確認できなかったため、#682 は「対応予定なし」で閉じた。`.env` の読み取り拒否を維持し、通常起動には `.env` が通常ファイルか存在しない checkout を使う。固定パスと既存の worktree への即時共有の両方を必要とする実例が見つかった場合、または読み取り拒否を維持したまま起動できる公式版が確認できた場合に、対応を再検討する。[終了理由](https://github.com/treflebonbon/dotfiles/issues/682#issuecomment-7476037254)
 
 ## PR #620 の設計記録
 
