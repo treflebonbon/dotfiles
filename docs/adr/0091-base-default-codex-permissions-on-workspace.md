@@ -61,7 +61,9 @@ WSL2 の Codex CLI 0.172.0 で、候補設定から新規 App Server セッシ�
 
 CLI 用の設定で `on-request`／`auto_review` を通した公開 npm アーカイブの取得は承認され、HTTP 200、コマンド終了コード 0 だった。同じコマンドの `/proc/self/mountinfo` で、`/tmp/codex` のダミー `.env` とダミー `hosts.yml` を覆う読み取り専用マウントを確認した。
 
-Desktop アプリの WSL モードでの Git 参照、通信、承認後の保護には先行の実機記録がある。候補設定への同期後に Desktop アプリから開く新規セッションは未確認。[Desktop の Git 参照](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7433411338) · [通信と承認後の保護](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7437517271)
+Codex Desktop（Windows パッケージ 26.1201.5006.0）から WSL2（Ubuntu 24.04）の検証用 linked worktree を新規セッションで開いた。候補設定と `codex-git-read` の登録をプロジェクト設定から読み込み、`dotfiles` にだけ追加した読み取り拒否が有効なことを確認した。通常の sandbox で `git status` と `git rev-parse HEAD` は成功し、Git dir と Git common dir の `HEAD` の書き込み用オープンは拒否された。worktree 直下と深さ 8 のダミー `.env`、ダミー `credentials.json`、別 checkout のファイルは読み取れず、同じ深さの `.env.example` は参照できた。
+
+Desktop の標準 `~/.codex` の既定は実測時点で `dotfiles-secure`。管理設定の配備・同期後に Desktop の通常起動で `dotfiles` が選択されることは、配備後に確認する。Desktop の通信制限、承認後の公開依存の取得とダミーの保護は先行の実機検証で確認済み。[Desktop の通信と承認後の保護](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7437517271)
 
 ## 検証状況
 
