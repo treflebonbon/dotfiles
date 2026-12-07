@@ -9,7 +9,7 @@ status: accepted
 
 # Codex の共有一時領域を /tmp/codex に限定する
 
-[#668](https://github.com/treflebonbon/dotfiles/issues/668) の併存配備では、`dotfiles` と `dotfiles-secure` の両方に以下の厳格な一時領域の規則を適用する。PR #620 での旧候補の設定は [ADR-0091](0091-base-default-codex-permissions-on-workspace.md) に記録している。
+[#668](https://github.com/treflebonbon/dotfiles/issues/668) の併存配備で両プロファイルに適用した一時領域の規則は、旧名の廃止後も `dotfiles` が引き継ぐ。PR #620 での旧候補の設定は [ADR-0091](0091-base-default-codex-permissions-on-workspace.md) に記録している。
 
 Herdr の通常起動で Codex 0.162.1 を検証すると、管理 profile の `":slash_tmp" = "deny"` により、ホストに存在する `/tmp` の通常ファイルが sandbox 内では見えなかった。worktree 内と、そのセッションの `$TMPDIR` 配下の通常ファイルは読み取れた。
 
@@ -20,7 +20,7 @@ Herdr の通常起動で Codex 0.162.1 を検証すると、管理 profile の `
 ## 決定
 
 - 通常の Codex がセッション間で共有する一時領域は `/tmp/codex` とする。スキルの一時作業は `mktemp -d /tmp/codex/<task>.XXXXXX` で分ける。
-- `dotfiles-secure` の `:slash_tmp` は `deny` を維持し、明示的な `/tmp/codex` の table に読み書きと共通の機密ファイル名の拒否を設定する。各セッションの `$TMPDIR` は従来どおり利用できる。
+- `dotfiles` の `:slash_tmp` は `deny` を維持し、明示的な `/tmp/codex` の table に読み書きと共通の機密ファイル名の拒否を設定する。各セッションの `$TMPDIR` は従来どおり利用できる。
 - 共通管理設定を利用する Herdr の通常起動・通常の Codex CLI・アプリで方針を揃える。同期時は明示的に管理する `/tmp/codex` を古い worktree の展開結果と区別し、追加された利用者の拒否ルールを保持する。
 - raw `codex-worktree` の外側の隔離を維持する。raw は隔離内の一時領域を使い、ホストの `/tmp/codex` を共有しない。[ADR-0044](0044-runtime-owned-worktree-entry-and-codex-activation.md) の秘密分離の境界を維持する。
 - 今回の Codex 本体パッチは採用しない。Nix の package 定義と lock を変更せず、既存の cleanup パッチ付き Codex 0.162.1 のビルド済み出力を再利用する。既存 cleanup パッチと未キャッシュ環境の制限は[採用記録](../research/tool-snapshot-pr-20261013.md#codexの取得経路と残制限)に従う。

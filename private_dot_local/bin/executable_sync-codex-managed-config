@@ -109,17 +109,9 @@ except tomllib.TOMLDecodeError as e:
     sys.exit(1)
 
 
-STRICT_PROFILES = ("dotfiles", "dotfiles-secure")
-RETIRED_MANAGED_FILESYSTEM_PATHS: dict[str, tuple[str, ...]] = {
-    "dotfiles-secure": (
-        "~/.ssh",
-        "~/.aws",
-        "~/.config/gcloud",
-        "~/.ssh/**",
-        "~/.aws/**",
-        "~/.config/gcloud/**",
-    ),
-}
+STRICT_PROFILES = ("dotfiles",)
+RETIRED_PROFILE = "dotfiles-secure"
+RETIRED_MANAGED_FILESYSTEM_PATHS = ("~/.ssh/**", "~/.aws/**", "~/.config/gcloud/**")
 MANAGED_ORCA_ARTIFACT_PATH = re.compile(
     r"~/\.orca-remote/(?:orcad-[A-Za-z0-9_.+-]+/out/cli/index\.js|"
     r"runtimes/node-[A-Za-z0-9_.+-]+/bin/node)"
@@ -140,6 +132,24 @@ def has_overlapping_checkout_grant(filesystem: dict[str, Any], root: str) -> boo
     return False
 
 
+def preserve_filesystem_denials(
+    target: dict[str, Any], path: str, local_rule: Any,
+) -> None:
+    current = target.get(path)
+    if local_rule == "deny":
+        target[path] = "deny"
+    elif isinstance(local_rule, dict):
+        denials = {
+            pattern: mode for pattern, mode in local_rule.items() if mode == "deny"
+        }
+        if isinstance(current, dict):
+            current.update(denials)
+        elif denials and current in ("read", "write"):
+            target[path] = {".": current, **denials}
+        elif denials and current is None:
+            target[path] = denials
+
+
 def strip_stale_managed_filesystem_rules(
     existing: dict[str, Any], managed: dict[str, Any]
 ) -> None:
@@ -150,14 +160,19 @@ def strip_stale_managed_filesystem_rules(
     for name, profile in existing_perms.items():
         # Only clean profiles the dotfiles own. User-defined profiles may carry
         # legitimate path-scoped rules; never touch them.
-        if name not in managed_perms or not isinstance(profile, dict):
+        managed_name = "dotfiles" if name == RETIRED_PROFILE else name
+        if managed_name not in managed_perms or not isinstance(profile, dict):
             continue
         filesystem = profile.get("filesystem")
         if not isinstance(filesystem, dict):
             continue
-        for path in RETIRED_MANAGED_FILESYSTEM_PATHS.get(name, ()):
-            filesystem.pop(path, None)
-        managed_profile = managed_perms.get(name)
+        if name == RETIRED_PROFILE:
+            for path in RETIRED_MANAGED_FILESYSTEM_PATHS:
+                if filesystem.get(path) == "deny":
+                    del filesystem[path]
+            old_workspace_rules = filesystem.pop(":project_roots", None)
+            preserve_filesystem_denials(filesystem, ":workspace_roots", old_workspace_rules)
+        managed_profile = managed_perms.get(managed_name)
         managed_filesystem = (
             managed_profile.get("filesystem")
             if isinstance(managed_profile, dict)
@@ -192,7 +207,7 @@ def strip_stale_managed_filesystem_rules(
         workspace_roots = filesystem.get(":workspace_roots")
         # Retire the pre-#200 dotenv glob without removing custom profile rules.
         if (
-            name == "dotfiles-secure"
+            name == RETIRED_PROFILE
             and isinstance(workspace_roots, dict)
             and isinstance(managed_workspace_roots, dict)
             and "**/.env*" not in managed_workspace_roots
@@ -245,17 +260,8 @@ def strip_stale_managed_filesystem_rules(
 
         if name in STRICT_PROFILES and isinstance(managed_filesystem, dict):
             for path, local_rule in filesystem.items():
-                managed_rule = managed_filesystem.get(path)
-                if local_rule == "deny" and managed_rule is not None:
-                    managed_filesystem[path] = "deny"
-                elif isinstance(local_rule, dict):
-                    denials = {
-                        pattern: mode for pattern, mode in local_rule.items() if mode == "deny"
-                    }
-                    if isinstance(managed_rule, dict):
-                        managed_rule.update(denials)
-                    elif managed_rule in ("read", "write") and denials:
-                        managed_filesystem[path] = {".": managed_rule, **denials}
+                if path in managed_filesystem:
+                    preserve_filesystem_denials(managed_filesystem, path, local_rule)
 
 
 def strip_retired_plugins(existing: dict[str, Any]) -> None:
@@ -268,10 +274,36 @@ def strip_retired_plugins(existing: dict[str, Any]) -> None:
         existing.pop("plugins", None)
 
 
-def strip_retired_profiles(existing: dict[str, Any]) -> None:
+def migrate_retired_profiles(existing: dict[str, Any], managed: dict[str, Any]) -> None:
     permissions = existing.get("permissions")
-    if isinstance(permissions, dict):
-        permissions.pop("dotfiles-peer", None)
+    if not isinstance(permissions, dict):
+        return
+    permissions.pop("dotfiles-peer", None)
+    legacy = permissions.pop(RETIRED_PROFILE, None)
+    if not isinstance(legacy, dict):
+        return
+    # Discard stale managed rules before carrying user denials into the new default.
+    strip_stale_managed_filesystem_rules({"permissions": {RETIRED_PROFILE: legacy}}, managed)
+    daily = permissions.setdefault("dotfiles", {})
+    if not isinstance(daily, dict):
+        daily = permissions["dotfiles"] = {}
+    legacy_filesystem = legacy.get("filesystem")
+    if isinstance(legacy_filesystem, dict):
+        filesystem = daily.setdefault("filesystem", {})
+        if not isinstance(filesystem, dict):
+            filesystem = daily["filesystem"] = {}
+        for path, rule in legacy_filesystem.items():
+            preserve_filesystem_denials(filesystem, path, rule)
+    legacy_network = legacy.get("network")
+    legacy_domains = legacy_network.get("domains") if isinstance(legacy_network, dict) else None
+    if isinstance(legacy_domains, dict):
+        network = daily.setdefault("network", {})
+        if not isinstance(network, dict):
+            network = daily["network"] = {}
+        domains = network.setdefault("domains", {})
+        if not isinstance(domains, dict):
+            domains = network["domains"] = {}
+        domains.update((domain, mode) for domain, mode in legacy_domains.items() if mode == "deny")
 
 
 def strip_retired_sandbox_settings(existing: dict[str, Any], managed: dict[str, Any]) -> None:
@@ -308,7 +340,7 @@ def strip_managed_network_domains(existing: dict[str, Any], managed: dict[str, A
 
 
 strip_retired_plugins(existing)
-strip_retired_profiles(existing)
+migrate_retired_profiles(existing, managed)
 strip_retired_sandbox_settings(existing, managed)
 strip_managed_network_domains(existing, managed)
 
@@ -633,6 +665,10 @@ for home, record in zip(requested_homes, records, strict=True):
     permissions = config.get("permissions")
     if not isinstance(permissions, dict):
         raise SystemExit(f"ERROR: managed Codex permissions are missing for {home}")
+    if "dotfiles-secure" in permissions:
+        raise SystemExit(f"ERROR: retired dotfiles-secure profile remains for {home}")
+    if config.get("default_permissions") != "dotfiles":
+        raise SystemExit(f"ERROR: managed Codex default profile is not dotfiles for {home}")
     cache_root = home / relative_cache
     broad_roots = {
         home / "plugins",
@@ -640,7 +676,7 @@ for home, record in zip(requested_homes, records, strict=True):
         home / "plugins/cache/treflebonbon",
         cache_root,
     }
-    profile_names = ("dotfiles", "dotfiles-secure")
+    profile_names = ("dotfiles",)
     profile_results = []
     for profile_name in profile_names:
         managed_profile = managed_profiles.get(profile_name)

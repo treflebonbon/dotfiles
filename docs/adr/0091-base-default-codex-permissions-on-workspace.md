@@ -13,7 +13,13 @@ status: accepted
 
 [#668](https://github.com/treflebonbon/dotfiles/issues/668) で、同じ厳格な設定を `dotfiles` と `dotfiles-secure` の両方に生成する。workspace 外の既定拒否、許可パス、一時領域、通信 allowlist、固定版 skills の読み取り許可を共有する。`dotfiles` が以前から持つ認証ファイルの明示拒否を引き継ぎ、同期では広い checkout ツリーを走査していた旧管理ルールだけを取り除く。
 
-[#670](https://github.com/treflebonbon/dotfiles/issues/670) で CLI と Desktop の管理既定を `dotfiles` に切り替える。CLI の引数なし起動と Desktop の `codex-git-read` は、対象の Git dir と Git common dir への読み取りを追加する。`dotfiles` の `glob_scan_max_depth` は候補時の 6 から旧既定と同じ 16 に揃え、workspace と共有一時領域などの既存の走査範囲を維持する。`dotfiles-secure` は固定版の raw・レビュー入口が移行するまで併存させる。[運用案内](../../runtime/ai-runtimes.md#codex-管理設定の同期)
+[#670](https://github.com/treflebonbon/dotfiles/issues/670) で CLI と Desktop の管理既定を `dotfiles` に切り替えた。CLI の引数なし起動と Desktop の `codex-git-read` は、対象の Git dir と Git common dir への読み取りを追加する。`dotfiles` の `glob_scan_max_depth` は候補時の 6 から旧既定と同じ 16 に揃え、workspace と共有一時領域などの既存の走査範囲を維持する。配備後の Desktop 新規 WSL セッションでも `dotfiles` の選択と保護を確認した。[配備後の確認](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7474424819)
+
+[#671](https://github.com/treflebonbon/dotfiles/issues/671) で管理対象の `dotfiles-secure` を廃止する。標準の Codex home と明示した `CODEX_HOME` の同期で旧定義を除去し、利用者が追加したファイル・通信の拒否を `dotfiles` に引き継ぐ。以前の管理設定に含まれていた広い dotenv glob と認証ディレクトリの再帰 glob は除く。既存の linked worktree は、信頼済みの checkout で `codex-git-read` を再実行して管理ブロックを更新する。旧名を明示指定した起動は未定義のプロファイルとして停止する。[運用案内](../../runtime/ai-runtimes.md#codex-管理設定の同期)
+
+廃止の前提は、CLI と Desktop の新規セッションでの Git 参照、Git 管理情報の書き込み拒否、機密保護、一時領域と通信の確認、Orca native での運用ガイド取得、固定版 skills 0.4.5 の raw・レビュー入口の確認で満たした。raw は対象の Git dir と Git common dir への書き込み、レビュー役は両方への読み取りを持つ。raw のホスト認証情報と、レビュー役の Git 管理情報への書き込みは保護される。Orca runtime の接続と送受信は #667 で扱う。[親課題 #665](https://github.com/treflebonbon/dotfiles/issues/665) · [raw・レビュー役](https://github.com/treflebonbon/dotfiles/issues/669#issuecomment-7431382831) · [CLI・Desktop](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7474424819) · [Orca native](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7431687664)
+
+Codex 0.172.0 の使い捨て設定で、標準と明示した `CODEX_HOME` の既存設定を同期し、両方で旧名の削除、追加の拒否の保持、再同期後の一致を確認した。信頼済みの linked worktree で旧版の登録を更新すると、`dotfiles` で `git status` が成功した。同じ worktree で `codex sandbox -P dotfiles-secure` と `codex -c 'default_permissions="dotfiles-secure"' exec` は、どちらもプロファイルが未定義として起動前に停止した。
 
 Linux／WSL の Codex 0.174.0 では、workspace 直下の `.env` が symlink の場合、`dotfiles` と `dotfiles-secure` の両方で起動が止まる。両プロファイルとも `.env` の読み取りを拒否し、Codex は書き込み可能な workspace 内の symlink にその拒否を適用できない。リンク先が workspace の外にあっても結果は同じ。通常起動には `.env` が symlink になっていない checkout を使い、読み取り拒否は維持する。symlink を含む checkout の起動互換性は [#682](https://github.com/treflebonbon/dotfiles/issues/682) で検証する。[#670 の比較試験](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7433543760)
 

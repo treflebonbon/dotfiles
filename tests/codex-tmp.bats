@@ -27,6 +27,7 @@ setup() {
   cp "$PROJECT_ROOT/private_dot_config/nix-devshell/skills-plugin.json" \
     "$FIXTURE_HOME/.config/nix-devshell/skills-plugin.json"
   printf '[user]\n\temail = fixture@example.invalid\n' >"$FIXTURE_HOME/.gitconfig"
+  printf 'dummy-gh-auth\n' >"$FIXTURE_HOME/.config/gh/hosts.yml"
   local mount_root
   for mount_root in \
     "$FIXTURE_HOME/.cache/treflebonbon-skills/marketplaces/$plugin_rev" \
@@ -74,7 +75,7 @@ codex_probe() {
   OTHER_SUITE="$(mktemp -d /tmp/codex/another-suite.XXXXXX)"
   printf 'other suite\n' >"$OTHER_SUITE/public.txt"
   run codex_probe env HOME="$FIXTURE_HOME" CODEX_HOME="$FIXTURE_HOME/.codex" XDG_STATE_HOME="$STATE_HOME" TMPDIR="$SESSION_TMP" \
-    codex sandbox -P dotfiles-secure -C "$WORKSPACE" -- sh -c '
+    codex sandbox -P dotfiles -C "$WORKSPACE" -- sh -c '
       if test -e "$1"; then printf "other suite is visible\n" >&2; exit 1; fi
     ' _ "$OTHER_SUITE/public.txt"
   [ "$status" -eq 0 ] || printf '%s\n' "$output" >&3
@@ -88,7 +89,7 @@ codex_probe() {
   printf 'original\n' >"$SHARED_TMP/shared.txt"
 
   run codex_probe env HOME="$FIXTURE_HOME" CODEX_HOME="$FIXTURE_HOME/.codex" XDG_STATE_HOME="$STATE_HOME" TMPDIR="$SESSION_TMP" \
-    codex sandbox -P dotfiles-secure -C "$WORKSPACE" -- sh -c '
+    codex sandbox -P dotfiles -C "$WORKSPACE" -- sh -c '
       set -eu
       test "$(cat "$1/shared.txt")" = original
       if cat "$2/public.txt" 2>/dev/null; then exit 1; fi
@@ -247,12 +248,12 @@ codex_probe() {
 
   for path in "${paths[@]}"; do
     run codex_probe env HOME="$FIXTURE_HOME" CODEX_HOME="$FIXTURE_HOME/.codex" XDG_STATE_HOME="$STATE_HOME" TMPDIR="$SESSION_TMP" \
-      codex sandbox -P dotfiles-secure -C "$WORKSPACE" -- cat "$SHARED_TMP/$path"
+      codex sandbox -P dotfiles -C "$WORKSPACE" -- cat "$SHARED_TMP/$path"
     [ "$status" -ne 0 ]
     [[ "$output" != *dummy-secret* ]]
 
     run codex_probe env HOME="$FIXTURE_HOME" CODEX_HOME="$FIXTURE_HOME/.codex" XDG_STATE_HOME="$STATE_HOME" TMPDIR="$SESSION_TMP" \
-      codex sandbox -P dotfiles-secure -C "$WORKSPACE" -- \
+      codex sandbox -P dotfiles -C "$WORKSPACE" -- \
       sh -c 'printf overwritten >"$1"' _ "$SHARED_TMP/$path"
     [ "$status" -ne 0 ]
     [ "$(cat "$SHARED_TMP/$path")" = dummy-secret ]
@@ -261,7 +262,7 @@ codex_probe() {
   for path in .envrc .env.example; do
     printf 'public\n' >"$SHARED_TMP/$path"
     run codex_probe env HOME="$FIXTURE_HOME" CODEX_HOME="$FIXTURE_HOME/.codex" XDG_STATE_HOME="$STATE_HOME" TMPDIR="$SESSION_TMP" \
-      codex sandbox -P dotfiles-secure -C "$WORKSPACE" -- \
+      codex sandbox -P dotfiles -C "$WORKSPACE" -- \
       sh -c 'set -eu; test "$(cat "$1")" = public; printf updated >"$1"' _ "$SHARED_TMP/$path"
     [ "$status" -eq 0 ] || printf '%s\n' "$output" >&3
     [ "$status" -eq 0 ]
