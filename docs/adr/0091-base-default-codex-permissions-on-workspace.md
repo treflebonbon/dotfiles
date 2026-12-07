@@ -59,7 +59,9 @@ Linux／WSL の CLI と Desktop の新規セッションで、実行側の Codex
 
 WSL2 の Codex CLI 0.172.0 で、候補設定から新規 App Server セッションを起動した。CLI 用の起動引数を使うケースと、`codex-git-read` が生成した信頼済みプロジェクト設定を使うケースの両方で、`thread/start` が `dotfiles` を返した。両方で `git status` と `git rev-parse HEAD`、一時ファイルの読み書きが成功した。Git dir・Git common dir の書き込み、ダミーの `.env` と `hosts.yml`、別 checkout の読み取りは拒否され、深さ 8 の `.env.example` は参照できた。CLI 用の設定で通常通信を実行し、公開 npm アーカイブは HTTP 200、`example.com` は接続拒否だった。
 
-Desktop アプリの WSL モードと承認後の実行には先行の実機記録がある。候補設定への同期後に Desktop アプリから開く新規セッションと、今回の設定での承認後の実行は未確認。[Desktop の Git 参照](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7433411338) · [通信と承認後の保護](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7437517271)
+CLI 用の設定で `on-request`／`auto_review` を通した公開 npm アーカイブの取得は承認され、HTTP 200、コマンド終了コード 0 だった。同じコマンドの `/proc/self/mountinfo` で、`/tmp/codex` のダミー `.env` とダミー `hosts.yml` を覆う読み取り専用マウントを確認した。
+
+Desktop アプリの WSL モードでの Git 参照、通信、承認後の保護には先行の実機記録がある。候補設定への同期後に Desktop アプリから開く新規セッションは未確認。[Desktop の Git 参照](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7433411338) · [通信と承認後の保護](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7437517271)
 
 ## 検証状況
 
