@@ -173,6 +173,8 @@ Linux／WSL2 では、設定生成時に Orca の管理ランチャー `~/.orca/
 
 Linux／WSL の通常起動には、workspace 直下の `.env` が通常ファイルか存在しない checkout を使う。Codex CLI 0.174.0 では、workspace 直下の `.env` が symlink の場合、リンク先が workspace の内側と外側のどちらでも、読み取り拒否を適用できず起動が止まる。現行の Orca プロファイルでは `dotfiles` と `telmeii` に共有パスの登録がなく、共有リンクが必要な実例を確認できなかったため、#682 は「対応予定なし」で閉じた。[終了理由](https://github.com/treflebonbon/dotfiles/issues/682#issuecomment-7476037254) · [ADR-0091 の判断と再検討条件](../docs/adr/0091-base-default-codex-permissions-on-workspace.md#env-symlink-の扱い)
 
+Orca の共有パスを確認するには、対象のプロファイルで **設定 → リポジトリ名 → Worktrees & files → ワークツリー共有パス** を開く。対象リポジトリごとに登録済みのパスを控え、一覧が空なら「設定なし」と記録する。`.env` の登録有無は一覧のパス名だけで確認する。[Orca の共有とコピーの仕様](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/model/orca-yaml.mdx#sharing-versus-copying-ignored-paths)
+
 セッション間で共有する一時ファイルは `/tmp/codex` に置く。`SessionStart` hook が所有者と種類を確認し、mode 700 で準備する。配備後は新しい hook の信頼確認が必要で、未信頼なら準備は実行されない。`mktemp -d /tmp/codex/<task>.XXXXXX` で作業ごとに分ける。`dotfiles` で共有領域とセッションの `$TMPDIR` を利用でき、通常の `/tmp` には拒否を適用する。共有領域では機密ファイル名の読み取りを拒否する。Linux では sandbox 起動時に設定された深さまで走査した既存の名前が対象になる。raw `codex-worktree` は隔離内の一時領域を利用する。[ADR-0074](../docs/adr/0074-allow-codex-tmp-workspace.md) · [ADR-0091](../docs/adr/0091-base-default-codex-permissions-on-workspace.md)
 
 ### Codex の推論強度と試行
