@@ -65,6 +65,12 @@ Codex Desktop（Windows パッケージ 26.1201.5006.0）から WSL2（Ubuntu 24
 
 Desktop の標準 `~/.codex` の既定は実測時点で `dotfiles-secure`。管理設定の配備・同期後に Desktop の通常起動で `dotfiles` が選択されることは、配備後に確認する。Desktop の通信制限、承認後の公開依存の取得とダミーの保護は先行の実機検証で確認済み。[Desktop の通信と承認後の保護](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7437517271)
 
+#### 深い階層に列挙できないディレクトリがある場合
+
+WSL2 の Codex 0.172.0 で、workspace の深さ 8 に mode `000` のディレクトリを置くと、上限 16 の旧既定 `dotfiles-secure` と新既定 `dotfiles` はどちらも glob の列挙エラーで起動前に停止した。対象ディレクトリを個別に `deny` しても結果は同じだった。そのディレクトリを列挙できる状態では両方が起動し、同じ深さのダミー `.env` は読み取り拒否になった。最小構成で上限を 6 にすると起動したが、深さ 8 のダミー `.env` は読み取れた。
+
+既定名の切替では、旧既定と同じ上限 16 を使って機密名の保護範囲を維持する。走査中に列挙できない部分木があってもほかの読み取り拒否を保って起動するには、Codex 本体の対応が必要になる。現在の運用では、列挙できないディレクトリを走査対象に含まない checkout を作業先に選ぶ。[Codex 0.172.0 の列挙処理](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/linux-sandbox/src/bwrap.rs#L940-L988) · [関連する上流報告](https://github.com/openai/codex/issues/37390)
+
 ## 検証状況
 
 以下の実機検証では、候補時の名前 `dotfiles-daily` を使った。
