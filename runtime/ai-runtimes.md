@@ -167,7 +167,7 @@ Desktop の WSL モードで既存の linked worktree を開く場合は、利�
 
 Linux／WSL2 では、設定生成時に Orca の管理ランチャー `~/.orca/cli/bin/orca` と、それが参照する CLI エントリと同梱 Node を個別に読み取り許可する。Orca のサーバー更新で参照先が変わった場合は、live source から `~/.config/codex/config.toml` を再生成し、[Codex の管理設定を同期](#codex-管理設定の同期)してから Codex セッションを起動し直す。同期は旧版の CLI エントリと Node に対する `~/` 表記の読み取り許可を取り除く。個別に追加する許可には絶対パスを使う。
 
-厳格な候補 `dotfiles` は、`codex -c 'default_permissions="dotfiles"'` でセッション単位に選ぶ。両プロファイルで workspace 外の既定拒否と同じ通信 allowlist を適用する。`dotfiles` は `~/.config/gh/hosts.yml` と管理対象 Codex home の認証ファイルの明示拒否も引き継ぐ。日常の linked worktree 参照と新名の既定化は [#670](https://github.com/treflebonbon/dotfiles/issues/670) で受け入れる。[ADR-0091](../docs/adr/0091-base-default-codex-permissions-on-workspace.md)
+両プロファイルで workspace 外の既定拒否と同じ通信 allowlist を適用する。`dotfiles` は `~/.config/gh/hosts.yml` と管理対象 Codex home の認証ファイルの明示拒否も引き継ぐ。Linux／WSL の通常起動には、workspace 直下の `.env` が通常ファイルか、存在しない checkout を使う。`.env` symlink を含む checkout の起動互換性は [#682](https://github.com/treflebonbon/dotfiles/issues/682) で扱う。[ADR-0091](../docs/adr/0091-base-default-codex-permissions-on-workspace.md)
 
 セッション間で共有する一時ファイルは `/tmp/codex` に置く。`SessionStart` hook が所有者と種類を確認し、mode 700 で準備する。配備後は新しい hook の信頼確認が必要で、未信頼なら準備は実行されない。`mktemp -d /tmp/codex/<task>.XXXXXX` で作業ごとに分ける。両プロファイルで共有領域とセッションの `$TMPDIR` を利用でき、通常の `/tmp` には拒否を適用する。共有領域では機密ファイル名の読み取りを拒否する。Linux では sandbox 起動時に設定された深さまで走査した既存の名前が対象になる。raw `codex-worktree` は隔離内の一時領域を利用する。[ADR-0074](../docs/adr/0074-allow-codex-tmp-workspace.md) · [ADR-0091](../docs/adr/0091-base-default-codex-permissions-on-workspace.md)
 
