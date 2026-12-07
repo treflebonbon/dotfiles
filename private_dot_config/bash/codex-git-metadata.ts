@@ -15,9 +15,7 @@ try {
     const entries = paths.map(
       (entry) => `${JSON.stringify(entry)}={"."="read"}`
     );
-    console.log(
-      `permissions.dotfiles-secure.filesystem={${entries.join(",")}}`
-    );
+    console.log(`permissions.dotfiles.filesystem={${entries.join(",")}}`);
   }
 } catch (error) {
   if (!(error instanceof InvalidContext)) {
