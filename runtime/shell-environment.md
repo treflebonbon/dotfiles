@@ -105,7 +105,7 @@ Nix の取得と command network proxy は managed allowlist の HTTPS と公開
 
 ### raw とレビュー役のプロファイル切り替え
 
-先に `dotfiles` と `dotfiles-secure` を提供する管理設定を同期し、`sync-codex-managed-config --verify-only` で照合する。併存期間は固定版 0.4.4 の `codex-worktree` と `codex-reviewer` が `dotfiles-secure` を使う。固定版 0.4.5 へ切り替えた後は、`sync-codex-managed-config --verify-only` に続けて `sync-skills-plugin --verify-only` で現在の設定と導入内容を照合し、両入口が `dotfiles` で起動することを確認する。raw の保持済みセッションは公開入力の再登録前に返却する。再登録は index が HEAD と一致する状態で行う。
+`dotfiles` を提供する管理設定と固定版 skills 0.4.5 を同期し、`sync-codex-managed-config --verify-only` と `sync-skills-plugin --verify-only` で設定と導入内容を照合する。固定版の `codex-worktree` と `codex-reviewer` はどちらも `dotfiles` を選ぶ。raw の保持済みセッションは公開入力の再登録前に返却する。再登録は index が HEAD と一致する状態で行う。
 
 受入ではダミーの linked worktree を使う。raw は隔離側の対象 Git dir と common dir へ書き込めること、および別 checkout・ホスト認証ファイルが公開されないことを確認する。レビュー役は対象の Git 履歴と状態を読み、両 Git dir への書き込み拒否を確認する。レビュー役が読める common dir には同一 repository の別 worktree の管理情報も含まれるため、別 checkout のファイルへのアクセスと分けて観測する。両入口とも worktree の照合が失敗した場合は起動前に停止する。
 

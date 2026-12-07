@@ -603,7 +603,7 @@ SH
 "obsolete.example" = "allow"
 
 [permissions.dotfiles-secure.network.domains]
-"registry.npmjs.org" = "deny"
+"old-private.example" = "deny"
 EOF
   cat >"$explicit_home/config.toml" <<'EOF'
 [permissions.dotfiles.filesystem]
@@ -653,9 +653,8 @@ assert migrated_daily[str(Path(sys.argv[3]).parent / "auth.json")] == "deny"
 domains = migrated["dotfiles"]["network"]["domains"]
 assert domains["registry.npmjs.org"] == domains["private.example"] == "deny"
 assert "obsolete.example" not in domains
-assert migrated["dotfiles-secure"]["network"]["domains"]["registry.npmjs.org"] == "deny"
-assert migrated["dotfiles-secure"]["filesystem"][":slash_tmp"] == "deny"
-assert migrated["dotfiles-secure"]["filesystem"]["/tmp/codex"]["."] == "write"
+assert domains["old-private.example"] == "deny"
+assert set(managed) == set(migrated) == set(custom) == {"dotfiles"}
 assert custom["dotfiles"]["filesystem"][":slash_tmp"] == "deny"
 assert custom["dotfiles"]["filesystem"]["/tmp/codex"]["."] == "deny"
 assert custom["dotfiles"]["filesystem"]["~/orca/workspaces"] == {"**/.env": "deny"}
@@ -702,27 +701,25 @@ for config_path in sys.argv[1:3]:
         / "plugins/cache/treflebonbon/treflebonbon-skills"
     )
     cache_path = str(cache_root / version)
-    for profile_name in ("dotfiles", "dotfiles-secure"):
-        filesystem = config["permissions"][profile_name]["filesystem"]
-        assert filesystem[":root"] == "deny"
-        assert filesystem[cache_path]["."] == "read"
-        assert filesystem[cache_path]["**/local-cache-note.txt"] == "deny"
-        for pattern in (
-            "**/.env", "*/**/.env", "**/.env[!.r]*", "**/.envrc?*",
-            "**/.env.example?*",
-            "**/*.pem", "**/*.key", "**/*.pfx", "**/*.p12",
-            "**/credentials.json", "**/credentials.*.json",
-            "**/secret.json", "**/secrets.json", "**/service-account*.json",
-        ):
-            assert filesystem[cache_path][pattern] == "deny", pattern
-        assert str(cache_root) not in filesystem
-        assert str(cache_root.parent) not in filesystem
-        assert not any(
-            path.startswith(str(cache_root) + "/") and path != cache_path
-            for path in filesystem
-        )
-        if profile_name == "dotfiles-secure":
-            assert "~/.ssh" not in filesystem
+    assert set(config["permissions"]) == {"dotfiles"}
+    filesystem = config["permissions"]["dotfiles"]["filesystem"]
+    assert filesystem[":root"] == "deny"
+    assert filesystem[cache_path]["."] == "read"
+    assert filesystem[cache_path]["**/local-cache-note.txt"] == "deny"
+    for pattern in (
+        "**/.env", "*/**/.env", "**/.env[!.r]*", "**/.envrc?*",
+        "**/.env.example?*",
+        "**/*.pem", "**/*.key", "**/*.pfx", "**/*.p12",
+        "**/credentials.json", "**/credentials.*.json",
+        "**/secret.json", "**/secrets.json", "**/service-account*.json",
+    ):
+        assert filesystem[cache_path][pattern] == "deny", pattern
+    assert str(cache_root) not in filesystem
+    assert str(cache_root.parent) not in filesystem
+    assert not any(
+        path.startswith(str(cache_root) + "/") and path != cache_path
+        for path in filesystem
+    )
 PY
 
   run env HOME="$TEST_HOME" CODEX_HOME="$explicit_home" "$SYNC_COMMAND" --verify-only
@@ -779,7 +776,7 @@ records = result["results"]["codex"]
 assert [record["codex_home"] for record in records] == homes
 for record in records:
     assert record["install_path"].endswith(f"/plugins/cache/treflebonbon/treflebonbon-skills/{version}")
-    assert [profile["profile"] for profile in record["profiles"]] == ["dotfiles", "dotfiles-secure"]
+    assert [profile["profile"] for profile in record["profiles"]] == ["dotfiles"]
     assert all("**/credentials.json" in profile["denied_globs"] for profile in record["profiles"])
 PY
 
@@ -815,7 +812,7 @@ from pathlib import Path
 path = Path(sys.argv[1])
 contents = path.read_text()
 assert f'filesystem."{sys.argv[3]}"' not in contents
-contents += f'\n[permissions."dotfiles-secure".filesystem."{sys.argv[3]}"]\n"." = "read"\n'
+contents += f'\n[permissions."dotfiles".filesystem."{sys.argv[3]}"]\n"." = "read"\n'
 path.write_text(contents)
 PY
   cp "$home/config.toml" "$BATS_TEST_TMPDIR/broad-grant.toml"
@@ -827,7 +824,7 @@ PY
 
   cp "$BATS_TEST_TMPDIR/config-0.toml" "$home/config.toml"
   local cache_root="$home/plugins/cache/treflebonbon/treflebonbon-skills"
-  printf '\n[permissions."dotfiles-secure".filesystem."%s"]\n"." = "write"\n' \
+  printf '\n[permissions."dotfiles".filesystem."%s"]\n"." = "write"\n' \
     "$cache_root" >>"$home/config.toml"
   cp "$home/config.toml" "$BATS_TEST_TMPDIR/broad-write-grant.toml"
   run env HOME="$TEST_HOME" CODEX_HOME="$explicit_home" \
@@ -835,6 +832,14 @@ PY
   [ "$status" -ne 0 ]
   [[ "$output" == *"broad skills plugin cache grant"* ]]
   cmp "$BATS_TEST_TMPDIR/broad-write-grant.toml" "$home/config.toml"
+
+  cp "$BATS_TEST_TMPDIR/config-0.toml" "$home/config.toml"
+  printf '\n[permissions.dotfiles-secure]\nextends = ":workspace"\n' >>"$home/config.toml"
+  cp "$home/config.toml" "$BATS_TEST_TMPDIR/retired-profile.toml"
+  run env HOME="$TEST_HOME" CODEX_HOME="$explicit_home" "$SYNC_COMMAND" --verify-only
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"retired dotfiles-secure profile remains"* ]]
+  cmp "$BATS_TEST_TMPDIR/retired-profile.toml" "$home/config.toml"
 }
 
 @test "Codex 権限検査は文字列・tilde・再帰 glob の広い cache 許可を拒否する" {
@@ -842,37 +847,35 @@ PY
   run "${CHEZMOI_APPLY[@]}"
   [ "$status" -eq 0 ] || printf '%s\n' "$output" >&3
   [ "$status" -eq 0 ]
-  local config="$TEST_HOME/.codex/config.toml" profile mode root
+  local config="$TEST_HOME/.codex/config.toml" mode root
   cp "$config" "$BATS_TEST_TMPDIR/clean-config.toml"
-  for profile in dotfiles dotfiles-secure; do
-    for mode in read write; do
-      for root in "$TEST_HOME/.codex/plugins/cache" \
-        "$TEST_HOME/.codex/plugins/cache/treflebonbon/treflebonbon-skills/old" \
-        '~/.codex/plugins/cache' '~/.codex/plugins/cache/treflebonbon/treflebonbon-skills' \
-        '~/.codex/plugins/**' '~/.codex/**' '/**'; do
-        python3 - "$BATS_TEST_TMPDIR/clean-config.toml" "$config" "$profile" "$root" "$mode" <<'PY'
+  for mode in read write; do
+    for root in "$TEST_HOME/.codex/plugins/cache" \
+      "$TEST_HOME/.codex/plugins/cache/treflebonbon/treflebonbon-skills/old" \
+      '~/.codex/plugins/cache' '~/.codex/plugins/cache/treflebonbon/treflebonbon-skills' \
+      '~/.codex/plugins/**' '~/.codex/**' '/**'; do
+      python3 - "$BATS_TEST_TMPDIR/clean-config.toml" "$config" "$root" "$mode" <<'PY'
 import json
 import re
 import sys
 import tomllib
 from pathlib import Path
 
-source, target, profile, root, mode = sys.argv[1:]
+source, target, root, mode = sys.argv[1:]
 contents, count = re.subn(
-    rf'(?m)^\[permissions\.{re.escape(profile)}\.filesystem\]$',
-    lambda match: match[0] + f'\n{json.dumps(root)} = {json.dumps(mode)}',
-    Path(source).read_text(),
+  r'(?m)^\[permissions\.dotfiles\.filesystem\]$',
+  lambda match: match[0] + f'\n{json.dumps(root)} = {json.dumps(mode)}',
+  Path(source).read_text(),
 )
 assert count == 1
-assert tomllib.loads(contents)['permissions'][profile]['filesystem'][root] == mode
+assert tomllib.loads(contents)['permissions']['dotfiles']['filesystem'][root] == mode
 Path(target).write_text(contents)
 PY
-        cp "$config" "$BATS_TEST_TMPDIR/permission-before.toml"
-        run env HOME="$TEST_HOME" "$SYNC_COMMAND" --verify-only
-        [ "$status" -ne 0 ]
-        [[ "$output" == *"broad skills plugin cache grant"* ]]
-        cmp "$config" "$BATS_TEST_TMPDIR/permission-before.toml"
-      done
+      cp "$config" "$BATS_TEST_TMPDIR/permission-before.toml"
+      run env HOME="$TEST_HOME" "$SYNC_COMMAND" --verify-only
+      [ "$status" -ne 0 ]
+      [[ "$output" == *"broad skills plugin cache grant"* ]]
+      cmp "$config" "$BATS_TEST_TMPDIR/permission-before.toml"
     done
   done
 }
@@ -900,7 +903,7 @@ if isinstance(value, dict):
 else:
     rendered = json.dumps(value)
 contents, count = re.subn(
-    r'(?m)^\[permissions\.dotfiles-secure\.filesystem\]$',
+    r'(?m)^\[permissions\.dotfiles\.filesystem\]$',
     lambda match: match[0] + f'\n{json.dumps(root)} = {rendered}',
     Path(source).read_text(),
 )

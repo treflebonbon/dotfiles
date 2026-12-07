@@ -9,7 +9,7 @@ for line in sys.stdin:
         result = {}
     elif request["method"] == "config/read":
         result = {
-            "config": {"permissions": {"dotfiles-secure": {"extends": ":workspace"}}}
+            "config": {"permissions": {"dotfiles": {"extends": ":workspace"}}}
         }
     else:
         raise ValueError("unexpected request")

@@ -20,7 +20,7 @@ setup() {
   config="$worktree/.codex/config.toml"
 }
 
-@test "registers the two metadata directories in both managed profiles and removes only the registration" {
+@test "registers the two metadata directories in dotfiles and removes only the registration" {
   mkdir "$worktree/.codex" "$worktree/child"
   printf '# Existing settings\nmodel = "fixture"\n' >"$config"
   cp "$config" "$BATS_TEST_TMPDIR/original"
@@ -41,8 +41,7 @@ with open(filename, "rb") as stream:
 assert config == {
     "model": "fixture",
     "permissions": {
-        profile: {"filesystem": {git_dir: {".": "read"}, common_dir: {".": "read"}}}
-        for profile in ("dotfiles", "dotfiles-secure")
+        "dotfiles": {"filesystem": {git_dir: {".": "read"}, common_dir: {".": "read"}}}
     },
 }
 PY
@@ -70,6 +69,44 @@ PY
   run "$REGISTER"
   assert_failure
   assert_output --partial "既存の権限設定"
+  cmp "$config" "$BATS_TEST_TMPDIR/original"
+}
+
+@test "replaces a legacy registration while retaining other project settings" {
+  mkdir "$worktree/.codex"
+  cd "$worktree"
+  local git_dir common_dir profile directory
+  git_dir="$(git rev-parse --absolute-git-dir)"
+  common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+  cat >"$BATS_TEST_TMPDIR/original" <<'TOML'
+model = "fixture"
+
+[permissions.dotfiles.filesystem.":workspace_roots"]
+"fixture-secret.txt" = "deny"
+TOML
+  cp "$BATS_TEST_TMPDIR/original" "$config"
+  {
+    printf '\n# BEGIN codex-git-read\n'
+    for profile in dotfiles dotfiles-secure; do
+      for directory in "$git_dir" "$common_dir"; do
+        printf '[permissions."%s".filesystem."%s"]\n"." = "read"\n' "$profile" "$directory"
+      done
+    done
+    printf '# END codex-git-read\n'
+  } >>"$config"
+
+  run "$REGISTER"
+  assert_success
+  run grep -F 'dotfiles-secure' "$config"
+  assert_failure
+  grep -Fq "[permissions.\"dotfiles\".filesystem.\"$git_dir\"]" "$config"
+  grep -Fq "[permissions.\"dotfiles\".filesystem.\"$common_dir\"]" "$config"
+  cp "$config" "$BATS_TEST_TMPDIR/migrated"
+  run "$REGISTER"
+  assert_success
+  cmp "$config" "$BATS_TEST_TMPDIR/migrated"
+  run "$REGISTER" --remove
+  assert_success
   cmp "$config" "$BATS_TEST_TMPDIR/original"
 }
 
@@ -114,9 +151,7 @@ filename, git_dir, common_dir = sys.argv[1:]
 with open(filename, "rb") as stream:
     profiles = tomllib.load(stream)["permissions"]
 assert profiles["dotfiles"]["filesystem"] == {git_dir + "/": "read", common_dir + "//": "read"}
-assert profiles["dotfiles-secure"]["filesystem"] == {
-    git_dir: {".": "read"}, common_dir: {".": "read"}
-}
+assert set(profiles) == {"dotfiles"}
 PY
   assert_success
   run "$REGISTER" --remove

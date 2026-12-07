@@ -19,8 +19,9 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
-const profiles = ["dotfiles", "dotfiles-secure"] as const;
-type Profile = (typeof profiles)[number];
+// Recognize both profiles when validating a registration made before #671.
+const registrationProfiles = ["dotfiles", "dotfiles-secure"] as const;
+type Profile = (typeof registrationProfiles)[number];
 interface Grant {
   profile: Profile;
   directory: string;
@@ -119,7 +120,7 @@ const splitConfig = (
   const block = text.slice(start + begin.length, stop);
   const base = text.slice(0, start) + text.slice(stop + end.length);
   const contents = parseConfig(block);
-  const grants = profiles.flatMap((profile) =>
+  const grants = registrationProfiles.flatMap((profile) =>
     Object.keys(contents.permissions?.[profile]?.filesystem ?? {}).map(
       (directory) => ({
         directory,
@@ -283,9 +284,10 @@ try {
   let updated = base;
   if (!remove) {
     const config = parseConfig(base);
-    const candidates = profiles.flatMap((profile) =>
-      paths.map((directory) => ({ directory, profile }))
-    );
+    const candidates: Grant[] = paths.map((directory) => ({
+      directory,
+      profile: "dotfiles",
+    }));
     const grants = candidates.filter(({ profile, directory }) => {
       const existing = rulesForDirectory(
         config.permissions?.[profile]?.filesystem,

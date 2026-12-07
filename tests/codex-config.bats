@@ -248,21 +248,14 @@ for path in sys.argv[1:]:
     assert "sandbox_mode" not in config
     assert "sandbox_workspace_write" not in config
     assert config["default_permissions"] == "dotfiles"
-    daily = config["permissions"]["dotfiles"]
-    assert daily["extends"] == ":workspace"
-    assert daily["filesystem"].get(":root") == "deny", "dotfiles must deny workspace-external reads"
-    assert daily["filesystem"]["~/.config/gh/hosts.yml"] == "deny"
-
-    profile = config["permissions"]["dotfiles-secure"]
+    assert set(config["permissions"]) == {"dotfiles"}
+    profile = config["permissions"]["dotfiles"]
     assert profile["extends"] == ":workspace"
     assert profile["network"]["enabled"] is True
     assert profile["network"]["domains"] == expected_domains
-    assert daily["network"] == profile["network"]
 
     filesystem = profile["filesystem"]
-    assert daily["filesystem"]["glob_scan_max_depth"] == filesystem["glob_scan_max_depth"] == 16
-    for key in (":minimal", ":slash_tmp", ":workspace_roots", "/tmp/codex"):
-        assert daily["filesystem"][key] == filesystem[key], key
+    assert filesystem["~/.config/gh/hosts.yml"] == "deny"
     plugin_source = Path(config["marketplaces"]["treflebonbon"]["source"])
     plugin_pin = json.loads((Path(os.environ["PROJECT_ROOT"]) / "private_dot_config/nix-devshell/skills-plugin.json").read_text())
     plugin_home = plugin_source.parents[3]
@@ -296,9 +289,9 @@ for path in sys.argv[1:]:
     assert "**/.env*" not in filesystem[":workspace_roots"]
     assert "**/.envrc" not in filesystem[":workspace_roots"]
     assert "**/.env.example" not in filesystem[":workspace_roots"]
-    assert "~/.ssh" not in filesystem
-    assert "~/.aws" not in filesystem
-    assert "~/.config/gcloud" not in filesystem
+    assert filesystem["~/.ssh"] == "deny"
+    assert filesystem["~/.aws"] == "deny"
+    assert filesystem["~/.config/gcloud"] == "deny"
 PY
 }
 
@@ -324,6 +317,7 @@ prepare_codex_permission_roots() {
   printf '{"revision":"%s"}\n' "$legacy_revision" \
     >"$legacy_root/baseline.json"
   printf 'dummy-gh-config\n' >"$home/.config/gh/.env"
+  printf 'dummy-gh-auth\n' >"$home/.config/gh/hosts.yml"
   printf 'dummy-git-config\n' >"$home/.config/git/.env"
   printf 'dummy-bin-entry\n' >"$home/.local/bin/.env"
   : >"$home/.gitconfig"
@@ -517,10 +511,10 @@ assert_codex_strict_config() {
   grep -q '^\[mcp_servers\.serena\]$' "$config"
   grep -q '^command = "uvx"$' "$config"
   grep -q 'git+https://github.com/oraios/serena' "$config"
-  grep -q '^\[permissions\."dotfiles-secure"\]$' "$config"
+  grep -q '^\[permissions\."dotfiles"\]$' "$config"
   grep -q '^extends = ":workspace"$' "$config"
-  grep -q '^\[permissions\."dotfiles-secure"\.filesystem\]' "$config"
-  grep -q '^\[permissions\."dotfiles-secure"\.filesystem\.":workspace_roots"\]$' "$config"
+  grep -q '^\[permissions\."dotfiles"\.filesystem\]' "$config"
+  grep -q '^\[permissions\."dotfiles"\.filesystem\.":workspace_roots"\]$' "$config"
   grep -q '^"\.env" = "deny"$' "$config"
   grep -q '^"\*/\*\*/\.env" = "deny"$' "$config"
   grep -q '^"\*\*/\*\.pem" = "deny"$' "$config"
@@ -571,6 +565,17 @@ default_permissions = "dotfiles-secure"
 
 [permissions.dotfiles.filesystem.":workspace_roots"]
 "restricted.txt" = "deny"
+
+[permissions.dotfiles-secure.filesystem.":workspace_roots"]
+"retired-private.txt" = "deny"
+"retired-public.txt" = "read"
+
+[permissions.dotfiles-secure.network.domains]
+"registry.npmjs.org" = "deny"
+"retired.example.org" = "allow"
+
+[permissions.custom.filesystem]
+":root" = "deny"
 TOML
   cp "$home/.codex/config.toml" "$codex_home/config.toml"
   HOME="$home" CODEX_HOME="$codex_home" bash "$CODEX_MANAGED_CONFIG_SYNC"
@@ -581,6 +586,12 @@ TOML
   if [ "$(uname -s)" = Linux ]; then
     printf 'dummy-auth\n' >"$codex_home/auth.json"
     printf 'public fixture\n' >"$codex_home/public.txt"
+    printf 'private fixture\n' >"$workspace/retired-private.txt"
+    run_codex_with_virtual_home "$home" "$workspace" \
+      sandbox -P dotfiles-secure -C "$workspace" -- sh -c 'printf ran > retired-command-ran'
+    [ "$status" -ne 0 ]
+    [[ "$output" == *dotfiles-secure* ]]
+    [ ! -e "$workspace/retired-command-ran" ]
     run_codex_with_virtual_home "$home" "$workspace" \
       sandbox -P dotfiles -C "$workspace" -- sh -c '
         test "$(cat "$1/public.txt")" = "public fixture" || exit 2
@@ -588,6 +599,7 @@ TOML
           printf "custom Codex auth fixture is readable\n" >&2
           exit 3
         }
+        ! cat retired-private.txt 2>/dev/null
       ' _ "$codex_home"
     [ "$status" -eq 0 ] || printf '%s\n' "$output" >&3
     [ "$status" -eq 0 ]
@@ -602,9 +614,16 @@ auth = str(Path(sys.argv[1]).resolve() / "auth.json")
 for path in sys.argv[2:]:
     config = tomllib.loads((Path(path) / "config.toml").read_text())
     assert config["default_permissions"] == "dotfiles", path
-    filesystem = config["permissions"]["dotfiles"]["filesystem"]
+    assert set(config["permissions"]) == {"dotfiles", "custom"}, path
+    assert config["permissions"]["custom"] == {"filesystem": {":root": "deny"}}, path
+    profile = config["permissions"]["dotfiles"]
+    filesystem = profile["filesystem"]
     assert filesystem.get(auth) == "deny", path
     assert filesystem[":workspace_roots"]["restricted.txt"] == "deny", path
+    assert filesystem[":workspace_roots"]["retired-private.txt"] == "deny", path
+    assert "retired-public.txt" not in filesystem[":workspace_roots"], path
+    assert profile["network"]["domains"]["registry.npmjs.org"] == "deny", path
+    assert "retired.example.org" not in profile["network"]["domains"], path
 PY
 }
 
@@ -728,7 +747,7 @@ EOF
 @test "managed Codex sandboxes execute the published CLI through its cache link without exposing adjacent cache files" {
   local home="$BATS_TEST_TMPDIR/home"
   local workspace="$BATS_TEST_TMPDIR/workspace"
-  local profile codex_path bash_path env_path
+  local codex_path bash_path env_path
   mkdir -p "$workspace" "$home/.codex" "$home/.cache" "$home/.local/bin"
   prepare_codex_permission_roots "$home"
   render_codex_managed_config "$PROJECT_ROOT" "$home/.codex/config.toml" "$home"
@@ -739,29 +758,27 @@ EOF
   ln -s /home/probe/.cache/nix-devshell-global-env.bash.codex "$home/.local/bin/codex"
   printf 'private fixture\n' >"$home/.cache/private.txt"
 
-  for profile in dotfiles-secure; do
-    run_codex_with_virtual_home "$home" "$workspace" \
-      sandbox -P "$profile" -C "$workspace" -- \
-      "$env_path" PATH=/home/probe/.local/bin "$bash_path" --noprofile --norc -c \
-      'command -v codex; codex --version'
+  run_codex_with_virtual_home "$home" "$workspace" \
+    sandbox -P dotfiles -C "$workspace" -- \
+    "$env_path" PATH=/home/probe/.local/bin "$bash_path" --noprofile --norc -c \
+    'command -v codex; codex --version'
 
-    if [ "$status" -ne 0 ]; then
-      printf '%s\n' "$output" >&3
-    fi
-    [ "$status" -eq 0 ]
-    [[ "$output" == *'/home/probe/.local/bin/codex'* ]]
-    [[ "$output" == *'codex-cli '* ]]
+  if [ "$status" -ne 0 ]; then
+    printf '%s\n' "$output" >&3
+  fi
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'/home/probe/.local/bin/codex'* ]]
+  [[ "$output" == *'codex-cli '* ]]
 
-    run_codex_with_virtual_home "$home" "$workspace" \
-      sandbox -P "$profile" -C "$workspace" -- \
-      sh -c 'cat "$HOME/.cache/private.txt"'
+  run_codex_with_virtual_home "$home" "$workspace" \
+    sandbox -P dotfiles -C "$workspace" -- \
+    sh -c 'cat "$HOME/.cache/private.txt"'
 
-    [ "$status" -ne 0 ]
-    [[ "$output" != *'private fixture'* ]]
-  done
+  [ "$status" -ne 0 ]
+  [[ "$output" != *'private fixture'* ]]
 }
 
-@test "dotfiles-secure sandbox starts without declaring protected home-tree access" {
+@test "dotfiles sandbox permits workspace writes and protects SSH configuration" {
   local home="$BATS_TEST_TMPDIR/home"
   local workspace="$BATS_TEST_TMPDIR/workspace"
   local codex_home="$home/.codex"
@@ -772,26 +789,26 @@ EOF
   assert_managed_permission_profiles "$codex_home/config.toml"
 
   run_codex_with_virtual_home "$home" "$workspace" \
-    sandbox -P dotfiles-secure -C "$workspace" -- true
+    sandbox -P dotfiles -C "$workspace" -- true
 
   [ "$status" -eq 0 ]
 
   run_codex_with_virtual_home "$home" "$workspace" \
-    sandbox -P dotfiles-secure -C "$workspace" -- \
+    sandbox -P dotfiles -C "$workspace" -- \
     sh -c 'printf "workspace write allowed\\n" >"$1"' _ "$workspace/allowed.txt"
 
   [ "$status" -eq 0 ]
   [ "$(cat "$workspace/allowed.txt")" = "workspace write allowed" ]
 
   run_codex_with_virtual_home "$home" "$workspace" \
-    sandbox -P dotfiles-secure -C "$workspace" -- \
+    sandbox -P dotfiles -C "$workspace" -- \
     sh -c 'printf "overwritten\\n" >"$HOME/.ssh/config"'
 
   [ "$status" -ne 0 ]
   [ "$(cat "$home/.ssh/config")" = "protected" ]
 }
 
-@test "dotfiles-secure grants read access to installed Orca CLI files only" {
+@test "dotfiles grants read access to installed Orca CLI files only" {
   local home="$BATS_TEST_TMPDIR/home with spaces"
   local config="$BATS_TEST_TMPDIR/config.toml"
   local cli_entry="$home/.orca-remote/orcad-0.1.0+fixture/out/cli"
@@ -816,7 +833,7 @@ import sys
 import tomllib
 
 with open(sys.argv[1], "rb") as file:
-    filesystem = tomllib.load(file)["permissions"]["dotfiles-secure"]["filesystem"]
+    filesystem = tomllib.load(file)["permissions"]["dotfiles"]["filesystem"]
 orca_rules = {path: access for path, access in filesystem.items() if path.startswith("~/.orca")}
 expected = {
     "~/.orca/cli/bin/orca": "read",
@@ -827,7 +844,7 @@ assert orca_rules == expected, orca_rules
 PY
 }
 
-@test "dotfiles-secure reads only managed runtime guides and prevents edits to them" {
+@test "dotfiles reads only managed runtime guides and prevents edits to them" {
   local home="$BATS_TEST_TMPDIR/home"
   local workspace="$BATS_TEST_TMPDIR/workspace"
   local guide
@@ -845,7 +862,7 @@ PY
   render_codex_managed_config "$PROJECT_ROOT" "$home/.codex/config.toml" "$home"
 
   run_codex_with_virtual_home "$home" "$workspace" \
-    sandbox -P dotfiles-secure -C "$workspace" -- \
+    sandbox -P dotfiles -C "$workspace" -- \
     sh -eu -c '
       for guide do
         path="$HOME/runtime/$guide"
@@ -876,42 +893,38 @@ PY
 import sys, tomllib
 from pathlib import Path
 config = tomllib.loads(Path(sys.argv[1]).read_text())
-for profile in ("dotfiles-secure",):
-    policy = config["permissions"][profile]["network"]["domains"]
-    assert policy["nodejs.org"] == "allow", profile
-    assert all(
-        host not in policy
-        for host in ("nodejs.org.evil.example", "evilnodejs.org", "www.nodejs.org", "**.nodejs.org")
-    ), profile
+policy = config["permissions"]["dotfiles"]["network"]["domains"]
+assert policy["nodejs.org"] == "allow"
+assert all(
+    host not in policy
+    for host in ("nodejs.org.evil.example", "evilnodejs.org", "www.nodejs.org", "**.nodejs.org")
+)
 PY
   [ "$status" -eq 0 ]
 }
 
-@test "both managed profiles deny files outside the workspace and start Nix store tools" {
+@test "dotfiles denies files outside the workspace and starts Nix store tools" {
   local home="$BATS_TEST_TMPDIR/home"
   local codex_home="$home/.codex"
   local workspace="$BATS_TEST_TMPDIR/workspace"
-  local profile
   mkdir -p "$codex_home" "$workspace" "$home/other-repo"
   prepare_codex_permission_roots "$home"
   printf 'protected\n' >"$home/other-repo/private.txt"
   printf 'dummy credentials\n' >"$home/.config/gh/hosts.yml"
   printf 'protected fixture\n' >"$home/.config/gh/credentials.json"
   render_codex_managed_config "$PROJECT_ROOT" "$codex_home/config.toml" "$home"
-  for profile in dotfiles dotfiles-secure; do
-    run_codex_with_virtual_home "$home" "$workspace" \
-      sandbox -P "$profile" -C "$workspace" -- sh -c 'cat "$HOME/other-repo/private.txt"'
-    [ "$status" -ne 0 ]
-    run_codex_with_virtual_home "$home" "$workspace" \
-      sandbox -P "$profile" -C "$workspace" -- python3 -c 'print("runtime available")'
-    [ "$status" -eq 0 ] || printf '%s\n' "$output" >&3
-    [ "$status" -eq 0 ]
-    [[ "$output" == *'runtime available'* ]]
+  run_codex_with_virtual_home "$home" "$workspace" \
+    sandbox -P dotfiles -C "$workspace" -- sh -c 'cat "$HOME/other-repo/private.txt"'
+  [ "$status" -ne 0 ]
+  run_codex_with_virtual_home "$home" "$workspace" \
+    sandbox -P dotfiles -C "$workspace" -- python3 -c 'print("runtime available")'
+  [ "$status" -eq 0 ] || printf '%s\n' "$output" >&3
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'runtime available'* ]]
 
-    run_codex_with_virtual_home "$home" "$workspace" \
-      sandbox -P "$profile" -C "$workspace" -- sh -c 'cat "$HOME/.config/gh/credentials.json"'
-    [[ "$output" != *'protected fixture'* ]]
-  done
+  run_codex_with_virtual_home "$home" "$workspace" \
+    sandbox -P dotfiles -C "$workspace" -- sh -c 'cat "$HOME/.config/gh/credentials.json"'
+  [[ "$output" != *'protected fixture'* ]]
 
   run_codex_with_virtual_home "$home" "$workspace" \
     sandbox -P dotfiles -C "$workspace" -- sh -c 'cat "$HOME/.config/gh/hosts.yml"'
@@ -919,7 +932,7 @@ PY
   [[ "$output" != *'dummy credentials'* ]]
 }
 
-@test "dotfiles-secure permits Environment Contract Files while preserving secret denies" {
+@test "dotfiles permits Environment Contract Files while preserving secret denies" {
   local home="$BATS_TEST_TMPDIR/home"
   local workspace="$BATS_TEST_TMPDIR/workspace"
   local codex_home="$home/.codex"
@@ -934,7 +947,7 @@ PY
   for path in .envrc .env.example one/two/three/.envrc one/two/three/.env.example; do
     printf 'original\n' >"$workspace/$path"
     run_codex_with_virtual_home "$home" "$workspace" \
-      sandbox -P dotfiles-secure -C "$workspace" -- \
+      sandbox -P dotfiles -C "$workspace" -- \
       sh -c 'printf "updated\n" >"$1"' _ "$path"
 
     if [ "$status" -ne 0 ]; then
@@ -955,7 +968,7 @@ PY
     rm -f "$workspace/$path"
     printf 'protected\n' >"$workspace/$path"
     run_codex_with_virtual_home "$home" "$workspace" \
-      sandbox -P dotfiles-secure -C "$workspace" -- \
+      sandbox -P dotfiles -C "$workspace" -- \
       sh -c 'printf "overwritten\n" >"$1"' _ "$path"
 
     if [ "$status" -eq 0 ]; then
@@ -968,7 +981,7 @@ PY
   done
 }
 
-@test "dotfiles-secure command network proxy enforces the managed domain allowlist" {
+@test "dotfiles command network proxy enforces the managed domain allowlist" {
   local home="$BATS_TEST_TMPDIR/home"
   local workspace="$BATS_TEST_TMPDIR/workspace"
   local codex_home="$home/.codex"
@@ -989,7 +1002,7 @@ PY
   fi
 
   run "${isolated_tmp[@]}" env HOME="$home" CODEX_HOME="$codex_home" TMPDIR=/tmp \
-    codex sandbox -P dotfiles-secure -C "$workspace" -- \
+    codex sandbox -P dotfiles -C "$workspace" -- \
     sh -c 'test -n "$CODEX_NETWORK_PROXY_ACTIVE" && curl --silent --show-error --fail --max-time 20 https://registry.npmjs.org/-/ping >/dev/null'
 
   if [ "$status" -ne 0 ]; then
@@ -998,7 +1011,7 @@ PY
   [ "$status" -eq 0 ]
 
   run "${isolated_tmp[@]}" env HOME="$home" CODEX_HOME="$codex_home" TMPDIR=/tmp \
-    codex sandbox -P dotfiles-secure -C "$workspace" -- \
+    codex sandbox -P dotfiles -C "$workspace" -- \
     curl --silent --show-error --output /dev/null --max-time 20 https://example.com/
 
   if [[ ! "$output" =~ $proxy_denied ]]; then
@@ -1581,9 +1594,9 @@ EOF
   grep -q '^approval_policy = "on-request"$' "$home/.codex/config.toml"
   grep -q '^approvals_reviewer = "auto_review"$' "$home/.codex/config.toml"
   assert_managed_permission_profiles "$home/.codex/config.toml"
-  grep -q '^\[permissions\.dotfiles-secure\.filesystem\]$' "$home/.codex/config.toml"
+  grep -q '^\[permissions\.dotfiles\.filesystem\]$' "$home/.codex/config.toml"
   grep -q '^glob_scan_max_depth = 16$' "$home/.codex/config.toml"
-  grep -q '^\[permissions\.dotfiles-secure\.filesystem\.":workspace_roots"\]$' "$home/.codex/config.toml"
+  grep -q '^\[permissions\.dotfiles\.filesystem\.":workspace_roots"\]$' "$home/.codex/config.toml"
   grep -q '^"\.env" = "deny"$' "$home/.codex/config.toml"
   grep -q '^"\*\*/\.env\.example?\*" = "deny"$' "$home/.codex/config.toml"
   grep -q '^":root" = "deny"$' "$home/.codex/config.toml"
@@ -1717,7 +1730,7 @@ EOF
   run grep -q 'dotfiles-peer' "$home/.codex/config.toml"
   [ "$status" -eq 1 ]
   grep -q '^\[permissions\.user-profile\]$' "$home/.codex/config.toml"
-  grep -q '^\[permissions\.dotfiles-secure\]$' "$home/.codex/config.toml"
+  grep -q '^\[permissions\.dotfiles\]$' "$home/.codex/config.toml"
 }
 
 @test "Codex config merge script preserves local MCP servers while adding managed ones" {
@@ -1857,12 +1870,23 @@ EOF
   cat >"$home/.codex/config.toml" <<'EOF'
 [permissions.dotfiles-secure.filesystem.":project_roots"]
 "**/*.key" = "none"
+"legacy-private.txt" = "deny"
 EOF
 
   env -u CODEX_HOME HOME="$home" bash "$CODEX_MANAGED_CONFIG_SYNC"
 
-  ! grep -q '^\[permissions\.dotfiles-secure\.filesystem\.":project_roots"\]$' "$home/.codex/config.toml"
-  grep -q '^\[permissions\.dotfiles-secure\.filesystem\.":workspace_roots"\]$' "$home/.codex/config.toml"
+  python3 - "$home/.codex/config.toml" <<'PY'
+import sys
+import tomllib
+
+with open(sys.argv[1], "rb") as config:
+    profiles = tomllib.load(config)["permissions"]
+assert set(profiles) == {"dotfiles"}
+filesystem = profiles["dotfiles"]["filesystem"]
+assert ":project_roots" not in filesystem
+assert filesystem[":workspace_roots"]["legacy-private.txt"] == "deny"
+assert filesystem[":workspace_roots"]["**/*.key"] == "deny"
+PY
 }
 
 @test "Codex config merge script strips stale managed filesystem rules" {
@@ -1880,36 +1904,36 @@ EOF
   # back. Older managed config also wrote static .git rules and protected-home
   # deny globs. The merge must drop them while keeping baselines like :minimal.
   cat >"$home/.codex/config.toml" <<'EOF'
-[permissions.dotfiles-secure.filesystem]
+[permissions.dotfiles.filesystem]
 ":minimal" = "read"
 "/home/ubuntu/ghq/github.com/treflebonbon/dotfiles/.git" = "write"
 "~/.ssh" = "deny"
 "~/.aws" = "deny"
-"~/.config/gcloud" = "deny"
-"~/.ssh/**" = "deny"
-"~/.aws/**" = "deny"
-"~/.config/gcloud/**" = "deny"
 "~/.orca-remote/orcad-0.1.0+previous/out/cli/index.js" = "read"
 "~/.orca-remote/runtimes/node-previous/bin/node" = "read"
 "~/.orca-remote/orcad-0.1.0+blocked/out/cli/index.js" = "deny"
 "~/.orca-remote/orcad-0.1.0+previous/out/cli/manual.txt" = "read"
 "/home/ubuntu/.orca-remote/runtimes/node-manual/bin/node" = "read"
 
-[permissions.dotfiles-secure.filesystem.":workspace_roots"]
+[permissions.dotfiles.filesystem.":workspace_roots"]
 ".git" = "write"
-"**/.env*" = "deny"
 "**/.env" = "deny"
 
-[permissions.dotfiles-secure.filesystem."/home/ubuntu/.local/share/chezmoi"]
+[permissions.dotfiles.filesystem."/home/ubuntu/.local/share/chezmoi"]
 "." = "write"
 "**/*.key" = "none"
 
-[permissions.dotfiles-secure.filesystem."/home/ubuntu/.config/protected"]
+[permissions.dotfiles.filesystem."/home/ubuntu/.config/protected"]
 "**/credentials.json" = "deny"
 
-[permissions.dotfiles-secure.filesystem."/tmp/codex"]
+[permissions.dotfiles.filesystem."/tmp/codex"]
 "." = "write"
 "**/private-fixture.txt" = "deny"
+
+[permissions.dotfiles-secure.filesystem]
+"~/.ssh/**" = "deny"
+"~/.aws/**" = "deny"
+"~/.config/gcloud/**" = "deny"
 EOF
   cp "$home/.codex/config.toml" "$codex_home/config.toml"
 
@@ -1923,16 +1947,16 @@ for path in sys.argv[1:]:
     with open(path, "rb") as f:
         config = tomllib.load(f)
 
-    filesystem = config["permissions"]["dotfiles-secure"]["filesystem"]
+    filesystem = config["permissions"]["dotfiles"]["filesystem"]
     assert filesystem[":minimal"] == "read"
     assert "/home/ubuntu/ghq/github.com/treflebonbon/dotfiles/.git" not in filesystem
     assert "/home/ubuntu/.local/share/chezmoi" not in filesystem
     assert "~/.ssh/**" not in filesystem
     assert "~/.aws/**" not in filesystem
     assert "~/.config/gcloud/**" not in filesystem
-    assert "~/.ssh" not in filesystem
-    assert "~/.aws" not in filesystem
-    assert "~/.config/gcloud" not in filesystem
+    assert filesystem["~/.ssh"] == "deny"
+    assert filesystem["~/.aws"] == "deny"
+    assert filesystem["~/.config/gcloud"] == "deny"
     assert "~/.orca-remote/orcad-0.1.0+previous/out/cli/index.js" not in filesystem
     assert "~/.orca-remote/runtimes/node-previous/bin/node" not in filesystem
     assert filesystem["~/.orca-remote/orcad-0.1.0+blocked/out/cli/index.js"] == "deny"
@@ -2045,7 +2069,7 @@ EOF
       "$fixture_home/.config/nix-devshell/skills-plugin.json" \
       "$source_root/README.md" "$receipt" "$legacy_backup"; do
       run env HOME="$fixture_home" CODEX_HOME="$codex_home" TMPDIR=/tmp \
-        codex sandbox -P dotfiles-secure -C "$workspace" -- cat "$path"
+        codex sandbox -P dotfiles -C "$workspace" -- cat "$path"
       if [ "$status" -ne 0 ]; then
         printf 'sandbox read failed (exit %s): %s\n' "$status" "$output" >&3
         return 1
@@ -2059,18 +2083,18 @@ EOF
     done
 
     run env HOME="$fixture_home" CODEX_HOME="$codex_home" TMPDIR=/tmp \
-      codex sandbox -P dotfiles-secure -C "$workspace" -- cat .env
+      codex sandbox -P dotfiles -C "$workspace" -- cat .env
     [ "$status" -ne 0 ]
 
     for path in .envrc .env.example; do
       run env HOME="$fixture_home" CODEX_HOME="$codex_home" TMPDIR=/tmp \
-        codex sandbox -P dotfiles-secure -C "$workspace" -- \
+        codex sandbox -P dotfiles -C "$workspace" -- \
         sh -c 'test "$(cat "$1")" = fixture' _ "$path"
       [ "$status" -eq 0 ]
     done
 
     run env HOME="$fixture_home" CODEX_HOME="$codex_home" TMPDIR=/tmp \
-      codex sandbox -P dotfiles-secure -C "$workspace" -- \
+      codex sandbox -P dotfiles -C "$workspace" -- \
       sh -c 'printf overwritten >.env'
     [ "$status" -ne 0 ]
     [ "$(cat "$workspace/.env")" = fixture ]
@@ -2080,7 +2104,7 @@ EOF
       "$fixture_home/.config/gh/.env" "$fixture_home/.config/git/.env" \
       "$fixture_home/.local/bin/.env" "$fixture_home/other-repo/.env"; do
       run env HOME="$fixture_home" CODEX_HOME="$codex_home" TMPDIR=/tmp \
-        codex sandbox -P dotfiles-secure -C "$workspace" -- cat "$path"
+        codex sandbox -P dotfiles -C "$workspace" -- cat "$path"
       if [ "$status" -eq 0 ]; then
         printf 'unexpectedly readable path: %s\n' "$path" >&3
       fi
@@ -2119,7 +2143,7 @@ cp /repo/private_dot_config/codex/environments/environment.toml \
 cp /repo/private_dot_config/codex/AGENTS.md "$HOME/.config/codex/AGENTS.md"
 CODEX_HOME="$HOME/explicit-codex-home" bash \
   /repo/private_dot_local/bin/executable_sync-codex-managed-config
-if codex sandbox -P dotfiles-secure -C /work -- cat "$HOME/.codex-app/auth.json"; then
+if codex sandbox -P dotfiles -C /work -- cat "$HOME/.codex-app/auth.json"; then
   printf 'legacy auth fixture is readable\n' >&2
   exit 1
 fi
@@ -2148,7 +2172,7 @@ for codex_home in "$HOME/.codex" "$HOME/explicit-codex-home"; do
 
   for path in "$install/skills/fixture/SKILL.md" \
     "$install/skills/fixture/references/usage.md"; do
-    output="$(CODEX_HOME="$codex_home" codex sandbox -P dotfiles-secure \
+    output="$(CODEX_HOME="$codex_home" codex sandbox -P dotfiles \
       -C /work -- cat "$path" 2>&1)" || {
       printf 'sandbox read failed for %s: %s\n' "$path" "$output" >&2
       exit 1
@@ -2157,7 +2181,7 @@ for codex_home in "$HOME/.codex" "$HOME/explicit-codex-home"; do
   done
 
   for path in "$install/.envrc" "$install/.env.example"; do
-    output="$(CODEX_HOME="$codex_home" codex sandbox -P dotfiles-secure \
+    output="$(CODEX_HOME="$codex_home" codex sandbox -P dotfiles \
       -C /work -- cat "$path" 2>&1)" || {
       printf 'expected public environment contract file was denied: %s: %s\n' \
         "$path" "$output" >&2
@@ -2174,7 +2198,7 @@ for codex_home in "$HOME/.codex" "$HOME/explicit-codex-home"; do
     "$install/bundle.pfx" "$install/bundle.p12" "$install/credentials.prod.json" \
     "$install/secret.json" "$install/secrets.json" "$install/service-account-prod.json" \
     "$codex_home/plugins/cache/unrelated/plugin/credentials.json"; do
-    if CODEX_HOME="$codex_home" codex sandbox -P dotfiles-secure \
+    if CODEX_HOME="$codex_home" codex sandbox -P dotfiles \
       -C /work -- cat "$path" >/dev/null 2>&1; then
       printf 'unexpectedly readable cache path: %s\n' "$path" >&2
       exit 1
@@ -2265,15 +2289,14 @@ SH
   [[ "$output" == *CACHE_SANDBOX_PASS* ]]
 }
 
-@test "Codex config migration preserves an explicitly managed broad dotenv deny" {
+@test "Codex config migration preserves an existing broad dotenv deny in dotfiles" {
   local fixture_home="$BATS_TEST_TMPDIR/home"
   mkdir -p "$fixture_home/.codex"
   stage_codex_managed_config "$fixture_home"
-  cat >"$fixture_home/.config/codex/config.toml" <<'EOF'
-[permissions.dotfiles-secure.filesystem.":workspace_roots"]
+  cat >"$fixture_home/.codex/config.toml" <<'EOF'
+[permissions.dotfiles.filesystem.":workspace_roots"]
 "**/.env*" = "deny"
 EOF
-  cp "$fixture_home/.config/codex/config.toml" "$fixture_home/.codex/config.toml"
 
   env -u CODEX_HOME HOME="$fixture_home" bash "$CODEX_MANAGED_CONFIG_SYNC"
 
