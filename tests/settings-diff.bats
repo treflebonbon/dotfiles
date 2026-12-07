@@ -35,3 +35,14 @@ setup() {
   [ "$status" -eq 1 ]
   [[ "$output" == *'echo extra'* ]]
 }
+
+@test "settings-diff exits 2 when the live file cannot be normalized" {
+  printf '{}\nnot json\n' >"$LIVE.bad"
+  run "$PROJECT_ROOT/scripts/settings-diff.sh" "$LIVE.bad"
+  [ "$status" -eq 2 ]
+}
+
+@test "settings-diff exits 2 when the live file is missing" {
+  run "$PROJECT_ROOT/scripts/settings-diff.sh" "$BATS_TEST_TMPDIR/absent.json"
+  [ "$status" -eq 2 ]
+}
