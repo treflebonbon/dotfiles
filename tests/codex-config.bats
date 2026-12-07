@@ -247,12 +247,11 @@ for path in sys.argv[1:]:
 
     assert "sandbox_mode" not in config
     assert "sandbox_workspace_write" not in config
-    assert config["default_permissions"] == "dotfiles-secure"
+    assert config["default_permissions"] == "dotfiles"
     daily = config["permissions"]["dotfiles"]
     assert daily["extends"] == ":workspace"
     assert daily["filesystem"].get(":root") == "deny", "dotfiles must deny workspace-external reads"
     assert daily["filesystem"]["~/.config/gh/hosts.yml"] == "deny"
-    assert daily["filesystem"]["glob_scan_max_depth"] == 6, "ADR-0091: 日常用の走査深さは6"
 
     profile = config["permissions"]["dotfiles-secure"]
     assert profile["extends"] == ":workspace"
@@ -261,6 +260,7 @@ for path in sys.argv[1:]:
     assert daily["network"] == profile["network"]
 
     filesystem = profile["filesystem"]
+    assert daily["filesystem"]["glob_scan_max_depth"] == filesystem["glob_scan_max_depth"] == 16
     for key in (":minimal", ":slash_tmp", ":workspace_roots", "/tmp/codex"):
         assert daily["filesystem"][key] == filesystem[key], key
     plugin_source = Path(config["marketplaces"]["treflebonbon"]["source"])
@@ -505,7 +505,7 @@ assert_codex_strict_config() {
   grep -q '^default_tools_approval_mode = "approve"$' "$config"
   grep -q '^destructive_enabled = false$' "$config"
   ! grep -q '^sandbox_mode = ' "$config"
-  grep -q '^default_permissions = "dotfiles-secure"$' "$config"
+  grep -q '^default_permissions = "dotfiles"$' "$config"
   grep -q '^\[features\]' "$config"
   grep -q '^hooks = true$' "$config"
   grep -q '^goals = true$' "$config"
@@ -566,7 +566,12 @@ assert_codex_strict_config() {
   assert_codex_strict_config "$home/.config/codex"
 
   mkdir -p "$home/.codex"
-  printf 'default_permissions = "dotfiles"\n' >"$home/.codex/config.toml"
+  cat >"$home/.codex/config.toml" <<'TOML'
+default_permissions = "dotfiles-secure"
+
+[permissions.dotfiles.filesystem.":workspace_roots"]
+"restricted.txt" = "deny"
+TOML
   cp "$home/.codex/config.toml" "$codex_home/config.toml"
   HOME="$home" CODEX_HOME="$codex_home" bash "$CODEX_MANAGED_CONFIG_SYNC"
 
@@ -596,9 +601,10 @@ from pathlib import Path
 auth = str(Path(sys.argv[1]).resolve() / "auth.json")
 for path in sys.argv[2:]:
     config = tomllib.loads((Path(path) / "config.toml").read_text())
-    assert config["default_permissions"] == "dotfiles-secure", path
+    assert config["default_permissions"] == "dotfiles", path
     filesystem = config["permissions"]["dotfiles"]["filesystem"]
     assert filesystem.get(auth) == "deny", path
+    assert filesystem[":workspace_roots"]["restricted.txt"] == "deny", path
 PY
 }
 

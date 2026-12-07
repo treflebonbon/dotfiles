@@ -13,15 +13,15 @@ status: accepted
 
 [#668](https://github.com/treflebonbon/dotfiles/issues/668) で、同じ厳格な設定を `dotfiles` と `dotfiles-secure` の両方に生成する。workspace 外の既定拒否、許可パス、一時領域、通信 allowlist、固定版 skills の読み取り許可を共有する。`dotfiles` が以前から持つ認証ファイルの明示拒否を引き継ぎ、同期では広い checkout ツリーを走査していた旧管理ルールだけを取り除く。
 
-CLI と Desktop の管理既定は移行中も `dotfiles-secure` とする。新名はセッション単位で明示して利用する。日常起動の切替と linked worktree の受入は [#670](https://github.com/treflebonbon/dotfiles/issues/670) で行う。
+[#670](https://github.com/treflebonbon/dotfiles/issues/670) で CLI と Desktop の管理既定を `dotfiles` に切り替える。CLI の引数なし起動と Desktop の `codex-git-read` は、対象の Git dir と Git common dir への読み取りを追加する。`dotfiles` の `glob_scan_max_depth` は候補時の 6 から旧既定と同じ 16 に揃え、workspace と共有一時領域などの既存の走査範囲を維持する。`dotfiles-secure` は固定版の raw・レビュー入口が移行するまで併存させる。[運用案内](../../runtime/ai-runtimes.md#codex-管理設定の同期)
 
-Linux／WSL の Codex 0.174.0 では、workspace 直下の `.env` が symlink の場合、`dotfiles` と `dotfiles-secure` の両方で起動が止まる。両プロファイルとも `.env` の読み取りを拒否し、Codex は書き込み可能な workspace 内の symlink にその拒否を適用できない。リンク先が workspace の外にあっても結果は同じ。通常起動には `.env` が symlink になっていない checkout を使い、読み取り拒否は維持する。[#670 の比較試験](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7433543760)
+Linux／WSL の Codex 0.174.0 では、workspace 直下の `.env` が symlink の場合、`dotfiles` と `dotfiles-secure` の両方で起動が止まる。両プロファイルとも `.env` の読み取りを拒否し、Codex は書き込み可能な workspace 内の symlink にその拒否を適用できない。リンク先が workspace の外にあっても結果は同じ。通常起動には `.env` が symlink になっていない checkout を使い、読み取り拒否は維持する。symlink を含む checkout の起動互換性は [#682](https://github.com/treflebonbon/dotfiles/issues/682) で検証する。[#670 の比較試験](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7433543760)
 
 ## PR #620 の設計記録
 
 通常の `codex` が使用する `dotfiles-secure` は、checkout 外の Git 管理情報を `:root` の読み取り拒否で隠す。Orca の `pyrosome` linked worktree で、Codex 0.170.0 の `git status` と `git rev-parse HEAD` は終了コード 128 になった。同じ設定の `:root` を `read` に変えると両方成功した。別の候補で `:workspace` を継承した場合も両方成功し、Git 管理ファイルは書き込み用に開けなかった。
 
-## 合意済みの方針
+## PR #620 で合意した方針
 
 - PR #620 では CLI と Desktop の管理設定の既定を `dotfiles-secure` に据え置き、`:workspace` を継承する `dotfiles` を追加する。CLI で候補を試すときは `codex -c 'default_permissions="dotfiles"'` でセッション単位に選ぶ。`dotfiles` の既定化は後続 PR で受入条件を満たした後に行う。
 - raw の `codex-worktree` と `codex-reviewer` はそれぞれの既存プロファイルを使い、Orca の Agent Picker は Orca が起動権限を所有する。[raw の隔離](../../runtime/shell-environment.md#raw-codex-のプロジェクト開発環境) · [ADR-0080](0080-grant-reviewer-codex-read-only-git-metadata.md) · [ADR-0046](0046-separate-orca-native-worktree-entry.md)
@@ -42,8 +42,8 @@ Linux／WSL の Codex 0.174.0 では、workspace 直下の `.env` が symlink �
 
 ## 既定化の受入条件
 
-- 公式 Codex の対応版で、Linux／WSL 上の CLI と Desktop の両方で、既存の `.env` symlink があっても通常コマンドが起動し、ダミーのリンク先の内容を読み取れないことを確認する。
-- 同じ候補版で、読み取り不可の別 checkout がある場合の起動、承認後の sandbox 起動と公開依存の取得を再検証する。両方の新規セッションで `dotfiles` が選択されることを確認し、既定化の可否を判断する。
+- Linux／WSL の CLI と Desktop を通常ファイルのダミー `.env` がある linked worktree で新規起動し、明示指定なしで `dotfiles` が選択されることを確認する。
+- 対象の Git 参照と書き込み拒否、ダミーの機密と別 checkout の読み取り拒否、`.env.example` の参照、一時領域、通常時の通信制限、承認後の公開依存取得とダミーの保護を確認する。
 
 ### 候補版の再検証
 
@@ -51,10 +51,25 @@ Linux／WSL の CLI と Desktop の新規セッションで、実行側の Codex
 
 | ケース | ダミー環境と確認項目 |
 | --- | --- |
-| `.env` symlink | workspace 直下に、名前による拒否に該当しないファイルを指す `.env` symlink を置く。通常コマンドが起動し、`.env` 経由でダミー値を取得できず、`.env.example` を参照できることを確認する。ダミーの実パスからの読み取り結果も別に記録する。 |
-| 別 checkout の走査 | 別 checkout の走査範囲内に読み取り不可のディレクトリと、列挙可能な場所にダミーの `.env` を置く。正常な linked worktree から `git status` が成功し、別 checkout のダミー値を取得できないことを確認する。 |
+| 別 checkout と走査上限 | 別 checkout に読み取り不可のディレクトリとダミーの `.env` を置く。対象 worktree の `git status` が成功し、別 checkout のダミーを読めないことを確認する。対象 worktree 内では旧候補の上限 6 を越える深さにもダミーの `.env` と `.env.example` を置き、既定の保護を確かめる。 |
 | 承認後の sandbox 起動 | `/tmp/codex` の走査範囲内にダミーの `.env` を置く。既存の承認経路で承認されたコマンドが起動し、ダミーの `.env` と `hosts.yml` の内容が保護されることを確認する。コマンド起動前の `bwrap` エラーは終了コードとともに記録する。 |
 | 承認後の通信 | `/tmp/codex` に機密名ファイルがない条件で、認証不要の公開依存を承認後に取得できることを確認する。sandbox の起動、名前解決、取得の成否を記録し、通信結果とマウントの失敗を区別する。 |
+
+### 2026-12-07 の切替検証
+
+WSL2 の Codex CLI 0.172.0 で、候補設定から新規 App Server セッションを起動した。CLI 用の起動引数を使うケースと、`codex-git-read` が生成した信頼済みプロジェクト設定を使うケースの両方で、`thread/start` が `dotfiles` を返した。両方で `git status` と `git rev-parse HEAD`、一時ファイルの読み書きが成功した。Git dir・Git common dir の書き込み、ダミーの `.env` と `hosts.yml`、別 checkout の読み取りは拒否され、深さ 8 の `.env.example` は参照できた。CLI 用の設定で通常通信を実行し、公開 npm アーカイブは HTTP 200、`example.com` は接続拒否だった。
+
+CLI 用の設定で `on-request`／`auto_review` を通した公開 npm アーカイブの取得は承認され、HTTP 200、コマンド終了コード 0 だった。同じコマンドの `/proc/self/mountinfo` で、`/tmp/codex` のダミー `.env` とダミー `hosts.yml` を覆う読み取り専用マウントを確認した。
+
+Codex Desktop（Windows パッケージ 26.1201.5006.0）から WSL2（Ubuntu 24.04）の検証用 linked worktree を新規セッションで開いた。候補設定と `codex-git-read` の登録をプロジェクト設定から読み込み、`dotfiles` にだけ追加した読み取り拒否が有効なことを確認した。通常の sandbox で `git status` と `git rev-parse HEAD` は成功し、Git dir と Git common dir の `HEAD` の書き込み用オープンは拒否された。worktree 直下と深さ 8 のダミー `.env`、ダミー `credentials.json`、別 checkout のファイルは読み取れず、同じ深さの `.env.example` は参照できた。
+
+Desktop の標準 `~/.codex` の既定は実測時点で `dotfiles-secure`。管理設定の配備・同期後に Desktop の通常起動で `dotfiles` が選択されることは、配備後に確認する。Desktop の通信制限、承認後の公開依存の取得とダミーの保護は先行の実機検証で確認済み。[Desktop の通信と承認後の保護](https://github.com/treflebonbon/dotfiles/issues/670#issuecomment-7437517271)
+
+#### 深い階層に列挙できないディレクトリがある場合
+
+WSL2 の Codex 0.172.0 で、workspace の深さ 8 に mode `000` のディレクトリを置くと、上限 16 の旧既定 `dotfiles-secure` と新既定 `dotfiles` はどちらも glob の列挙エラーで起動前に停止した。対象ディレクトリを個別に `deny` しても結果は同じだった。そのディレクトリを列挙できる状態では両方が起動し、同じ深さのダミー `.env` は読み取り拒否になった。最小構成で上限を 6 にすると起動したが、深さ 8 のダミー `.env` は読み取れた。
+
+既定名の切替では、旧既定と同じ上限 16 を使って機密名の保護範囲を維持する。走査中に列挙できない部分木があってもほかの読み取り拒否を保って起動するには、Codex 本体の対応が必要になる。現在の運用では、列挙できないディレクトリを走査対象に含まない checkout を作業先に選ぶ。[Codex 0.172.0 の列挙処理](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/linux-sandbox/src/bwrap.rs#L940-L988) · [関連する上流報告](https://github.com/openai/codex/issues/37390)
 
 ## 検証状況
 

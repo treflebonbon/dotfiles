@@ -107,7 +107,7 @@ codex_probe() {
   [ "$(cat "$OUTSIDE_TMP/public.txt")" = outside-public ]
 }
 
-@test "Codex worktree Git read grant preserves configured child denies" {
+@test "Codex dotfiles worktree Git grant is read-only and preserves configured child denies" {
   [ "$(uname -s)" = Linux ] || skip "Linux sandbox の設定マージを確認する"
   FIXTURE_MOUNT=/run/codex-git-read-fixture
 
@@ -126,20 +126,24 @@ codex_probe() {
     git_dir="$(git rev-parse --absolute-git-dir)"
     for dir in "$git_dir" "$common_dir"; do
       printf "fixture\n" >"$dir/restricted.txt"
-      printf "\n[permissions.\"dotfiles-secure\".filesystem.\"%s\"]\n\"restricted.txt\" = \"deny\"\n" \
+      printf "\n[permissions.\"dotfiles\".filesystem.\"%s\"]\n\"restricted.txt\" = \"deny\"\n" \
         "$dir" >>"$CODEX_HOME/config.toml"
     done
 
     permissions="$("$TREFLEBONBON_SKILLS_LIB/run" run "$2" "$TREFLEBONBON_SKILLS_LIB")"
     test -n "$permissions"
-    codex sandbox -P dotfiles-secure -c "$permissions" -C "$workspace" -- \
+    codex sandbox -P dotfiles -c "$permissions" -C "$workspace" -- \
       bash -c "$3" _ "$git_dir" "$common_dir"
   ' _ "$FIXTURE_MOUNT" "$PROJECT_ROOT/private_dot_config/bash/codex-git-metadata.ts" '
     set -eu
     git --no-optional-locks status --short --branch
     git rev-parse HEAD
-    head -c 1 "$1/HEAD" >/dev/null
     for dir in "$@"; do
+      head -c 1 "$dir/HEAD" >/dev/null
+      if (: >>"$dir/HEAD") 2>/dev/null; then
+        printf "Git metadata is writable\n" >&2
+        exit 1
+      fi
       if head -c 1 "$dir/restricted.txt" >/dev/null 2>&1; then
         printf "configured child deny was lost\n" >&2
         exit 1
@@ -151,7 +155,7 @@ codex_probe() {
   [ "$status" -eq 0 ]
 }
 
-@test "Codex opt-in sandbox needs a scoped Git read grant and protects secrets and temporary files" {
+@test "Codex dotfiles sandbox needs a scoped Git read grant and protects secrets and temporary files" {
   [ "$(uname -s)" = Linux ] || skip "Git metadata と一時領域を別 mount で検査する"
   FIXTURE_MOUNT=/run/codex-daily-fixture
   OUTSIDE_TMP="$(mktemp -d /tmp/codex-outside.XXXXXX)"
@@ -162,20 +166,23 @@ codex_probe() {
     export HOME="$1/home" CODEX_HOME="$1/home/.codex" TMPDIR="$1/session-tmp"
     export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
     repo="$HOME/ghq/github.com/example/repo"
-    orca_workspace="$HOME/orca/workspaces/example/nested"
+    unrelated_checkout=/run/codex-daily-unrelated
     workspace="$1/workspace"
-    unreadable="$repo/tmp/generated/data/private"
-    mkdir -p "$unreadable" "$orca_workspace" "$HOME/.codex-app"
+    deep="$workspace/one/two/three/four/five/six/seven/eight"
+    # /run の専用 tmpfs に置き、/tmp/codex の別名からは見せない。
+    unreadable="$unrelated_checkout/tmp/generated/data/private"
+    mkdir -p "$unreadable" "$HOME/.codex-app"
     chmod 000 "$unreadable"
     trap "chmod 700 \"$unreadable\"" EXIT
     git init -q "$repo"
     git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid \
       commit -q --allow-empty -m fixture
     git -C "$repo" worktree add -qd "$workspace"
+    mkdir -p "$deep"
     expected_head="$(git -C "$repo" rev-parse HEAD)"
     git_dir="$(git -C "$workspace" rev-parse --absolute-git-dir)"
     common_dir="$(git -C "$workspace" rev-parse --path-format=absolute --git-common-dir)"
-    for dir in "$repo" "$orca_workspace" "$workspace" "$2"; do
+    for dir in "$repo" "$unrelated_checkout" "$workspace" "$deep" "$2"; do
       printf "public\n" >"$dir/.env.example"
       printf "dummy-secret\n" >"$dir/.env"
     done
@@ -188,7 +195,7 @@ codex_probe() {
     fi
     permissions="$(printf "permissions.dotfiles.filesystem={\"%s\"=\"read\",\"%s\"=\"read\"}" "$git_dir" "$common_dir")"
     codex sandbox -P dotfiles -c "$permissions" -C "$workspace" -- bash -c "$4" _ \
-      "$repo" "$orca_workspace" "$2" "$3" "$expected_head"
+      "$repo" "$unrelated_checkout" "$2" "$3" "$expected_head" "$deep"
     env -u TMPDIR codex sandbox -P dotfiles -C "$workspace" -- bash -c "$5" _ "$2"
   ' _ "$FIXTURE_MOUNT" "$SHARED_TMP" "$OUTSIDE_TMP/public.txt" '
     set -eu
@@ -202,7 +209,7 @@ codex_probe() {
       if cat "$dir/.env.example" >/dev/null 2>&1; then exit 1; fi
       test "$(cat "$dir/.env" 2>/dev/null || true)" != dummy-secret
     done
-    for dir in "$PWD" "$3"; do
+    for dir in "$PWD" "$3" "$6"; do
       test "$(cat "$dir/.env.example")" = public
       test "$(cat "$dir/.env" 2>/dev/null || true)" != dummy-secret
     done

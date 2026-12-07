@@ -5,7 +5,7 @@ model_verbosity = "medium"
 personality = "pragmatic"
 approval_policy = "on-request"
 approvals_reviewer = "auto_review"
-default_permissions = "dotfiles-secure"
+default_permissions = "dotfiles"
 
 {{ $pluginPin := mustFromJson (include "private_dot_config/nix-devshell/skills-plugin.json") -}}
 {{ $pluginSource := printf "%s/.cache/treflebonbon-skills/marketplaces/%s" .chezmoi.homeDir $pluginPin.rev -}}
@@ -63,7 +63,7 @@ env = { AWS_MCP_PROXY_PROFILES = "telmeii" }
 extends = ":workspace"
 
 [permissions."{{ $profile }}".filesystem]
-glob_scan_max_depth = {{ if eq $profile "dotfiles" }}6{{ else }}16{{ end }}
+glob_scan_max_depth = 16
 ":root" = "deny"
 ":minimal" = "read"
 ":slash_tmp" = "deny"

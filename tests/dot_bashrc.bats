@@ -53,7 +53,7 @@ SH
   assert_success
   assert_line "Codex args=2"
   assert_line -- "-c"
-  assert_line "permissions.dotfiles-secure.filesystem={$expected_gits}"
+  assert_line "permissions.dotfiles.filesystem={$expected_gits}"
 
   run "${terminal[@]}" 'cd "$1" && codex --version' _ "$worktree"
   assert_success
