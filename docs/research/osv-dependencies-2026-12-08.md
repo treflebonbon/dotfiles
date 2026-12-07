@@ -4,10 +4,14 @@
 
 | 依存関係 | 採用した変更 | OSV ID |
 | --- | --- | --- |
-| `ws` | `cf` を `1.0.0-rc.8` に更新し、`ws` を `8.23.1` に解決。`cloudflare-inspect` の版照合も更新 | `GHSA-37g9-w4hg-h9qr` |
+| `ws` | `cf@1.0.0-rc.6` を維持し、Miniflare が使う `ws` だけを `8.23.1` に固定 | `GHSA-37g9-w4hg-h9qr` |
 | `zod` | `design.md` の上流修正コミットを固定し、`4.6.7` で CLI と linter をビルド | `GHSA-mrhx-c7xc-m3w5` |
 | `minimatch` | ROP 実験の `ts-morph` が許容する `@ts-morph/common@0.29.1` に更新し、`11.0.11` に解決 | `GHSA-c859-jr93-m5j4`、`GHSA-g3hv-75wg-m249` |
 | `serde_json` | ROP 実験の Cargo lock を `1.0.157` に更新 | `RUSTSEC-2026-0649` |
+
+## Cloudflare CLI の採用判断
+
+候補の `cf@1.0.0-rc.8` は2026-12-07 13:39 UTC 公開で、検証時点では Cloudflare CLI 固有の待機期間（満7日）に達していなかった。`cf@1.0.0-rc.7` の Miniflare も `ws@8.21.0` を固定している。既存の `cf@1.0.0-rc.6` を使い、Miniflare が参照する `ws` だけを、公開後7日以上経過した修正版 `8.23.1`（2026-11-27 18:19 UTC 公開）で置き換える。[Cloudflare の調査手順](../../runtime/investigation.md#cloudflare) · [npm の公開情報](https://registry.npmjs.org/ws/8.23.1)
 
 ## design.md の取得経路
 
