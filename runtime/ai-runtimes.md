@@ -169,6 +169,10 @@ Desktop の WSL モードで既存の linked worktree を開く場合は、利�
 
 Linux／WSL2 では、設定生成時に Orca の管理ランチャー `~/.orca/cli/bin/orca` と、それが参照する CLI エントリと同梱 Node を個別に読み取り許可する。Orca のサーバー更新で参照先が変わった場合は、live source から `~/.config/codex/config.toml` を再生成し、[Codex の管理設定を同期](#codex-管理設定の同期)してから Codex セッションを起動し直す。同期は旧版の CLI エントリと Node に対する `~/` 表記の読み取り許可を取り除く。個別に追加する許可には絶対パスを使う。
 
+Orca のネイティブチャットでは、入力欄の権限ピッカーでセッションのモードを確認できる。Codex ターミナルで起動時から権限設定を表示するには、Codex の `/statusline` で `permissions` と `approval-mode` を追加する。権限プロファイルまたはサンドボックスと、承認モードがステータスラインに出る。`[tui]` は Codex の利用者設定として保存する。[Orca のネイティブチャット](https://orca.dev/docs/agents/native-chat)
+
+標準の Orca worktree ディレクトリ（`~/orca/workspaces/`）配下で Codex を開くか再開すると、信頼済みの開始フックが最初のターンで発火する。フックは Codex の `/hooks` で確認する。Codex 0.172 の `permission_mode` は承認ポリシー由来で、`bypassPermissions` は承認要求なしを表す。Codex は通常のシェルツールで Git の状態参照と Nix daemon への接続を試し、承認モードと結果を報告する。同じセッションから `codex-startup-check --check` で再確認できる。[Codex 0.172 のフック実装](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/src/hook_runtime.rs#L1079-L1086)
+
 `dotfiles` は workspace 外の既定拒否と通信 allowlist を適用する。`dotfiles` は `~/.config/gh/hosts.yml` と管理対象 Codex home の認証ファイルの明示拒否も引き継ぐ。
 
 Linux／WSL の通常起動には、workspace 直下の `.env` が通常ファイルか存在しない checkout を使う。Codex CLI 0.174.0 では、workspace 直下の `.env` が symlink の場合、リンク先が workspace の内側と外側のどちらでも、読み取り拒否を適用できず起動が止まる。現行の Orca プロファイルでは `dotfiles` と `telmeii` に共有パスの登録がなく、共有リンクが必要な実例を確認できなかったため、#682 は「対応予定なし」で閉じた。[終了理由](https://github.com/treflebonbon/dotfiles/issues/682#issuecomment-7476037254) · [ADR-0091 の判断と再検討条件](../docs/adr/0091-base-default-codex-permissions-on-workspace.md#env-symlink-の扱い)
