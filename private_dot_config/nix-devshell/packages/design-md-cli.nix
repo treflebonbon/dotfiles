@@ -1,30 +1,55 @@
 {
   buildNpmPackage,
+  bun,
+  fetchFromGitHub,
   lib,
   makeWrapper,
   nodejs,
 }:
 
+let
+  upstream = fetchFromGitHub {
+    owner = "google-labs-code";
+    repo = "design.md";
+    rev = "5c41ad01dcf6fc9db4256e8b31b6afe4f1919035";
+    hash = "sha256-22FLqLnu6i1rVWtOeqdWzJZ1d/FZwvgQV+YRFaHL6d0=";
+  };
+in
 buildNpmPackage {
   pname = "design-md";
   version = "0.4.0";
 
   src = ./design-md-cli;
+  npmDepsHash = "sha256-Vlc5xeqGyD55PcMBXyJsplrDjPUjxZHkG4hPPhiLHlA=";
+  npmFlags = [ "--ignore-scripts" ];
 
-  npmDepsHash = "sha256-4cngU5xVlgwXRgdpaFPPXeR9VYVL+u69fXu+usUf1/k=";
-  npmFlags = [ "--legacy-peer-deps" ];
+  nativeBuildInputs = [
+    bun
+    makeWrapper
+  ];
 
-  dontNpmBuild = true;
+  buildPhase = ''
+    runHook preBuild
 
-  nativeBuildInputs = [ makeWrapper ];
+    cp -r ${upstream}/packages/cli/src src
+    bun build src/index.ts src/linter/index.ts --outdir dist --target node
+    for directory in dist dist/linter; do
+      cp src/linter/spec-config.yaml ${upstream}/docs/spec.md "$directory/"
+    done
 
-  postInstall = ''
-    cli="$out/lib/node_modules/design-md/node_modules/@google/design.md/dist/index.js"
+    runHook postBuild
+  '';
 
-    makeWrapper ${nodejs}/bin/node "$out/bin/design.md" \
-      --add-flags "$cli"
-    makeWrapper ${nodejs}/bin/node "$out/bin/designmd" \
-      --add-flags "$cli"
+  installPhase = ''
+    runHook preInstall
+
+    mkdir -p "$out/bin" "$out/share/design-md"
+    cp -r dist package.json "$out/share/design-md/"
+    cli="$out/share/design-md/dist/index.js"
+    makeWrapper ${nodejs}/bin/node "$out/bin/design.md" --add-flags "$cli"
+    makeWrapper ${nodejs}/bin/node "$out/bin/designmd" --add-flags "$cli"
+
+    runHook postInstall
   '';
 
   meta = {
