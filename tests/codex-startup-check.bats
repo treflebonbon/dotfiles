@@ -52,3 +52,29 @@ SH
   [ "${lines[0]}" = "Git 失敗（終了コード 128）" ]
   [ "${lines[1]}" = "Nix daemon 利用可" ]
 }
+
+@test "実行できないコマンドと見つからないコマンドを区別する" {
+  local python bin="$BATS_TEST_TMPDIR/bin"
+  python="$(command -v python3)"
+  mkdir "$bin"
+  printf 'invalid executable\n' >"$bin/git"
+  chmod +x "$bin/git"
+
+  run env PATH="$bin" "$python" -I "$STARTUP_CHECK" --check
+  [ "$status" -eq 1 ]
+  [ "${lines[0]}" = "Git 実行できません" ]
+  [ "${lines[1]}" = "Nix daemon コマンドが見つかりません" ]
+}
+
+@test "Git がタイムアウトしても Nix のチェックを実行する" {
+  local bin="$BATS_TEST_TMPDIR/bin"
+  mkdir "$bin"
+  printf '#!/bin/sh\nexec sleep 60\n' >"$bin/git"
+  printf '#!/bin/sh\nexit 0\n' >"$bin/nix"
+  chmod +x "$bin/git" "$bin/nix"
+
+  run env PATH="$bin:$PATH" python3 -I "$STARTUP_CHECK" --check
+  [ "$status" -eq 1 ]
+  [ "${lines[0]}" = "Git タイムアウト" ]
+  [ "${lines[1]}" = "Nix daemon 利用可" ]
+}
