@@ -11,3 +11,6 @@ environmentRecipes:
     suspend: ./scripts/orca-vm/sprites-wsl.sh suspend
     resume: ./scripts/orca-vm/sprites-wsl.sh resume
     destroy: ./scripts/orca-vm/sprites-wsl.sh destroy
+
+scripts:
+  setup: bun install --frozen-lockfile
