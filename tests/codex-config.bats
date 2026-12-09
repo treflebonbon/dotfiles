@@ -1158,12 +1158,7 @@ PY
     "$PROJECT_ROOT/private_dot_gemini/AGENTS.md"; do
     grep -Fq 'Routine GitHub collaboration writes do not need a second confirmation' "$guidance"
     grep -Fq 'pushes from the current topic branch using `git-push-topic`' "$guidance"
-    if [ "$guidance" != "$PROJECT_ROOT/private_dot_gemini/AGENTS.md" ]; then
-      grep -Fq 'force pushes to a topic branch are allowed' "$guidance"
-    else
-      grep -Fq 'Force pushes are prohibited by policy' "$guidance"
-      grep -Fq 'Direct raw `git push` commands and common wrapper or global-option variants are blocked by runtime rules' "$guidance"
-    fi
+    grep -Fq 'force pushes to a topic branch are allowed' "$guidance"
     grep -Fq 'Use `git-push-reviewed` for a default-branch push only after explicit approval' "$guidance"
     grep -Fq 'direct pushes to a default branch' "$guidance"
     ! grep -Fq 'Visible to others: pushing code, commenting on PRs/issues' "$guidance"
