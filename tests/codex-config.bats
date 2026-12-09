@@ -86,10 +86,7 @@ PY
 }
 
 # A minimal local marketplace so sync-codex-managed-config's ponytail install
-# step never touches the real network in tests. --ref only works for actual
-# git remote sources, so this fixture is deliberately left unpinned; the
-# production default (dietrichgebert/ponytail pinned to v4.9.0) is asserted
-# separately by grepping the managed sync script's literal defaults.
+# step never touches the real network in tests.
 create_ponytail_marketplace_fixture() {
   local root="$1"
   local version="${2:-0.0.0-fixture}"
@@ -696,9 +693,47 @@ PY
   [[ "$output" == *'"version": "2.0.0-fixture"'* ]]
 }
 
-@test "Codex managed sync pins the ponytail marketplace to the production default" {
-  grep -q 'PONYTAIL_MARKETPLACE_SOURCE-dietrichgebert/ponytail' "$CODEX_MANAGED_CONFIG_SYNC"
-  grep -q 'PONYTAIL_MARKETPLACE_REF-v4.9.0' "$CODEX_MANAGED_CONFIG_SYNC"
+@test "Codex managed sync rebuilds pinned Ponytail without Git metadata in the cache" {
+  local home="$BATS_TEST_TMPDIR/home"
+  local fixture="$BATS_TEST_TMPDIR/upstream"
+  local version="5.3.3-fixture"
+  local cache="$home/.codex/plugins/cache/ponytail/ponytail/$version"
+  local bin="$BATS_TEST_TMPDIR/bin"
+  mkdir -p "$home/.config/codex" "$home/tmp" "$bin"
+  stage_codex_managed_config "$home"
+  omit_skills_marketplace_from_fixture "$home"
+  create_ponytail_marketplace_fixture "$fixture" "$version"
+  mkdir "$fixture/hooks"
+  printf '%s\n' '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"true"}]}]}}' \
+    >"$fixture/hooks/hooks.json"
+  git -C "$fixture" init --quiet
+  git -C "$fixture" add .
+  git -C "$fixture" -c user.name=Fixture -c user.email=fixture@example.invalid \
+    -c commit.gpgsign=false commit --quiet -m fixture
+  export PONYTAIL_FIXTURE="$fixture" REAL_GIT="$(command -v git)"
+  cat >"$bin/git" <<'SH'
+#!/usr/bin/env bash
+if [[ "$1" == --git-dir=* && "$2" == fetch && "$6" == https://github.com/DietrichGebert/ponytail.git ]]; then
+  [[ "$7" == 7801d061243d7b753bad0e0b3c057cd250b11755 ]] || exit 1
+  exec "$REAL_GIT" "$1" fetch --quiet --depth=1 --no-tags "file://$PONYTAIL_FIXTURE" HEAD
+fi
+if [[ "$1" == --git-dir=* && "$2" == archive ]]; then
+  [[ "$3" == 7801d061243d7b753bad0e0b3c057cd250b11755 ]] || exit 1
+  exec "$REAL_GIT" "$1" archive FETCH_HEAD
+fi
+exec "$REAL_GIT" "$@"
+SH
+  chmod +x "$bin/git"
+
+  run env -u PONYTAIL_MARKETPLACE_SOURCE HOME="$home" CODEX_HOME="$home/.codex" TMPDIR="$home/tmp" PATH="$bin:$PATH" bash "$CODEX_MANAGED_CONFIG_SYNC"
+  [ "$status" -eq 0 ]
+  cmp "$fixture/hooks/hooks.json" "$cache/hooks/hooks.json"
+  [ ! -e "$cache/.git" ]
+  mv "$cache" "$BATS_TEST_TMPDIR/first-cache"
+
+  run env -u PONYTAIL_MARKETPLACE_SOURCE HOME="$home" CODEX_HOME="$home/.codex" TMPDIR="$home/tmp" PATH="$bin:$PATH" bash "$CODEX_MANAGED_CONFIG_SYNC"
+  [ "$status" -eq 0 ]
+  diff -r "$BATS_TEST_TMPDIR/first-cache" "$cache"
 }
 
 @test "Codex managed sync skips the ponytail plugin step without failing when codex is absent" {

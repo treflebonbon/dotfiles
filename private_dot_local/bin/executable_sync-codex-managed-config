@@ -800,15 +800,44 @@ for index in "${!targets[@]}"; do
   fi
 done
 
+prepare_ponytail_marketplace() (
+  local revision=7801d061243d7b753bad0e0b3c057cd250b11755 # v5.3.3
+  local parent="$HOME/.cache/codex-ponytail"
+  local marketplace="$parent/$revision"
+  if [ ! -d "$marketplace" ]; then
+    local stage
+    mkdir -p -- "$parent" || return 1
+    stage=$(mktemp -d "$parent/.${revision}.XXXXXX") || return 1
+    trap 'rm -rf -- "$stage"' EXIT
+    mkdir -p -- "$stage/marketplace/.agents/plugins" "$stage/marketplace/ponytail" || return 1
+    git --git-dir="$stage/repo" init --bare --template= --quiet || return 1
+    git --git-dir="$stage/repo" fetch --quiet --depth=1 --no-tags \
+      https://github.com/DietrichGebert/ponytail.git "$revision" || return 1
+    # Codex includes .git contents in hook approvals, and a new clone rewrites them.
+    git --git-dir="$stage/repo" archive "$revision" |
+      tar -x -C "$stage/marketplace/ponytail" || return 1
+    cat >"$stage/marketplace/.agents/plugins/marketplace.json" <<'JSON' || return 1
+{
+  "name": "ponytail",
+  "plugins": [{"name": "ponytail", "source": {"source": "local", "path": "./ponytail"}}]
+}
+JSON
+    mv -- "$stage/marketplace" "$marketplace" || return 1
+  fi
+  printf '%s\n' "$marketplace"
+)
+
 sync_ponytail_plugin() {
   local codex_home="$1"
-  # An explicitly empty PONYTAIL_MARKETPLACE_SOURCE (as opposed to unset)
-  # skips this step entirely: some callers exercise sync-codex-managed-config
-  # purely for its file-merge behavior and must not have this step's `codex`
-  # calls (which persist marketplace state back into config.toml) disturb it.
-  local marketplace_source="${PONYTAIL_MARKETPLACE_SOURCE-dietrichgebert/ponytail}"
-  [ -n "$marketplace_source" ] || return 0
-  local marketplace_ref="${PONYTAIL_MARKETPLACE_REF-v4.9.0}"
+  local marketplace_source
+  local marketplace_ref=""
+  if [ "${PONYTAIL_MARKETPLACE_SOURCE+x}" ]; then
+    marketplace_source="$PONYTAIL_MARKETPLACE_SOURCE"
+    [ -n "$marketplace_source" ] || return 0
+    marketplace_ref="${PONYTAIL_MARKETPLACE_REF-}"
+  else
+    marketplace_source=$(prepare_ponytail_marketplace) || return 1
+  fi
   local marketplace_args=("$marketplace_source")
   if [ -n "$marketplace_ref" ]; then
     marketplace_args+=(--ref "$marketplace_ref")
