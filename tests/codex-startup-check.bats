@@ -3,6 +3,7 @@
 setup() {
   STARTUP_CHECK="$BATS_TEST_DIRNAME/../private_dot_local/bin/executable_codex-startup-check"
   export HOME="$BATS_TEST_TMPDIR/home"
+  unset NIX_REMOTE
 }
 
 @test "Codex の報告した権限モードを表示し、通常ツールに Git と Nix の確認を委ねる" {
@@ -19,6 +20,7 @@ setup() {
       (.systemMessage | contains($mode)) and
       (.hookSpecificOutput.additionalContext | contains($mode)) and
       (.hookSpecificOutput.additionalContext | contains("通常のシェルツール")) and
+      (.hookSpecificOutput.additionalContext | contains("Nix ローカルストア")) and
       (.hookSpecificOutput.additionalContext | contains("codex-startup-check"))
     ' <<<"$output"
   done
@@ -51,6 +53,36 @@ SH
   [ "$status" -eq 1 ]
   [ "${lines[0]}" = "Git 失敗（終了コード 128）" ]
   [ "${lines[1]}" = "Nix daemon 利用可" ]
+  [ "${#lines[@]}" -eq 2 ]
+}
+
+@test "設定済みの Nix ローカルストアの結果を daemon と個別に返す" {
+  local bin="$BATS_TEST_TMPDIR/bin" store
+  mkdir "$bin"
+  printf '#!/bin/sh\nexit 0\n' >"$bin/git"
+  cat >"$bin/nix" <<'SH'
+#!/bin/sh
+[ "$1" = store ] && [ "$2" = info ] && [ "$3" = --store ] && [ "$5" = --json ] || exit 2
+case "$4" in
+  daemon) exit 1 ;;
+  'local?root=/test/store with space' | '/test/store with space' | '/test/store with space?require-sigs=true') exit 0 ;;
+  'local://?root=/test/unavailable') exit 3 ;;
+  *) exit 2 ;;
+esac
+SH
+  chmod +x "$bin/git" "$bin/nix"
+
+  for store in 'local?root=/test/store with space' '/test/store with space' '/test/store with space?require-sigs=true'; do
+    run env PATH="$bin:$PATH" NIX_REMOTE="$store" python3 -I "$STARTUP_CHECK" --check
+    [ "$status" -eq 1 ]
+    [ "${lines[0]}" = "Git 利用可" ]
+    [ "${lines[1]}" = "Nix daemon 失敗（終了コード 1）" ]
+    [ "${lines[2]}" = "Nix ローカルストア 利用可" ]
+  done
+
+  run env PATH="$bin:$PATH" NIX_REMOTE='local://?root=/test/unavailable' python3 -I "$STARTUP_CHECK" --check
+  [ "$status" -eq 1 ]
+  [ "${lines[2]}" = "Nix ローカルストア 失敗（終了コード 3）" ]
 }
 
 @test "実行できないコマンドと見つからないコマンドを区別する" {

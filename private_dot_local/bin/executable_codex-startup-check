@@ -39,6 +39,12 @@ def check_tools():
         ),
         ("Nix daemon", ["nix", "store", "info", "--store", "daemon", "--json"]),
     )
+    nix_store = os.environ.get("NIX_REMOTE", "")
+    store_location = nix_store.partition("?")[0]
+    if store_location in ("local", "local://") or Path(store_location).is_absolute():
+        commands += (
+            ("Nix ローカルストア", ["nix", "store", "info", "--store", nix_store, "--json"]),
+        )
     all_passed = True
     for name, command in commands:
         passed, message = check(command)
@@ -72,8 +78,9 @@ def session_start():
                 "このターンの最初に、セッションの作業ディレクトリで通常のシェルツールを使い、"
                 '`python3 -I "$HOME/.local/bin/codex-startup-check" --check` '
                 "を一度実行する。権限昇格を要求しない。"
-                f"承認モード（{mode}）と Git・Nix daemon の結果をユーザーに短く表示してから依頼を続ける。"
-                "終了コードが非0でも両方の結果を読む。コマンドが起動しない場合は、そのエラーを伝える。"
+                f"承認モード（{mode}）と、Git・Nix daemon・設定済みの Nix ローカルストアの検査結果を"
+                "ユーザーに短く表示してから依頼を続ける。"
+                "終了コードが非0でもすべての検査結果を読む。コマンドが起動しない場合は、そのエラーを伝える。"
             ),
         },
     }, ensure_ascii=False))

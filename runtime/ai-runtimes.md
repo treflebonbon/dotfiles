@@ -171,7 +171,7 @@ Linux／WSL2 では、設定生成時に Orca の管理ランチャー `~/.orca/
 
 Orca のネイティブチャットでは、入力欄の権限ピッカーでセッションのモードを確認できる。Codex ターミナルで起動時から権限設定を表示するには、Codex の `/statusline` で `permissions` と `approval-mode` を追加する。権限プロファイルまたはサンドボックスと、承認モードがステータスラインに出る。`[tui]` は Codex の利用者設定として保存する。[Orca のネイティブチャット](https://orca.dev/docs/agents/native-chat)
 
-標準の Orca worktree ディレクトリ（`~/orca/workspaces/`）配下で Codex を開くか再開すると、信頼済みの開始フックが最初のターンで発火する。フックは Codex の `/hooks` で確認する。Codex 0.172 の `permission_mode` は承認ポリシー由来で、`bypassPermissions` は承認要求なしを表す。Codex は通常のシェルツールで Git の状態参照と Nix daemon への接続を試し、承認モードと結果を報告する。同じセッションから `codex-startup-check --check` で再確認できる。[Codex 0.172 のフック実装](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/src/hook_runtime.rs#L1079-L1086)
+標準の Orca worktree ディレクトリ（`~/orca/workspaces/`）配下で Codex を開くか再開すると、信頼済みの開始フックが最初のターンで発火する。フックは Codex の `/hooks` で確認する。Codex 0.172 の `permission_mode` は承認ポリシー由来で、`bypassPermissions` は承認要求なしを表す。Codex は通常のシェルツールで Git の状態参照と Nix daemon への接続を試し、承認モードと結果を報告する。`NIX_REMOTE` で Nix ローカルストアを指定している場合は、その利用可否も表示する。同じセッションから `codex-startup-check --check` で再確認できる。[Codex 0.172 のフック実装](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/src/hook_runtime.rs#L1079-L1086)
 
 `dotfiles` は workspace 外の既定拒否と通信 allowlist を適用する。`dotfiles` は `~/.config/gh/hosts.yml` と管理対象 Codex home の認証ファイルの明示拒否も引き継ぐ。
 
