@@ -9,6 +9,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "^(startup|resume)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$HOME/.local/bin/codex-startup-check\"",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "PreToolUse": [

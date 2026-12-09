@@ -1,0 +1,80 @@
+#!/usr/bin/env bats
+
+setup() {
+  STARTUP_CHECK="$BATS_TEST_DIRNAME/../private_dot_local/bin/executable_codex-startup-check"
+  export HOME="$BATS_TEST_TMPDIR/home"
+}
+
+@test "Codex の報告した権限モードを表示し、通常ツールに Git と Nix の確認を委ねる" {
+  mkdir -p "$HOME/.local/bin"
+  ln -s "$STARTUP_CHECK" "$HOME/.local/bin/codex-startup-check"
+  local command
+  command="$(jq -er '.hooks.SessionStart[] | select(.matcher == "^(startup|resume)$") | .hooks[0].command' \
+    "$BATS_TEST_DIRNAME/../private_dot_config/codex/hooks.json")"
+  for mode in default bypassPermissions; do
+    run bash -c "$command" <<<"$(jq -nc --arg mode "$mode" --arg cwd "$HOME/orca/workspaces/test/main" \
+      '{hook_event_name: "SessionStart", permission_mode: $mode, cwd: $cwd}')"
+    [ "$status" -eq 0 ]
+    jq -e --arg mode "$mode" '
+      (.systemMessage | contains($mode)) and
+      (.hookSpecificOutput.additionalContext | contains($mode)) and
+      (.hookSpecificOutput.additionalContext | contains("通常のシェルツール")) and
+      (.hookSpecificOutput.additionalContext | contains("codex-startup-check"))
+    ' <<<"$output"
+  done
+}
+
+@test "標準の Orca worktree 配下の起動だけに表示する" {
+  for cwd in "$HOME/orca/workspaces" "$HOME/orca/workspaces/../other-worktree" "/example/other-worktree"; do
+    run python3 -I "$STARTUP_CHECK" <<<"$(jq -nc --arg cwd "$cwd" '{hook_event_name: "SessionStart", cwd: $cwd}')"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+  done
+}
+
+@test "通常ツールでのチェックは Git が失敗しても Nix の結果を返す" {
+  local bin="$BATS_TEST_TMPDIR/bin"
+  mkdir "$bin"
+  cat >"$bin/git" <<'SH'
+#!/bin/sh
+[ "$1" = "--no-optional-locks" ] && [ "$4" = "status" ] || exit 2
+exit 128
+SH
+  cat >"$bin/nix" <<'SH'
+#!/bin/sh
+[ "$*" = "store info --store daemon --json" ]
+SH
+  chmod +x "$bin/git" "$bin/nix"
+  export PATH="$bin:$PATH"
+
+  run python3 -I "$STARTUP_CHECK" --check
+  [ "$status" -eq 1 ]
+  [ "${lines[0]}" = "Git 失敗（終了コード 128）" ]
+  [ "${lines[1]}" = "Nix daemon 利用可" ]
+}
+
+@test "実行できないコマンドと見つからないコマンドを区別する" {
+  local python bin="$BATS_TEST_TMPDIR/bin"
+  python="$(command -v python3)"
+  mkdir "$bin"
+  printf 'invalid executable\n' >"$bin/git"
+  chmod +x "$bin/git"
+
+  run env PATH="$bin" "$python" -I "$STARTUP_CHECK" --check
+  [ "$status" -eq 1 ]
+  [ "${lines[0]}" = "Git 実行できません" ]
+  [ "${lines[1]}" = "Nix daemon コマンドが見つかりません" ]
+}
+
+@test "Git がタイムアウトしても Nix のチェックを実行する" {
+  local bin="$BATS_TEST_TMPDIR/bin"
+  mkdir "$bin"
+  printf '#!/bin/sh\nexec sleep 60\n' >"$bin/git"
+  printf '#!/bin/sh\nexit 0\n' >"$bin/nix"
+  chmod +x "$bin/git" "$bin/nix"
+
+  run env PATH="$bin:$PATH" python3 -I "$STARTUP_CHECK" --check
+  [ "$status" -eq 1 ]
+  [ "${lines[0]}" = "Git タイムアウト" ]
+  [ "${lines[1]}" = "Nix daemon 利用可" ]
+}
