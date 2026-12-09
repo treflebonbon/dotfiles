@@ -59,4 +59,6 @@ ambient persona（`full` mode、毎応答、全リポジトリ、全 subagent）
 
 Codex 0.172.0 はフック承認の照合時にプラグインの `.git` もハッシュに含める。同一コミットを再取得しても `.git/index` や `.git/logs/HEAD` が変わり、承認済みのフックが実行できなくなる。[Codex issue #63133](https://github.com/openai/codex/issues/63133)
 
-`sync-codex-managed-config` は Ponytail v5.3.3 のコミットを指定して取得し、`git archive` で抽出したファイルを `~/.cache/codex-ponytail/<revision>` のローカル marketplace に置く。既存の `ponytail` marketplace 登録をこのパスへ移し、同じ `ponytail@ponytail` ID で Codex の native plugin 機構を使う。初回移行で Codex が承認待ちを表示した場合は、`/hooks` で Ponytail の定義を確認して承認する。同じ revision のキャッシュを再生成してもその承認は維持される。版を更新する場合は同期スクリプトの revision を変更する。
+`sync-codex-managed-config` は Ponytail v5.3.3 のコミットを指定して取得し、`git archive` で抽出したファイルを `~/.cache/codex-ponytail/<revision>` のローカル marketplace に置く。既存の `ponytail` marketplace 登録をこのパスへ移し、同じ `ponytail@ponytail` ID で Codex の native plugin 機構を使う。初回移行で Codex が承認待ちを表示した場合は、`/hooks` で Ponytail の定義を確認して承認する。同じ revision のキャッシュを再生成してもその承認は維持される。
+
+版を更新する場合は、同期スクリプトと [Ponytail の再生成テスト](../../tests/codex-config.bats) の `revision` を同じコミット SHA に変更する。

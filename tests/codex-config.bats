@@ -697,6 +697,8 @@ PY
   local home="$BATS_TEST_TMPDIR/home"
   local fixture="$BATS_TEST_TMPDIR/upstream"
   local version="5.3.3-fixture"
+  local revision="7801d061243d7b753bad0e0b3c057cd250b11755"
+  local marketplace="$home/.cache/codex-ponytail/$revision"
   local cache="$home/.codex/plugins/cache/ponytail/ponytail/$version"
   local bin="$BATS_TEST_TMPDIR/bin"
   mkdir -p "$home/.config/codex" "$home/tmp" "$bin"
@@ -710,15 +712,15 @@ PY
   git -C "$fixture" add .
   git -C "$fixture" -c user.name=Fixture -c user.email=fixture@example.invalid \
     -c commit.gpgsign=false commit --quiet -m fixture
-  export PONYTAIL_FIXTURE="$fixture" REAL_GIT="$(command -v git)"
+  export PONYTAIL_FIXTURE="$fixture" PONYTAIL_TEST_REVISION="$revision" REAL_GIT="$(command -v git)"
   cat >"$bin/git" <<'SH'
 #!/usr/bin/env bash
 if [[ "$1" == --git-dir=* && "$2" == fetch && "$6" == https://github.com/DietrichGebert/ponytail.git ]]; then
-  [[ "$7" == 7801d061243d7b753bad0e0b3c057cd250b11755 ]] || exit 1
+  [[ "$7" == "$PONYTAIL_TEST_REVISION" ]] || exit 1
   exec "$REAL_GIT" "$1" fetch --quiet --depth=1 --no-tags "file://$PONYTAIL_FIXTURE" HEAD
 fi
 if [[ "$1" == --git-dir=* && "$2" == archive ]]; then
-  [[ "$3" == 7801d061243d7b753bad0e0b3c057cd250b11755 ]] || exit 1
+  [[ "$3" == "$PONYTAIL_TEST_REVISION" ]] || exit 1
   exec "$REAL_GIT" "$1" archive FETCH_HEAD
 fi
 exec "$REAL_GIT" "$@"
@@ -733,6 +735,14 @@ SH
 
   run env -u PONYTAIL_MARKETPLACE_SOURCE HOME="$home" CODEX_HOME="$home/.codex" TMPDIR="$home/tmp" PATH="$bin:$PATH" bash "$CODEX_MANAGED_CONFIG_SYNC"
   [ "$status" -eq 0 ]
+  diff -r "$BATS_TEST_TMPDIR/first-cache" "$cache"
+
+  mv "$marketplace" "$BATS_TEST_TMPDIR/first-marketplace"
+  mv "$cache" "$BATS_TEST_TMPDIR/reinstalled-cache"
+
+  run env -u PONYTAIL_MARKETPLACE_SOURCE HOME="$home" CODEX_HOME="$home/.codex" TMPDIR="$home/tmp" PATH="$bin:$PATH" bash "$CODEX_MANAGED_CONFIG_SYNC"
+  [ "$status" -eq 0 ]
+  diff -r "$BATS_TEST_TMPDIR/first-marketplace" "$marketplace"
   diff -r "$BATS_TEST_TMPDIR/first-cache" "$cache"
 }
 
