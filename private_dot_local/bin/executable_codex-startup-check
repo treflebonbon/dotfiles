@@ -40,7 +40,8 @@ def check_tools():
         ("Nix daemon", ["nix", "store", "info", "--store", "daemon", "--json"]),
     )
     nix_store = os.environ.get("NIX_REMOTE", "")
-    if nix_store.partition("?")[0] in ("local", "local://"):
+    store_location = nix_store.partition("?")[0]
+    if store_location in ("local", "local://") or Path(store_location).is_absolute():
         commands += (
             ("Nix ローカルストア", ["nix", "store", "info", "--store", nix_store, "--json"]),
         )

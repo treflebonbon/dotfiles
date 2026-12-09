@@ -57,7 +57,7 @@ SH
 }
 
 @test "設定済みの Nix ローカルストアの結果を daemon と個別に返す" {
-  local bin="$BATS_TEST_TMPDIR/bin"
+  local bin="$BATS_TEST_TMPDIR/bin" store
   mkdir "$bin"
   printf '#!/bin/sh\nexit 0\n' >"$bin/git"
   cat >"$bin/nix" <<'SH'
@@ -65,18 +65,20 @@ SH
 [ "$1" = store ] && [ "$2" = info ] && [ "$3" = --store ] && [ "$5" = --json ] || exit 2
 case "$4" in
   daemon) exit 1 ;;
-  'local?root=/test/store with space') exit 0 ;;
+  'local?root=/test/store with space' | '/test/store with space' | '/test/store with space?require-sigs=true') exit 0 ;;
   'local://?root=/test/unavailable') exit 3 ;;
   *) exit 2 ;;
 esac
 SH
   chmod +x "$bin/git" "$bin/nix"
 
-  run env PATH="$bin:$PATH" NIX_REMOTE='local?root=/test/store with space' python3 -I "$STARTUP_CHECK" --check
-  [ "$status" -eq 1 ]
-  [ "${lines[0]}" = "Git 利用可" ]
-  [ "${lines[1]}" = "Nix daemon 失敗（終了コード 1）" ]
-  [ "${lines[2]}" = "Nix ローカルストア 利用可" ]
+  for store in 'local?root=/test/store with space' '/test/store with space' '/test/store with space?require-sigs=true'; do
+    run env PATH="$bin:$PATH" NIX_REMOTE="$store" python3 -I "$STARTUP_CHECK" --check
+    [ "$status" -eq 1 ]
+    [ "${lines[0]}" = "Git 利用可" ]
+    [ "${lines[1]}" = "Nix daemon 失敗（終了コード 1）" ]
+    [ "${lines[2]}" = "Nix ローカルストア 利用可" ]
+  done
 
   run env PATH="$bin:$PATH" NIX_REMOTE='local://?root=/test/unavailable' python3 -I "$STARTUP_CHECK" --check
   [ "$status" -eq 1 ]
