@@ -55,4 +55,10 @@ ambient persona（`full` mode、毎応答、全リポジトリ、全 subagent）
 
 上流の [v4.9.0 catalogue](https://github.com/DietrichGebert/ponytail/blob/v4.9.0/.agents/plugins/marketplace.json) と [v4.11.0 catalogue](https://github.com/DietrichGebert/ponytail/blob/6d6317716fb15eb1bafb898f74498bd9331b31c8/.agents/plugins/marketplace.json) は、plugin 本体の source を `ref: main` と指定している。両tagを個別に登録したCodex 0.159.2の隔離検証では、本体4.12.0が取得され、tagと同じ本体versionの期待値は失敗した（[調査記録](../research/update-tools-skills-20261005.md#native-plugin-の候補却下)）。catalogueのtagを変更するだけでは本体の固定版更新にならない。
 
-既存のcatalogue `v4.9.0`、native配布、`full` mode、subagent scope、fail-open／再登録の運用は維持する。本体まで固定する経路の設計やvendor manifestの改稿は今回の変更範囲に含めない。
+## Codex 用プラグイン本体の固定
+
+Codex 0.172.0 はフック承認の照合時にプラグインの `.git` もハッシュに含める。同一コミットを再取得しても `.git/index` や `.git/logs/HEAD` が変わり、承認済みのフックが実行できなくなる。[Codex issue #63133](https://github.com/openai/codex/issues/63133)
+
+`sync-codex-managed-config` は Ponytail v5.3.3 のコミットを指定して取得し、`git archive` で抽出したファイルを `~/.cache/codex-ponytail/<revision>` のローカル marketplace に置く。既存の `ponytail` marketplace 登録をこのパスへ移し、同じ `ponytail@ponytail` ID で Codex の native plugin 機構を使う。初回移行で Codex が承認待ちを表示した場合は、`/hooks` で Ponytail の定義を確認して承認する。同じ revision のキャッシュを再生成してもその承認は維持される。
+
+版を更新する場合は、同期スクリプトと [Ponytail の再生成テスト](../../tests/codex-config.bats) の `revision` を同じコミット SHA に変更する。

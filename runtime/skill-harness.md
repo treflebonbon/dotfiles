@@ -390,6 +390,8 @@ PR 本文の末尾に追加する場合は `gh pr edit NUMBER --repo OWNER/REPO 
 
 ## Codex plugin marketplace 管理
 
-Codex には Claude Code の `enabledPlugins`/`extraKnownMarketplaces` に相当する、未登録の marketplace を先に宣言するだけで済む仕組みが `config.toml` に無い。marketplace を新規に使えるようにするには `codex plugin marketplace add` を実行して実際に fetch させる必要があり、これは常に命令的な CLI 操作である（一度 fetch 済みの marketplace の情報は `codex` 自身が `[marketplaces.<name>]` として `config.toml` に書き戻すが、書き戻された内容をこちらが事前に書いても `codex` は再 fetch してくれない）。marketplace 登録（`codex plugin marketplace add`）・plugin install（`codex plugin add`）は `private_dot_local/bin/executable_sync-codex-managed-config`（既存の `codex_home` 列挙・`run_onchange` トリガーを持つ）が冪等に行う。`config.toml.tmpl` の `[plugins."<name>@<marketplace>"]` `enabled = true` は、既に登録・install 済みの plugin を有効化するだけの宣言である（[ADR-0058](../docs/adr/0058-adopt-ponytail-plugin.md) 2026-09-11 amendment）。この命令的ステップは `codex` バイナリ不在・対象 `codex_home` の設定不備に対して fail-open にし、`PONYTAIL_MARKETPLACE_SOURCE` を明示的に空にすることで丸ごと無効化できる（`config.toml` への書き戻しが既存の merge/cmp 前提を崩すテストのための逃げ道）。
+marketplace の導入には `codex plugin marketplace add` による登録が必要で、Codex は登録情報を `config.toml` の `[marketplaces.<name>]` に保存する。
+
+Ponytail を導入する際は `sync-codex-managed-config` が本体のコミットを取得し、Git 管理情報を含まない配布用ディレクトリを `~/.cache/codex-ponytail/<revision>` に作る。各 `codex_home` で `codex plugin marketplace add` と `codex plugin add` を実行し、ローカル marketplace から `ponytail@ponytail` を登録する。`config.toml.tmpl` の `[plugins."ponytail@ponytail"]` は導入済みのプラグインを有効化する。Codex CLI が未導入の場合や marketplace 登録に失敗した場合も Codex 設定の同期は完了する。テストは `PONYTAIL_MARKETPLACE_SOURCE` を空にして Ponytail の同期を省略できる。固定方法と初回移行時の承認は [ADR-0058](../docs/adr/0058-adopt-ponytail-plugin.md#codex-用プラグイン本体の固定) を参照する。
 
 関連: [ai-runtimes](ai-runtimes.md) / [conventions](../docs/conventions.md)
