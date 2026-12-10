@@ -52,7 +52,7 @@ Requests to address pull request review feedback authorize a Review Round. For t
 
 When starting implementation, check the current branch. On the default branch, create a topic branch before changing or committing, unless the user explicitly approved committing there.
 
-Force pushes to the default branch are prohibited (GitHub branch protection enforces this); force pushes to a topic branch are allowed. `git-push-topic` is the preferred way to publish the current topic branch. Use `git-push-reviewed` for a default-branch push only after explicit approval.
+Force pushes to the default branch are prohibited (GitHub branch protection enforces this only where the repository configures it; the prohibition applies either way); force pushes to a topic branch are allowed. `git-push-topic` is the preferred way to publish the current topic branch. Use `git-push-reviewed` for a default-branch push only after explicit approval.
 
 ## Clarifying questions
 

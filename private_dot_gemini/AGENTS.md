@@ -55,7 +55,7 @@ Routine GitHub collaboration writes do not need a second confirmation once the u
 
 Requests to address pull request review feedback authorize a Review Round. For that workflow, use `gh-review-thread` rather than the GitHub plugin for thread-aware reads and writes. Group the selected threads into one `fix: address PR review feedback` commit, verify the changes, publish with `git-push-topic`, then post a Japanese reply with the short commit SHA, change summary, and verification result to each addressed thread and resolve it. Mark explanation-only threads with `--explanation-only` and do not create an empty commit. Continue after per-thread failures; leave ambiguous, rejected, failed-verification, unpublished, or failed threads open and report why.
 
-Force pushes to the default branch are prohibited (GitHub branch protection enforces this); force pushes to a topic branch are allowed. `git-push-topic` is the preferred way to publish the current topic branch. Use `git-push-reviewed` for a default-branch push only after explicit approval.
+Force pushes to the default branch are prohibited (GitHub branch protection enforces this only where the repository configures it; the prohibition applies either way); force pushes to a topic branch are allowed. `git-push-topic` is the preferred way to publish the current topic branch. Use `git-push-reviewed` for a default-branch push only after explicit approval.
 
 ## GitHub / PR
 
