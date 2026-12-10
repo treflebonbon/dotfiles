@@ -22,7 +22,7 @@
 
 ## 検証
 
-- `tests/verify-ai-tools.bats` の 59〜63 は、変更前の HEAD（`80cc5c2`）の worktree でも5件とも失敗した（再確認済み）。今回の差分とは無関係で、今回の差分とは無関係。他の対象 Bats（`ai-quality-floor`・`nix-devshell`）は失敗なし。全 Bats と `lefthook run test` は未実施で、push 前に必要。Claude Code 2.1.341 に対する Advisor 再検証も未実施。
+- `tests/verify-ai-tools.bats` の 59〜63 は、変更前の HEAD（`80cc5c2`）の worktree でも5件とも失敗した（再確認済み）。今回の差分とは無関係で、今回の差分とは無関係。他の対象 Bats（`ai-quality-floor`・`nix-devshell`）は失敗なし。`lefthook run test`（commit `310dc03`）は成功 868・失敗 0・スキップ 25・計画 893、終了コード 0。入口経由では 59〜63 も通った（直接 `bats` 実行時の失敗は `TMPDIR` 未設定の環境起因とみられるが原因は未確認）。Claude Code 2.1.341 に対する Advisor 再検証も未実施。
 - `runtime/ai-runtimes.md` の「Codex 0.172」の記述とフック実装リンク（`rust-v0.172.0`）は、0.175.0 での挙動を確認していないため更新しない。
 
 ## 完了判定
