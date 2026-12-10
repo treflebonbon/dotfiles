@@ -1,6 +1,12 @@
 # ツール・管理スキルの更新（2026-12-10）
 
-依頼は「`/implement ツールとスキルの更新`」。Orca の task worktree（開始点 `80cc5c2`）で作業する。更新単位の分離は [ADR-0045](../adr/0045-separate-llm-agents-and-apm-update-units.md) に従う。実装範囲は task worktree の commit までで、push・PR・live 配備は含めない。
+依頼は「`/implement ツールとスキルの更新`」。Orca の task worktree（開始点 `80cc5c2`）で作業する。更新単位の分離は [ADR-0045](../adr/0045-separate-llm-agents-and-apm-update-units.md) の Decision と「2026-10-31 amendment: APMを除いてllm-agentsの出力を更新する」に従う（`llm-agents-apm` は据え置き）。
+
+## 予定した変更
+
+- `llm-agents` snapshot を upstream HEAD へ更新する（`flake.nix` の pin と `flake.lock`）。
+- 公開 plugin・`cf`・Matt Pocock・Impeccable・通常 APM・Waza・flyline は候補を調べ、採否を下表に記録する。
+- 旧版の固定値は `grep -rn` で `541bbe7`、`2.1.332`、`0.172.0`、`1.0.117`、`1.5.20` を探した。tests には残りがなく、`runtime/ai-runtimes.md` の 0.172（174行目）と 2.1.332（517行目）だけが残る。後者は日付付きの履歴で、前者は下記のとおり据え置く。実装範囲は task worktree の commit までで、push・PR・live 配備は含めない。
 
 ## 採否
 
@@ -11,10 +17,14 @@
 | Cloudflare CLI | 見送り | npm の `latest` は 1.1.0（2026-12-10）、1.0.0 は 2026-12-08 19:07Z 公開。`min-release-age` 3 日を満たす版は rc.8 までで、rc.6 からの中間 rc を採る理由がない。1.0.0 は 2026-12-11 19:07Z 以降に再評価する。 |
 | Matt Pocock | 見送り | 現 pin `6f7f783` と HEAD `de544d8` の差は 36 changeset（`perfect-docs` 系 skill の追加を含む）。ADR-0042 の専用ゲートを実施していないため pin を維持。 |
 | Impeccable | 見送り | 上流最新は skill-v4.13.7、現行は 4.12.0 / engine 0.1.32。pin と engine を同じゲートで検証する必要があり未実施。 |
-| 通常 APM（floating） | 未確認 | 隔離 runtime での lock 再生成・frozen・audit を実施していない。 |
-| Waza・flyline | 未確認 | 上流の版を確認していない。 |
+| 通常 APM（floating） | 保留 | 隔離 runtime での lock 再生成・frozen・audit を実施していない。 |
+| Waza・flyline | 保留 | 上流の版を確認していない。 |
 
 ## 検証
 
-- `tests/verify-ai-tools.bats` の 59〜63 は、変更前の HEAD でも同じ失敗（59 を確認）で、今回の差分とは無関係。他の対象 Bats（`ai-quality-floor`・`nix-devshell`）は失敗なし。全 Bats は未実施。
+- `tests/verify-ai-tools.bats` の 59〜63 は、変更前の HEAD（`80cc5c2`）の worktree でも5件とも失敗した（再確認済み）。今回の差分とは無関係で、今回の差分とは無関係。他の対象 Bats（`ai-quality-floor`・`nix-devshell`）は失敗なし。全 Bats と `lefthook run test` は未実施で、push 前に必要。Claude Code 2.1.341 に対する Advisor 再検証も未実施。
 - `runtime/ai-runtimes.md` の「Codex 0.172」の記述とフック実装リンク（`rust-v0.172.0`）は、0.175.0 での挙動を確認していないため更新しない。
+
+## 完了判定
+
+更新全体は未完了。保留の通常 APM・Waza・flyline は、必要な変更の有無を調べていない。見送りの Matt Pocock と Impeccable は専用ゲート未実施で、今回は却下ではなく次回以降の候補とする。`cf` は 2026-12-11 19:07Z 以降に 1.0.0 を再評価する。追跡先の PR／Issue は未作成。
