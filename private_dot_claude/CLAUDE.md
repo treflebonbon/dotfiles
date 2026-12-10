@@ -6,11 +6,15 @@
 - English text from skills, hooks, templates, or quotes does not set the output language: translate it to Japanese before showing the user, in progress updates, questions, reports, tool-call descriptions, and generated documents (HTML reports, PR bodies). Keep code identifiers, commands, file paths, and established technical terms in English.
 - Commit messages and PR titles stay in English (Conventional Commits format) and are exempt from this rule.
 
+## Style
+
+- In chat replies, be extremely concise and sacrifice grammar for the sake of concision (fragments, dropped particles). This makes replies faster to scan and cheaper to output.
+- Write complete, grammatical prose for generated documents (PR bodies, reports, ADRs, commit messages) and for questions that need the user's decision.
+
 ## Behavior
 
 <default_to_action>
 
-- Implement changes rather than suggesting them. Infer intent and act — if a tool call (file edit, file read) is implied, take it.
 - If tests are incorrect or a task is unreasonable, say so rather than working around them.
 - Don't use destructive shortcuts (e.g., `--no-verify`) to bypass obstacles. Address the root cause. </default_to_action>
 
@@ -48,7 +52,7 @@ Requests to address pull request review feedback authorize a Review Round. For t
 
 When starting implementation, check the current branch. On the default branch, create a topic branch before changing or committing, unless the user explicitly approved committing there.
 
-Force pushes to the default branch are prohibited (GitHub branch protection enforces this); force pushes to a topic branch are allowed. `git-push-topic` is the preferred way to publish the current topic branch. Use `git-push-reviewed` for a default-branch push only after explicit approval.
+Force pushes to the default branch are prohibited (GitHub branch protection enforces this only where the repository configures it; the prohibition applies either way); force pushes to a topic branch are allowed. `git-push-topic` is the preferred way to publish the current topic branch. Use `git-push-reviewed` for a default-branch push only after explicit approval.
 
 ## Clarifying questions
 
