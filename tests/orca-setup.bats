@@ -110,6 +110,40 @@ assert parse_qs(urlsplit(uri).query, strict_parsing=True) == {"root": [path]}, u
 assert data["permissions"]["dotfiles"]["filesystem"] == {path: {".": "write"}}' "$store_root"
 }
 
+@test "Orca setup は空白を含む専用ストアの明示 URI をそのまま使う" {
+  export HOME="$BATS_TEST_TMPDIR/alice smith+bob"
+  make_dedicated_store
+  local host_store="local?root=$store_root"
+  local worktree_store="local://?root=${store_root// /%20}"
+  run env NIX_REMOTE="$host_store" bash -e -c "$SETUP_COMMAND"
+  assert_success
+  cp .codex/config.toml host-config.toml
+
+  printf '[shell_environment_policy.set]\nNIX_REMOTE = "%s"\n' "$worktree_store" >.codex/config.toml
+  run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+  assert_success
+  python3 -I -c 'import sys, tomllib
+root, host_store, worktree_store = sys.argv[1:]
+for config, store in [("host-config.toml", host_store), (".codex/config.toml", worktree_store)]:
+    with open(config, "rb") as file:
+        data = tomllib.load(file)
+    assert data["shell_environment_policy"]["set"]["NIX_REMOTE"] == store
+    assert data["permissions"]["dotfiles"]["filesystem"] == {root: {".": "write"}}' \
+    "$store_root" "$host_store" "$worktree_store"
+}
+
+@test "Orca setup は別の設定を含む明示 URI に専用ストアの書き込み許可を追加しない" {
+  make_dedicated_store
+  local query store
+  for query in "root=$store_root&state=/other" "root=/other&root=$store_root"; do
+    store="local?$query"
+    run env NIX_REMOTE="$store" bash -e -c "$SETUP_COMMAND"
+    assert_success
+    printf '[shell_environment_policy.set]\nNIX_REMOTE = "%s"\n' "$store" >expected
+    cmp expected .codex/config.toml
+  done
+}
+
 @test "Orca setup は未初期化の専用ストアや symlink の参照先を自動登録しない" {
   make_dedicated_store
   mv "$store_root" "$store_root.other"

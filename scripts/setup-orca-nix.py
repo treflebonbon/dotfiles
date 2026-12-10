@@ -9,7 +9,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import tomllib
-from urllib.parse import quote
+from urllib.parse import quote, unquote_to_bytes
 
 
 SECTION = "shell_environment_policy.set"
@@ -95,6 +95,20 @@ def dedicated_store():
         return None
 
 
+def selects_dedicated_store(store, root):
+    if not isinstance(store, str):
+        return False
+    location, _, query = store.partition("?")
+    key, _, value = query.partition("=")
+    # 追加オプションでストアの配置が変わるため、root だけを指定する URI に限る。
+    return (
+        location in ("local", "local://")
+        and not re.search(r"[&#]|%(?![0-9A-Fa-f]{2})", query)
+        and unquote_to_bytes(key) == b"root"
+        and Path(os.fsdecode(unquote_to_bytes(value))) == root
+    )
+
+
 def with_store_permission(original, root):
     expected = tomllib.loads(original)
     rules = expected.setdefault("permissions", {}).setdefault("dotfiles", {}).setdefault("filesystem", {})
@@ -128,12 +142,12 @@ def with_store_permission(original, root):
 
 
 def main():
-    store = os.environ.get(KEY, "")
-    location = store.partition("?")[0]
-    if store and location not in ("local", "local://") and not Path(location).is_absolute():
+    explicit_store = os.environ.get(KEY, "")
+    location = explicit_store.partition("?")[0]
+    if explicit_store and location not in ("local", "local://") and not Path(location).is_absolute():
         return
     root = dedicated_store() if sys.platform == "linux" else None
-    if not store and root is None:
+    if not explicit_store and root is None:
         return
 
     path = Path(".codex/config.toml")
@@ -149,14 +163,15 @@ def main():
     previous = read_config(path)
     original, mode = previous
     text = (original or b"").decode("utf-8")
-    uri = f"local?root={quote(str(root))}" if root is not None else None
+    store = explicit_store
     if not store:
         settings = tomllib.loads(text).get("shell_environment_policy", {}).get("set", {})
-        if KEY in settings and settings[KEY] != uri:
-            return
-        store = uri
+        store = settings.get(KEY, f"local?root={quote(str(root))}")
+    use_dedicated_store = root is not None and selects_dedicated_store(store, root)
+    if not explicit_store and not use_dedicated_store:
+        return
     text = updated_config(text, store)
-    if root is not None and store == uri:
+    if use_dedicated_store:
         text = with_store_permission(text, root)
     updated = text.encode("utf-8")
     if updated == original:
