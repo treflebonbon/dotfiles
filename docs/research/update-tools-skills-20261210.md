@@ -16,7 +16,7 @@
 | 公開 plugin | 維持 | 最新 release は v0.4.5（2026-12-05）で現行 pin と同一。 |
 | Cloudflare CLI | 見送り | npm の `latest` は 1.1.0（2026-12-10）、1.0.0 は 2026-12-08 19:07Z 公開。`min-release-age` 3 日を満たす版は rc.8 までで、rc.6 からの中間 rc を採る理由がない。1.0.0 は 2026-12-11 19:07Z 以降に再評価する。 |
 | Matt Pocock | 見送り | 現 pin `6f7f783` と HEAD `de544d8` の差は 36 changeset（`perfect-docs` 系 skill の追加を含む）。ADR-0042 の専用ゲートを実施していないため pin を維持。 |
-| Impeccable | 見送り | 上流最新は skill-v4.13.7、現行は 4.12.0 / engine 0.1.32。pin と engine を同じゲートで検証する必要があり未実施。 |
+| Impeccable | 採用（4.13.2） | 4.12.0 → skill-v4.13.2（commit `179c391`、2026-12-03 公開）、engine 0.1.32 → 0.1.36。依頼の 4.13.3 は git tag も npm の gitHead もなく commit を確定できないため、利用者の選択で tag 付きの 4.13.2 とした。最新 4.13.7・engine 0.1.41 は 2026-12-10 公開で 3 日ルール未満。4.13.3〜4.13.7 の release note に security・bug 修正の記載はない（4.13.5 は hook が無編集時に無言になる変更、4.13.7 は `IMPECCABLE_BIN` の fail-closed 化）。engine の 3 asset（linux-x64・linux-arm64・darwin-arm64）は pin 内 `engine-checksums.txt` の値から SRI を導出し、linux-x64・linux-arm64・darwin-arm64 の実 binary を取得して公式ハッシュと一致を確認。隔離 runtime で native lock 生成（APM 0.35.0 一致）、frozen 前後の lock SHA-256 不変、`apm audit --ci` 10件成功。lock の差分は impeccable の 1 依存のみ。候補 runtime と engine 0.1.36 に対し `design-hook`・`impeccable-engine`・`apm-runtime` の Bats 32 件が成功（skip なし）。固定値は `apm.yml`・`impeccable.nix`・両 Bats・`runtime/skill-harness.md` を更新。 |
 | 通常 APM（floating） | 保留 | 隔離 runtime での lock 再生成・frozen・audit を実施していない。 |
 | Waza・flyline | 保留 | 上流の版を確認していない。 |
 
@@ -27,4 +27,4 @@
 
 ## 完了判定
 
-更新全体は未完了。保留の通常 APM・Waza・flyline は、必要な変更の有無を調べていない。見送りの Matt Pocock と Impeccable は専用ゲート未実施で、今回は却下ではなく次回以降の候補とする。`cf` は 2026-12-11 19:07Z 以降に 1.0.0 を再評価する。追跡先の PR／Issue は未作成。
+更新全体は未完了。保留の通常 APM・Waza・flyline は、必要な変更の有無を調べていない。見送りの Matt Pocock は専用ゲートの結果待ち（下記）。`cf` は 2026-12-11 19:07Z 以降に 1.0.0 を再評価する。追跡先の PR／Issue は未作成。
