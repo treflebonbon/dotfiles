@@ -17,7 +17,7 @@ status: accepted
 
 `private_dot_claude/settings.json.tmpl` の `enabledPlugins` に `ponytail@ponytail` を、`extraKnownMarketplaces` に `ponytail`（`github:dietrichgebert/ponytail`）を追加し、既存の `codex@openai-codex` と同じ配備パターン（`chezmoi apply` のみで完結）で home-wide に有効化する。
 
-- mode はアップストリーム既定の `full` のまま `PONYTAIL_DEFAULT_MODE` の override を追加しない。`lite` は「User picks」に倒れ `<default_to_action>`（常に実装し、止まらない）と衝突し、`ultra` は要求そのものへの挑戦を続けるため tdd / Verification Matrix / to-pr のような本リポジトリの多段階 skill 規約と衝突するリスクが高いと判断した。
+- mode はアップストリーム既定の `full` のまま `PONYTAIL_DEFAULT_MODE` の override を追加しない。`lite` は「User picks」に倒れ 既定で実装まで進める方針（採用時は `<default_to_action>` の「常に実装し、止まらない」が明示していた。現在は Claude Code の既定動作に任せ、同タグは削除した）と衝突し、`ultra` は要求そのものへの挑戦を続けるため tdd / Verification Matrix / to-pr のような本リポジトリの多段階 skill 規約と衝突するリスクが高いと判断した。
 - subagent への注入範囲も `PONYTAIL_SUBAGENT_MATCHER` を未設定のままとし、全 subagent（Explore・general-purpose・codex:codex-rescue 等）に一貫して ladder を注入する現行のアップストリーム既定を維持する。
 - `enabledPlugins` にはバージョン pin 機構が無い（`apm.yml` のコミット pin と異なる）ことを既知の制約として受け入れる。
 - `.chezmoiignore` は変更しない。chezmoi は `~/.claude` 配下で `CLAUDE.md` / `statusline.sh` / `settings.json` の3ファイルのみを管理しており、plugin がランタイムに書く `.ponytail-active` / `.ponytail-statusline-nudged` は管理対象外であり無視される。
