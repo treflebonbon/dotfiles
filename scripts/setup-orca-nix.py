@@ -1,4 +1,4 @@
-"""Orca の setup で、ホスト指定の Nix ローカルストアを Codex に渡す。"""
+"""Orca の setup で、ホストの Nix ローカルストアを Codex に渡す。"""
 
 import json
 import os
@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import stat
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import tomllib
 
@@ -73,10 +74,60 @@ def read_config(path):
         return None, 0o600
 
 
+def dedicated_store():
+    try:
+        root = Path.home().resolve(strict=True) / ".local/share/nix/codex-dotfiles"
+        store = root / "nix/store"
+        database = root / "nix/var/nix/db/db.sqlite"
+        info = root.lstat()
+        if (
+            stat.S_ISDIR(info.st_mode)
+            and info.st_uid == os.getuid()
+            and stat.S_IMODE(info.st_mode) == 0o700
+            and store.resolve(strict=True) == store
+            and store.is_dir()
+            and database.resolve(strict=True) == database
+            and database.is_file()
+        ):
+            return root
+    except (OSError, RuntimeError):
+        return None
+
+
+def with_store_permission(original, root):
+    expected = tomllib.loads(original)
+    rules = expected.setdefault("permissions", {}).setdefault("dotfiles", {}).setdefault("filesystem", {})
+    matching = [
+        access for path, access in rules.items()
+        if Path(os.path.normpath(os.path.expanduser(path))) == root
+    ]
+    if matching:
+        if any(
+            access != "write" and (not isinstance(access, dict) or access.get(".") != "write")
+            for access in matching
+        ):
+            raise ValueError("専用ストアの既存の権限設定と衝突します。")
+        return original
+
+    rules[str(root)] = {".": "write"}
+    newline = "\r\n" if "\r\n" in original else "\n"
+    updated = original + newline + newline.join((
+        f'[permissions."dotfiles".filesystem.{json.dumps(str(root), ensure_ascii=False)}]',
+        '"." = "write"',
+        "",
+    ))
+    if tomllib.loads(updated) != expected:
+        raise ValueError("専用ストアの書き込み許可だけを安全に追加できません。")
+    return updated
+
+
 def main():
     store = os.environ.get(KEY, "")
     location = store.partition("?")[0]
-    if location not in ("local", "local://") and not Path(location).is_absolute():
+    if store and location not in ("local", "local://") and not Path(location).is_absolute():
+        return
+    root = dedicated_store() if sys.platform == "linux" else None
+    if not store and root is None:
         return
 
     path = Path(".codex/config.toml")
@@ -91,7 +142,17 @@ def main():
         raise ValueError(".codex は本人所有の通常ディレクトリが必要です。")
     previous = read_config(path)
     original, mode = previous
-    updated = updated_config((original or b"").decode("utf-8"), store).encode("utf-8")
+    text = (original or b"").decode("utf-8")
+    uri = f"local?root={root}" if root is not None else None
+    if not store:
+        settings = tomllib.loads(text).get("shell_environment_policy", {}).get("set", {})
+        if KEY in settings and settings[KEY] != uri:
+            return
+        store = uri
+    text = updated_config(text, store)
+    if root is not None and store == uri:
+        text = with_store_permission(text, root)
+    updated = text.encode("utf-8")
     if updated == original:
         return
 
@@ -108,4 +169,4 @@ if __name__ == "__main__":
     try:
         main()
     except (OSError, ValueError, AttributeError):
-        raise SystemExit("Orca setup: .codex/config.toml の NIX_REMOTE を安全に更新できませんでした。") from None
+        raise SystemExit("Orca setup: .codex/config.toml のストア設定を安全に更新できませんでした。") from None

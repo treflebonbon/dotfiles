@@ -4,6 +4,8 @@ load 'test_helper'
 
 setup() {
   setup_test_env
+  export HOME="$BATS_TEST_TMPDIR/home"
+  mkdir "$HOME"
   SOURCE="$BATS_TEST_DIRNAME/.."
   mkdir "$BATS_TEST_TMPDIR/worktree"
   cd "$BATS_TEST_TMPDIR/worktree"
@@ -14,6 +16,76 @@ setup() {
   mkdir scripts
   cp "$SOURCE/scripts/setup-orca-nix.py" scripts/
   export PATH="$TEST_BIN_DIR:$PATH"
+}
+
+make_dedicated_store() {
+  [ "$(uname -s)" = Linux ] || skip "Nix の専用ストアを使う Linux の setup が対象"
+  store_root="$HOME/.local/share/nix/codex-dotfiles"
+  mkdir -m 700 -p "$store_root"
+  mkdir -p "$store_root/nix/store" "$store_root/nix/var/nix/db"
+  touch "$store_root/nix/var/nix/db/db.sqlite"
+}
+
+@test "Orca setup は専用ストアの URI とそのパスの書き込み許可だけを追加する" {
+  make_dedicated_store
+  mkdir .codex
+  printf '[permissions.dotfiles.filesystem]\n"/example" = "read"\n' >.codex/config.toml
+  run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+  assert_success
+  assert_log_contains "bun install --frozen-lockfile"
+  python3 -I -c 'import sys, tomllib
+path = sys.argv[1]
+with open(".codex/config.toml", "rb") as config:
+    assert tomllib.load(config) == {
+        "permissions": {"dotfiles": {"filesystem": {"/example": "read", path: {".": "write"}}}},
+        "shell_environment_policy": {"set": {"NIX_REMOTE": "local?root=" + path}},
+    }' "$store_root"
+  cp .codex/config.toml expected
+  run env NIX_REMOTE="local?root=$store_root" bash -e -c "$SETUP_COMMAND"
+  assert_success
+  cmp expected .codex/config.toml
+}
+
+@test "Orca setup は専用ストアの自動設定より worktree とホストの明示指定を優先する" {
+  make_dedicated_store
+  mkdir .codex
+  printf '[shell_environment_policy.set]\nNIX_REMOTE = "/chosen"\n' >expected
+  cp expected .codex/config.toml
+  run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+  assert_success
+  cmp expected .codex/config.toml
+  run env NIX_REMOTE=daemon bash -e -c "$SETUP_COMMAND"
+  assert_success
+  cmp expected .codex/config.toml
+  run env NIX_REMOTE='/other' bash -e -c "$SETUP_COMMAND"
+  assert_success
+  sed 's|/chosen|/other|' expected >expected-other
+  cmp expected-other .codex/config.toml
+}
+
+@test "Orca setup は専用ストアの既存の拒否設定を上書きしない" {
+  make_dedicated_store
+  mkdir .codex
+  printf '[permissions.dotfiles.filesystem]\n"~/.local/share/nix/codex-dotfiles" = "deny"\n' >expected
+  cp expected .codex/config.toml
+  run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+  assert_failure
+  cmp expected .codex/config.toml
+  refute_log_contains "bun install"
+}
+
+@test "Orca setup は未初期化の専用ストアや symlink の参照先を自動登録しない" {
+  make_dedicated_store
+  mv "$store_root" "$store_root.other"
+  ln -s "$store_root.other" "$store_root"
+  run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+  assert_success
+  [ ! -e .codex ]
+  rm "$store_root"
+  mkdir -m 700 "$store_root"
+  run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+  assert_success
+  [ ! -e .codex ]
 }
 
 @test "Orca setup はローカルストアの設定を新規作成してから依存を導入する" {
