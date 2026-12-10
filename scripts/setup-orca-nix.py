@@ -9,6 +9,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import tomllib
+from urllib.parse import quote
 
 
 SECTION = "shell_environment_policy.set"
@@ -97,16 +98,21 @@ def dedicated_store():
 def with_store_permission(original, root):
     expected = tomllib.loads(original)
     rules = expected.setdefault("permissions", {}).setdefault("dotfiles", {}).setdefault("filesystem", {})
-    matching = [
-        access for path, access in rules.items()
-        if Path(os.path.normpath(os.path.expanduser(path))) == root
-    ]
-    if matching:
+    registered = False
+    for path, access in rules.items():
+        base = Path(os.path.expanduser(path))
+        # 管理プロファイルの :root は既定の拒否として使う。
+        if not base.is_absolute():
+            continue
+        base = Path(os.path.realpath(base))
+        scoped = access if isinstance(access, dict) else {".": access}
         if any(
-            access != "write" and (not isinstance(access, dict) or access.get(".") != "write")
-            for access in matching
-        ):
+            mode == "deny" and root.is_relative_to(Path(os.path.realpath(base / subpath)))
+            for subpath, mode in scoped.items()
+        ) or (base == root and scoped.get(".") != "write"):
             raise ValueError("専用ストアの既存の権限設定と衝突します。")
+        registered = registered or base == root
+    if registered:
         return original
 
     rules[str(root)] = {".": "write"}
@@ -143,7 +149,7 @@ def main():
     previous = read_config(path)
     original, mode = previous
     text = (original or b"").decode("utf-8")
-    uri = f"local?root={root}" if root is not None else None
+    uri = f"local?root={quote(str(root))}" if root is not None else None
     if not store:
         settings = tomllib.loads(text).get("shell_environment_policy", {}).get("set", {})
         if KEY in settings and settings[KEY] != uri:

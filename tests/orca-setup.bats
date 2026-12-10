@@ -29,7 +29,7 @@ make_dedicated_store() {
 @test "Orca setup は専用ストアの URI とそのパスの書き込み許可だけを追加する" {
   make_dedicated_store
   mkdir .codex
-  printf '[permissions.dotfiles.filesystem]\n"/example" = "read"\n' >.codex/config.toml
+  printf '[permissions.dotfiles.filesystem]\n":root" = "deny"\n"~/.local/share/nix" = "read"\n' >.codex/config.toml
   run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
   assert_success
   assert_log_contains "bun install --frozen-lockfile"
@@ -37,7 +37,9 @@ make_dedicated_store() {
 path = sys.argv[1]
 with open(".codex/config.toml", "rb") as config:
     assert tomllib.load(config) == {
-        "permissions": {"dotfiles": {"filesystem": {"/example": "read", path: {".": "write"}}}},
+        "permissions": {"dotfiles": {"filesystem": {
+            ":root": "deny", "~/.local/share/nix": "read", path: {".": "write"},
+        }}},
         "shell_environment_policy": {"set": {"NIX_REMOTE": "local?root=" + path}},
     }' "$store_root"
   cp .codex/config.toml expected
@@ -72,6 +74,40 @@ with open(".codex/config.toml", "rb") as config:
   assert_failure
   cmp expected .codex/config.toml
   refute_log_contains "bun install"
+}
+
+@test "Orca setup は専用ストアを含む上位パスの拒否設定を上書きしない" {
+  make_dedicated_store
+  ln -s "$HOME" "$HOME-alias"
+  export HOME="$HOME-alias"
+  mkdir .codex
+  for rule in \
+    $'[permissions.dotfiles.filesystem]\n"~/.local/share/nix" = "deny"' \
+    $'[permissions.dotfiles.filesystem."~/.local/share/nix"]\n"." = "deny"' \
+    $'[permissions.dotfiles.filesystem."~/.local"]\n"share/nix" = "deny"' \
+    $'[permissions.dotfiles.filesystem]\n"/" = "deny"'; do
+    printf '%s\n' "$rule" >expected
+    cp expected .codex/config.toml
+    run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+    assert_failure
+    cmp expected .codex/config.toml
+    refute_log_contains "bun install"
+  done
+}
+
+@test "Orca setup は専用ストアのパスを Nix URI のクエリ値として符号化する" {
+  export HOME="$BATS_TEST_TMPDIR/alice & bob+%20=?#"
+  make_dedicated_store
+  run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+  assert_success
+  python3 -I -c 'import sys, tomllib
+from urllib.parse import parse_qs, urlsplit
+path = sys.argv[1]
+with open(".codex/config.toml", "rb") as config:
+    data = tomllib.load(config)
+uri = data["shell_environment_policy"]["set"]["NIX_REMOTE"]
+assert parse_qs(urlsplit(uri).query, strict_parsing=True) == {"root": [path]}, uri
+assert data["permissions"]["dotfiles"]["filesystem"] == {path: {".": "write"}}' "$store_root"
 }
 
 @test "Orca setup は未初期化の専用ストアや symlink の参照先を自動登録しない" {
