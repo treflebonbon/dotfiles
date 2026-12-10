@@ -25,7 +25,7 @@
 
     llm-agents = {
       # Immutable installed AI toolset snapshot; modules/ai.nix enforces safety floors.
-      url = "github:numtide/llm-agents.nix/541bbe7336b8a40a5ed2908887fc18d983015441";
+      url = "github:numtide/llm-agents.nix/e641f80b4ed274d2eafaadef87d9fa8590edd6a0";
     };
 
     # APM は更新対象から外し、修正済みの既存 output を維持する（ADR-0045）。
