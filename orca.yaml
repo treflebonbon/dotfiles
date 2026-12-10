@@ -13,4 +13,5 @@ environmentRecipes:
     destroy: ./scripts/orca-vm/sprites-wsl.sh destroy
 
 scripts:
-  setup: bun install --frozen-lockfile
+  setup: python3 -I scripts/setup-orca-nix.py && bun install --frozen-lockfile
+setupAgentStartupPolicy: wait-for-setup

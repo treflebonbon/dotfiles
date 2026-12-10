@@ -103,6 +103,12 @@ Worktree Entry Point は、対象 task worktree を確認して作業を始め�
 - **読み取り専用レビュー役の Codex**: App/core terminal では validated linked worktree を cwd にした shell から `codex-reviewer --no-daemon [codex の引数]` で起動する。reviewer は対象 worktree の Git dir と Git common dir を read だけで加えるので、Git 書込みや別 worktree は扱えず、raw 実装役と同じ秘密隔離も提供しない（[ADR-0080](../docs/adr/0080-grant-reviewer-codex-read-only-git-metadata.md)）。
 - **Claude Code / Codex**: Claude Code は `EnterWorktree`、Codex app は native worktree、Codex CLI の新規作成は導入版の `codex --help` に従い `--worktree` を使う。native 作成と隔離起動は別の責務。raw Codex の秘密隔離が必要な場合は、作成済み linked worktree で既存 `codex-worktree` を使い、その公開入力登録・trust・返却契約に従う。
 
+依頼された工程に必要な実行環境を着手時に確かめる。
+
+- **変更・全 Bats** は上の手順で task worktree を照合し、全 Bats に使う前節の保護付き入口から最初の Nix 評価に進めるか確認する。Nix のストア情報を読めることと、評価の成功は別に記録する。
+- **PR 操作** は依頼に必要な GitHub 操作と認証の可否を確認する。**配備** は `chezmoi source-path` が指す live source に到達でき、受入済みの変更を取り込めることを [編集・配備ルール](../docs/architecture.md#architecture) で確かめる。**Agent Picker の受入** は実際に起動するホストで Orca ランタイムに到達できることを確認する。
+- このセッションで実行できない工程はホストの通常ターミナルに引き継ぐ。対象の物理 root・ブランチ・HEAD、完了済みの工程とログ、再開を妨げたエラーを記録し、最初の未完了工程を再開するコマンドを一つ添える。残りが全 Bats なら、例えば Linux では `cd <確認済みの物理root> && python3 scripts/verify-ai-tools.py "$PWD" --shell default --no-codex-build -- lefthook run test` で再開する。
+
 ローカル変更につながる診断・実装を Orca の Git task worktree で監督する場合は、着手前に後述の「Orca worktree の準備確認」を行い、照合成功まで worker の診断・編集を待たせます。
 
 **Orca で terminal agent に依頼を渡し、回答を回収するとき**は、選択済み CLI の `skills get orca-cli`、`skills get orchestration` と `--help` を参照する。通常の端末操作には `orca-cli`、完了追跡・質問応答・decision gate には `orchestration` skill を使う。

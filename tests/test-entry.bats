@@ -6,7 +6,8 @@ load 'helpers/outside-tmpdir'
 setup() {
   setup_test_env
   BUN_BIN="$(command -v bun)"
-  export RUN_ROOT="$BATS_TEST_TMPDIR/repo"
+  RUN_ROOT=$(make_outside_tmpdir)
+  export RUN_ROOT
   mkdir -p "$RUN_ROOT/scripts"
   cp "$BATS_TEST_DIRNAME/../package.json" "$RUN_ROOT/"
   if [ -f "$BATS_TEST_DIRNAME/../scripts/test.sh" ]; then
@@ -28,11 +29,33 @@ STUB_EOF
 }
 
 teardown() {
+  cd "$BATS_TEST_DIRNAME"
   [ -z "${KEPT_TMPDIR:-}" ] || rmdir "$KEPT_TMPDIR"
+  [ -z "${TMP_WORKTREE_PARENT:-}" ] || rm -rf -- "$TMP_WORKTREE_PARENT"
+  [ -z "${RUN_ROOT:-}" ] || rm -rf -- "$RUN_ROOT"
 }
 
 run_entry() {
   run /usr/bin/env PATH="$TEST_BIN_DIR:$PATH" "$BUN_BIN" run test
+}
+
+@test "全テスト入口は /tmp 配下の worktree を直接指定しても symlink 経由でも install 前に拒否する" {
+  [ "$(uname -s)" = Linux ] || skip "Linux の /tmp を覆うテストが対象"
+  local tmp_repo worktree
+  TMP_WORKTREE_PARENT=$(mktemp -d /tmp/codex/test-entry-worktree.XXXXXX)
+  tmp_repo="$TMP_WORKTREE_PARENT/repo"
+  mkdir "$tmp_repo"
+  cp -R "$RUN_ROOT"/{package.json,scripts} "$tmp_repo/"
+  ln -s "$tmp_repo" "$RUN_ROOT/link"
+
+  for worktree in "$tmp_repo" "$RUN_ROOT/link"; do
+    cd "$worktree"
+    run_entry
+    assert_failure 1
+    assert_output --partial "物理パスが /tmp の外にある task worktree"
+    refute_log_contains "bun install"
+    refute_log_contains "/bats "
+  done
 }
 
 @test "the entry hands bats a TMPDIR under the scratch root when TMPDIR is outside it" {
