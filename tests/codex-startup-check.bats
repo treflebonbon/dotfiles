@@ -53,7 +53,8 @@ SH
   [ "$status" -eq 1 ]
   [ "${lines[0]}" = "Git 失敗（終了コード 128）" ]
   [ "${lines[1]}" = "Nix daemon 利用可" ]
-  [ "${#lines[@]}" -eq 2 ]
+  [ "${lines[2]}" = "Nix ローカルストア 未設定" ]
+  [ "${#lines[@]}" -eq 3 ]
 }
 
 @test "設定済みの Nix ローカルストアの結果を daemon と個別に返す" {

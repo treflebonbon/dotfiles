@@ -65,6 +65,8 @@ python3 scripts/run-canonical.py --shell wsl --no-codex-build
 
 canonical の進捗には、この実行が渡した `canonical-path` と `runner-path` を使う。TAP は並列テストの結果を順番に表示するため、件数が増えない状態だけでは停止と判断しない。
 
+Linux の全 Bats は、物理パスが `/tmp` の外にある task worktree で実行する。一部の Bats が bubblewrap の中で `/tmp` を覆うため、`scripts/test.sh` は依存の導入前に `/tmp` 配下の worktree を検出する。Orca の標準 worktree ディレクトリなどに checkout を用意して再実行する。
+
 検証は Linux／WSL2 の linked task worktree から、[verify-ai-tools.py](../scripts/verify-ai-tools.py) を使って開始する。最初の Nix 評価より前に、一時 HOME・全 XDG・TMP と bubblewrap の書込み境界を用意する。コマンドと子プロセスから見えるホスト filesystem を read-only にし、ホスト側の書込み先は対象 task worktree、その Git metadata（common dir を含む）、`/tmp/codex` に限定する。`/tmp` を固定利用する CLI には namespace 内の専用 tmpfs を与え、その中へ共有 `/tmp/codex` を bind する。専用 `/tmp` の内容はホストへ残らない。Nix store の `bwrap` がない、linked worktree の所属が不正、または OS 境界を作れない場合は停止する。通常 Linux は `--shell default`、WSL2 は `--shell wsl` を指定する。Linux 以外の保護付き検証起動は未対応で拒否する。
 
 ```bash

@@ -252,6 +252,12 @@ import shutil
 import sys
 from pathlib import Path
 
+if sys.platform == "linux" and Path.cwd().is_relative_to("/tmp"):
+    raise SystemExit(
+        "全 Bats は Linux の /tmp 配下にある worktree では実行できません。"
+        "Orca の標準ディレクトリなど、物理パスが /tmp の外にある task worktree で再実行してください。"
+    )
+
 with_env = shutil.which("with-env")
 print(f"python3: {Path(sys.executable).resolve()}")
 print(f"with-env: {Path(with_env).resolve() if with_env else '未検出'}")

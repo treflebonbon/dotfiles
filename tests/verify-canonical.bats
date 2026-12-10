@@ -1,13 +1,15 @@
 #!/usr/bin/env bats
 
 load 'test_helper'
+load 'helpers/outside-tmpdir'
 
 setup() {
   setup_test_env
   local project_root
   project_root="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
   local base="$BATS_TEST_TMPDIR/base"
-  export SOURCE="$BATS_TEST_TMPDIR/worktree"
+  fixture_root=$(make_outside_tmpdir)
+  export SOURCE="$fixture_root/worktree"
   mkdir -p "$base/scripts" "$base/tests"
   cp "$project_root/scripts/test.sh" "$project_root/scripts/verification_env.py" "$project_root/scripts/scratch-tmpdir.sh" "$project_root/scripts/runtime_test_checks.py" "$base/scripts/"
   cp "$project_root/tests/codex-repo-state.bats" "$base/tests/"
@@ -97,6 +99,10 @@ esac
 SH
   chmod +x "$TEST_BIN_DIR/lefthook" "$TEST_BIN_DIR/bats"
   stub_cmd bun
+}
+
+teardown() {
+  [ -z "${fixture_root:-}" ] || rm -rf -- "$fixture_root"
 }
 
 run_canonical() {

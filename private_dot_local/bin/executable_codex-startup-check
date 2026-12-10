@@ -41,7 +41,8 @@ def check_tools():
     )
     nix_store = os.environ.get("NIX_REMOTE", "")
     store_location = nix_store.partition("?")[0]
-    if store_location in ("local", "local://") or Path(store_location).is_absolute():
+    local_store = store_location in ("local", "local://") or Path(store_location).is_absolute()
+    if local_store:
         commands += (
             ("Nix ローカルストア", ["nix", "store", "info", "--store", nix_store, "--json"]),
         )
@@ -50,6 +51,8 @@ def check_tools():
         passed, message = check(command)
         print(f"{name} {message}")
         all_passed = all_passed and passed
+    if not local_store:
+        print("Nix ローカルストア 未設定")
     return 0 if all_passed else 1
 
 
@@ -78,7 +81,7 @@ def session_start():
                 "このターンの最初に、セッションの作業ディレクトリで通常のシェルツールを使い、"
                 '`python3 -I "$HOME/.local/bin/codex-startup-check" --check` '
                 "を一度実行する。権限昇格を要求しない。"
-                f"承認モード（{mode}）と、Git・Nix daemon・設定済みの Nix ローカルストアの検査結果を"
+                f"承認モード（{mode}）と、Git・Nix daemon・Nix ローカルストアの検査結果を"
                 "ユーザーに短く表示してから依頼を続ける。"
                 "終了コードが非0でもすべての検査結果を読む。コマンドが起動しない場合は、そのエラーを伝える。"
             ),
