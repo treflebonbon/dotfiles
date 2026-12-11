@@ -10,15 +10,15 @@ let
   releases = {
     x86_64-linux = {
       asset = "waza-linux-amd64";
-      hash = "sha256-mGXOUQgNAF402zQ72i1jKA3oZKMPmpXWyYa/Amk1tA8=";
+      hash = "sha256-O5tLvZVGVBYqBJ8CBhNQYm7wOCS5tuuhNPCrVDMIGTg=";
     };
     aarch64-linux = {
       asset = "waza-linux-arm64";
-      hash = "sha256-x5kUSxbR2+uzzQZVAaMgUXoim/kPI6ks3hljNEhmZkc=";
+      hash = "sha256-2Py5mYb4JnDj+LnIoRixo/053cRcIrk0KyicoobzvYE=";
     };
     aarch64-darwin = {
       asset = "waza-darwin-arm64";
-      hash = "sha256-S/l6/xhnU7lFrBb3EBriK+eR5bTNBA2taaO4ghHBz+k=";
+      hash = "sha256-WcWvWbLhAoXflrhFKTv4jpOdt3Vc2zsBUy3pWXO+Tts=";
     };
   };
 
@@ -26,7 +26,7 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "waza";
-  version = "0.42.0";
+  version = "0.42.3";
 
   src = fetchurl {
     url = "https://github.com/microsoft/waza/releases/download/v${finalAttrs.version}/${release.asset}";
