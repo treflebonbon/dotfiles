@@ -342,6 +342,8 @@ setup() {
   grep -q 'releases/download/v\${finalAttrs.version}' "$pkg"
   grep -q 'dontUnpack = true' "$pkg"
   ! grep -q 'unstable-2026-04-28' "$pkg"
+  # Waza の製品利用 telemetry は opt-out 式で、DISABLE_TELEMETRY では止まらない（WAZA_TELEMETRY_OPTOUT で止める）
+  grep -Eq 'WAZA_TELEMETRY_OPTOUT[[:space:]]*=[[:space:]]*"1"' "$module"
   ! grep -q 'buildGoModule' "$pkg"
   ! grep -q 'waza-src' "$flake"
   ! grep -q 'waza-src' "$module"
