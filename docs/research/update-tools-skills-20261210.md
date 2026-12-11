@@ -31,4 +31,4 @@
 
 ## 最終確認
 
-（Matt Pocock 取り下げ後の `lefthook run test` の結果をここに追記する）
+Matt Pocock の採用を取り下げ、`codex-config.bats` の execpolicy テストを `run --separate-stderr` に直した tree（`6fc8853`）で `lefthook run test` は成功 868・失敗 0・スキップ 25・計画 893、終了コード 0。
