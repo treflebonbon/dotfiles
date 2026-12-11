@@ -52,3 +52,7 @@ Orca workspace ごとの環境（ポート・`.env` などの分離）を設定�
 live 配備後の `verify-apm-deployment.mjs --live` が `orca-cli` の `SKILL.md` の hash 不一致で停止した。lock の hash は pin `ed149abb`（上流 `9070f040`）の内容と一致する一方、配備ファイルは上流 `44ade060`（2026-11-27）の内容と一致し、`~/.agents` と `~/.claude` の両方で更新時刻が 2026-11-30 17:59:38 だった。Orca アプリは `~/.agents/.orca-skill-digests/<skill>/<内容の sha256>` に自前の台帳を持ち、`orca-cli`・`orchestration`・`orca-computer-use`・`orca-per-workspace-env` の台帳が存在する。台帳の内容と時刻から、アプリが同梱版を配備先へ直接書き込み、APM が配備した版を上書きしたと推定する（書き込みの瞬間は観測していない）。APM は lock の commit が配備済みなら再配備しないため、アプリ更新のたびに不一致が残る。
 
 `computer-use` と同じく、書き手をアプリへ一本化する。`apm.yml` と lock から `orca-cli` と `orchestration` を外す。導入する APM 管理の Orca skill は `orca-per-workspace-env` の 1 件になる。`orca-per-workspace-env` もアプリの台帳に存在するため、同じ不一致が起きた場合は同様に外す。
+
+## 2026-12-11 改訂（2）: `orca-per-workspace-env` も APM 管理から外す
+
+`orca-per-workspace-env` もアプリの台帳（`.orca-skill-digests`）に存在するため、不一致の再発を待たずに外す。`stablyai/orca` の skill は `orca-cli`・`orchestration`・`orca-per-workspace-env`・`orca-computer-use` のすべてをアプリが配備し、APM 管理の Orca skill は 0 件になる。

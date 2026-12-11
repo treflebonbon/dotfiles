@@ -2524,23 +2524,6 @@ dependencies:
     .claude/skills/shadcn/rules/styling.md: sha256:f88fbd72dff862805b786dc7d7e4c74c83030fc278c5b97c993e4e665001798c
     .claude/skills/shadcn/scripts/showcase-coverage.mjs: sha256:fb593e0806414d23b51354a46881f0b2873afc226bda0926a22f83cbd60af2fa
   content_hash: sha256:e976181d1ffe560455eb3c7bd83cec5f111a23b32128c20718fd0db6e071fb2d
-- repo_url: stablyai/orca
-  name: orca-per-workspace-env
-  host: github.com
-  resolved_commit: 42cb08d74fcf1f374834c849b3f212ec899affbf
-  version: unknown
-  virtual_path: skills/orca-per-workspace-env
-  is_virtual: true
-  package_type: claude_skill
-  deployed_files:
-  - .agents/skills/orca-per-workspace-env
-  - .agents/skills/orca-per-workspace-env/SKILL.md
-  - .claude/skills/orca-per-workspace-env
-  - .claude/skills/orca-per-workspace-env/SKILL.md
-  deployed_file_hashes:
-    .agents/skills/orca-per-workspace-env/SKILL.md: sha256:7b449975d16efe714c9a43c1f03e36ca616bf363c128fe381393b6b87c0c9dbe
-    .claude/skills/orca-per-workspace-env/SKILL.md: sha256:7b449975d16efe714c9a43c1f03e36ca616bf363c128fe381393b6b87c0c9dbe
-  content_hash: sha256:594b8efb0d31fd2b76f97fffb41dc83271f5327ea88a176de96ccf960121bab3
 - repo_url: supabase/agent-skills
   name: supabase-postgres-best-practices
   host: github.com
@@ -6430,24 +6413,6 @@ deployments:
   - googlechrome/modern-web-guidance/skills/modern-web-guidance
   active_owner: googlechrome/modern-web-guidance/skills/modern-web-guidance
   content_hash: sha256:ed20a7cb5bb400b186e234ec0f4ffa0d923ded078447777ff42499cce902afa9
-- kind: project-relative
-  target: claude
-  value: .claude/skills/orca-per-workspace-env
-  runtime: null
-  scope: project
-  owners:
-  - stablyai/orca/skills/orca-per-workspace-env
-  active_owner: stablyai/orca/skills/orca-per-workspace-env
-  content_hash: null
-- kind: project-relative
-  target: claude
-  value: .claude/skills/orca-per-workspace-env/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - stablyai/orca/skills/orca-per-workspace-env
-  active_owner: stablyai/orca/skills/orca-per-workspace-env
-  content_hash: sha256:7b449975d16efe714c9a43c1f03e36ca616bf363c128fe381393b6b87c0c9dbe
 - kind: project-relative
   target: claude
   value: .claude/skills/pdf
@@ -13297,24 +13262,6 @@ deployments:
   - googlechrome/modern-web-guidance/skills/modern-web-guidance
   active_owner: googlechrome/modern-web-guidance/skills/modern-web-guidance
   content_hash: sha256:ed20a7cb5bb400b186e234ec0f4ffa0d923ded078447777ff42499cce902afa9
-- kind: project-relative
-  target: codex
-  value: .agents/skills/orca-per-workspace-env
-  runtime: null
-  scope: project
-  owners:
-  - stablyai/orca/skills/orca-per-workspace-env
-  active_owner: stablyai/orca/skills/orca-per-workspace-env
-  content_hash: null
-- kind: project-relative
-  target: codex
-  value: .agents/skills/orca-per-workspace-env/SKILL.md
-  runtime: null
-  scope: project
-  owners:
-  - stablyai/orca/skills/orca-per-workspace-env
-  active_owner: stablyai/orca/skills/orca-per-workspace-env
-  content_hash: sha256:7b449975d16efe714c9a43c1f03e36ca616bf363c128fe381393b6b87c0c9dbe
 - kind: project-relative
   target: codex
   value: .agents/skills/pdf
