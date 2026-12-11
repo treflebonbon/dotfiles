@@ -275,6 +275,15 @@ liveモードはroot metadataと所有権ledgerを含むlock全体の一致、�
 
 manifestの一致と対象ファイルの反映は `chezmoi verify`、公開pluginのcurrent stateは既存の両verifierで別に確認する。`apm audit --ci` はlock生成時の隔離runtimeで行う。稼働中のCodexログ等を含むHOME全体へaudit replayを適用せず、liveの完了判断には上記の所有範囲を使う。live比較の成功は隔離auditや管理外スキルの検証を実施したという意味にはしない。
 
+#### 配備済みファイルを APM が skip したとき
+
+lock の `package_type` が変わる更新（例: Matt の `apm_package` → `marketplace_plugin`）では、`apm install --frozen` が台帳の基準を失い、既存ファイルを `Skipped …: no trustworthy local deployment baseline` と報告して上書きしない。新規ファイルだけが配備され、新旧が混在する。`--live` の照合は `ENOENT`（新ファイルの欠落）または hash 不一致で止まる。
+
+1. 手順を進める前に、対象 dependency の配備済み全ファイルを、旧 lock（`git show HEAD~1:apm.lock.yaml` など）と新 lock の `deployed_file_hashes` に突き合わせる。どちらにも一致しないファイルが 1 件でもあれば手で変更されたものなので、`--force` を使わず内容をユーザーへ示す。LF 正規化した hash も候補にする。
+2. 全件が旧 lock か新 lock に一致するときだけ、`run_onchange_after_apm-install.sh.tmpl` を render した script の `apm install --frozen --target claude,codex --https` に `--force` を足して一度実行する。lock が書き戻されていないことを SHA-256 で確認する。
+3. 新 lock から消えたファイル（上流の削除・リネーム）は APM が撤去しないため、`--live` が「台帳外の配備file」で止まる。各ファイルが旧 lock の hash と一致し、新 lock にも上流 tree にも存在しないことを確認し、ユーザーの承認を得てから削除する。同名でも別 skill の file（例: `domain-modeling/GLOSSARY-FORMAT.md`）は対象にしない。
+4. `--live` の照合を再実行して `PASS` を確認する。
+
 ### Matt Pocock の更新ゲート
 
 **Matt Pocock managed full set の update gate**: candidate revision は [ADR-0042](../docs/adr/0042-mattpocock-managed-set-update-gate.md) の順序で [実行可能な gate](../tests/mattpocock-update-gate.sh) に通す。隔離 runtime 内だけで accepted lock の非 candidate dependency を一時的に exact pin し、lock generation → `apm install --frozen`（SHA-256 no-rewrite）→ `apm audit --ci` → full-set discovery / workflow payload contract → related workflow contract tests → full `bats tests/` → `chezmoi --source "$SOURCE_DIR" apply --dry-run` を一つの検証境界とする。candidate package と Matt 単独所有の deployment ledger record だけを比較対象から外し、共有 owner を持つ record を含む非 Matt lock field の drift、candidate 外の manifest 差分、full-set / cleanup mismatch、native route、`@latest` / `main` / native Claude plugin / universal installer は reject する。全て通過した exact commit だけを採用し、失敗時は accepted manifest / lock pair を保持して partial adoption を commit しない。
