@@ -105,6 +105,7 @@ assert_lock_entry() {
   grep -Fq 'remotion-dev/skills/skills/remotion-best-practices#a3f4098a2afd0e13f6a6f8c8760e275f75457ea9' "$manifest"
   ! grep -Fq 'stablyai/orca/skills/orca-cli' "$manifest"
   ! grep -Fq 'stablyai/orca/skills/orchestration' "$manifest"
+  ! grep -Fq 'stablyai/orca/skills/orca-per-workspace-env' "$manifest"
   ! grep -Fq 'herdrdev/herdr/skills/herdr' "$manifest"
   ! grep -Fq 'repo_url: herdrdev/herdr' "$lock"
   ! grep -Fq 'virtual_path: skills/herdr' "$lock"
@@ -134,9 +135,8 @@ assert_lock_entry() {
   ! grep -Fq 'virtual_path: skills/computer-use' "$lock"
   ! grep -Fq 'virtual_path: skills/orca-cli' "$lock"
   ! grep -Fq 'virtual_path: skills/orchestration' "$lock"
-  assert_lock_entry "$lock" 'stablyai/orca' 'orca-per-workspace-env' \
-    '[0-9a-f]{40}' \
-    'sha256:594b8efb0d31fd2b76f97fffb41dc83271f5327ea88a176de96ccf960121bab3'
+  ! grep -Fq 'virtual_path: skills/orca-per-workspace-env' "$lock"
+  ! grep -Fq 'repo_url: stablyai/orca' "$lock"
   manifest_pins="$(
     sed -nE 's/^[[:space:]]*-[[:space:]]+([^#[:space:]]+)#([0-9a-f]{40})[[:space:]]*$/\1 \2/p' "$manifest" |
       awk '{

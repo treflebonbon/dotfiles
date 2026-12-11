@@ -37,9 +37,5 @@ dependencies:
     - mattpocock/skills#6f7f7831a625f040a8e06a0e7954826b87ce775a
     # Effect-TS/skills
     - Effect-TS/skills/skills/effect-ts
-    # stablyai/orca — ORCA Agent IDE 連携。orca CLI 自体は Orca アプリが terminal に
-    # 注入するため dotfiles では配線しない。公式手順の npx skills add ではなく apm 管理
-    # を選ぶ理由と導入する skill の選定理由は ADR-0011 参照。
-    # computer-use・orca-cli・orchestration は Orca アプリが自前の台帳（~/.agents/.orca-skill-digests）で
-    # 直接配備し、APM の配備先を上書きして lock と食い違うため管理しない。
-    - stablyai/orca/skills/orca-per-workspace-env
+    # stablyai/orca の skill（orca-cli・orchestration・orca-per-workspace-env・computer-use）は
+    # Orca アプリが自前の台帳（~/.agents/.orca-skill-digests）で直接配備するため管理しない（ADR-0011）。
