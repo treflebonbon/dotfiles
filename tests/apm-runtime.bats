@@ -44,7 +44,7 @@ assert_lock_entry() {
 @test "APM selects validated Impeccable and retains specialist UI skills" {
   local manifest="$PROJECT_ROOT/apm.yml"
 
-  grep -Fq 'pbakaus/impeccable/.agents/skills/impeccable#e8bb44356318379e054dc61c46b1340060945d4f' "$manifest"
+  grep -Fq 'pbakaus/impeccable/.agents/skills/impeccable#179c3919db60d1b097268e241c96cd198698a929' "$manifest"
   ! grep -Fq 'anthropics/skills/skills/frontend-design' "$manifest"
 
   local skill
@@ -58,8 +58,8 @@ assert_lock_entry() {
 
   grep -Fq 'apm_version: 0.35.0' "$lock"
   grep -Fq 'repo_url: pbakaus/impeccable' "$lock"
-  grep -Fq 'resolved_commit: e8bb44356318379e054dc61c46b1340060945d4f' "$lock"
-  grep -Fq 'content_hash: sha256:d8fcc96e68b46421b218fcc57222f473e05a406bf5ce11c7f0cc395855e0a07c' "$lock"
+  grep -Fq 'resolved_commit: 179c3919db60d1b097268e241c96cd198698a929' "$lock"
+  grep -Fq 'content_hash: sha256:36c8dfaf6b061661b51f6cd4bc692156ba83e2261e672342aa6e19960c407b2a' "$lock"
   grep -Fq 'virtual_path: .agents/skills/impeccable' "$lock"
   grep -Fq '.agents/skills/impeccable/scripts/impeccable' "$lock"
   grep -Fq '.claude/skills/impeccable/scripts/impeccable' "$lock"

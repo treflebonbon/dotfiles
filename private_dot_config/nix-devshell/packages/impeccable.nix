@@ -9,22 +9,22 @@ let
   releases = {
     x86_64-linux = {
       asset = "impeccable-linux-x64";
-      hash = "sha256-c5xxnv3Kj5Pgx84UmViMR9JrveL4u2Owk81qXM9qaRM=";
+      hash = "sha256-3fErTm/t0UaJrlPeHT7B8uuAJsrUpc9LcrBARsmD2GA=";
     };
     aarch64-linux = {
       asset = "impeccable-linux-arm64";
-      hash = "sha256-AnJQZdtIh4DYaVT0EGvmzAzfNz6I58GYkctMNXiJqF0=";
+      hash = "sha256-AMk+A5DoYamS3xnqRu4I0U8O90iLjLaqUvQ5rbQ3Bh8=";
     };
     aarch64-darwin = {
       asset = "impeccable-darwin-arm64";
-      hash = "sha256-Ntqng//1a5vAiDajEc+MvjfK6SAXtuYOlE3QZwTkkCQ=";
+      hash = "sha256-x0UKlpcj+pbAN7dJ8FyoizzUAjB4003+PQbWSME2LIc=";
     };
   };
   release = releases.${system} or (throw "impeccable is not packaged for ${system}");
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "impeccable";
-  version = "0.1.32";
+  version = "0.1.36";
 
   src = fetchurl {
     url = "https://github.com/pbakaus/impeccable/releases/download/engine-v${finalAttrs.version}/${release.asset}";
