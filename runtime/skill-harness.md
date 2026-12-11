@@ -279,7 +279,7 @@ manifestの一致と対象ファイルの反映は `chezmoi verify`、公開plug
 
 lock の `package_type` が変わる更新（例: Matt の `apm_package` → `marketplace_plugin`）では、`apm install --frozen` が台帳の基準を失い、既存ファイルを `Skipped …: no trustworthy local deployment baseline` と報告して上書きしない。新規ファイルだけが配備され、新旧が混在する。`--live` の照合は `ENOENT`（新ファイルの欠落）または hash 不一致で止まる。
 
-1. 手順を進める前に、対象 dependency の配備済み全ファイルを、旧 lock（`git show HEAD~1:apm.lock.yaml` など）と新 lock の `deployed_file_hashes` に突き合わせる。どちらにも一致しないファイルが 1 件でもあれば手で変更されたものなので、`--force` を使わず内容をユーザーへ示す。LF 正規化した hash も候補にする。
+1. 手順を進める前に、lock の**全 dependency**の配備済みファイルを、旧 lock（`git show HEAD~1:apm.lock.yaml` など）と新 lock の `deployed_file_hashes` に突き合わせる。`--force` は manifest 全体の install に効き（APM 0.35.0 では「Overwrite locally-authored files on collision」）、復旧対象の dependency に限定できないため、対象外の dependency の手変更も上書きしうる。どちらにも一致しないファイルが 1 件でもあれば（dependency を問わず）手で変更されたものなので、`--force` を使わず内容をユーザーへ示す。LF 正規化した hash も候補にする。
 2. 全件が旧 lock か新 lock に一致するときだけ、`run_onchange_after_apm-install.sh.tmpl` を render した script の `apm install --frozen --target claude,codex --https` に `--force` を足して一度実行する。lock が書き戻されていないことを SHA-256 で確認する。
 3. 新 lock から消えたファイル（上流の削除・リネーム）は APM が撤去しないため、`--live` が「台帳外の配備file」で止まる。各ファイルが旧 lock の hash と一致し、新 lock にも上流 tree にも存在しないことを確認し、ユーザーの承認を得てから削除する。同名でも別 skill の file（例: `domain-modeling/GLOSSARY-FORMAT.md`）は対象にしない。
 4. `--live` の照合を再実行して `PASS` を確認する。
