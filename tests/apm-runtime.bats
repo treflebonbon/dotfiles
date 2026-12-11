@@ -103,7 +103,8 @@ assert_lock_entry() {
 
   grep -Fq 'GoogleChrome/modern-web-guidance/skills/modern-web-guidance#2b4aa13a72dd47cd135b06ce5abfccd92e19b24f' "$manifest"
   grep -Fq 'remotion-dev/skills/skills/remotion-best-practices#a3f4098a2afd0e13f6a6f8c8760e275f75457ea9' "$manifest"
-  grep -Fq 'stablyai/orca/skills/orca-cli#ed149abb125c1c3a5c8d1a9bb94e325054eeb9d0' "$manifest"
+  ! grep -Fq 'stablyai/orca/skills/orca-cli' "$manifest"
+  ! grep -Fq 'stablyai/orca/skills/orchestration' "$manifest"
   ! grep -Fq 'herdrdev/herdr/skills/herdr' "$manifest"
   ! grep -Fq 'repo_url: herdrdev/herdr' "$lock"
   ! grep -Fq 'virtual_path: skills/herdr' "$lock"
@@ -131,12 +132,8 @@ assert_lock_entry() {
     '[0-9a-f]{40}' \
     'sha256:e976181d1ffe560455eb3c7bd83cec5f111a23b32128c20718fd0db6e071fb2d'
   ! grep -Fq 'virtual_path: skills/computer-use' "$lock"
-  assert_lock_entry "$lock" 'stablyai/orca' 'orca-cli' \
-    'ed149abb125c1c3a5c8d1a9bb94e325054eeb9d0' \
-    'sha256:7937f8f508206f9e962e1fdf1dd32efc368026a784674098ca3b7bd3d19f396a'
-  assert_lock_entry "$lock" 'stablyai/orca' 'orchestration' \
-    '[0-9a-f]{40}' \
-    'sha256:bc20668ce7a7898bba95927840711d408836b30825da959c1155d5d547bbc9ca'
+  ! grep -Fq 'virtual_path: skills/orca-cli' "$lock"
+  ! grep -Fq 'virtual_path: skills/orchestration' "$lock"
   assert_lock_entry "$lock" 'stablyai/orca' 'orca-per-workspace-env' \
     '[0-9a-f]{40}' \
     'sha256:594b8efb0d31fd2b76f97fffb41dc83271f5327ea88a176de96ccf960121bab3'
