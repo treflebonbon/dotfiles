@@ -13,4 +13,15 @@
 
 ## 未完了
 
-Advisor 再検証と、`cf` 1.0.0 の採用（2026-12-11 19:07Z 以降に再指示）は未実施。更新全体は未完了。
+## Advisor 再検証（Claude Code 2.1.341）
+
+[`runtime/ai-runtimes.md`](../../runtime/ai-runtimes.md) の Advisor tool 節の手順で、pin 2.1.341 の公開 `.claude-wrapped` を調べた。結果は同節に記録した。要点:
+
+- 出現件数が大きく減り（kill switch 4→1、experimental env var 4→2、`tengu_sage_compass2` 2→1、`advisorModel` 38 前後→3）、判定ロジックは文字列として取り出せなかった。kill switch → env var → フラグ → rank 比較の順序は**未検証**。
+- ユーザー向け文言から、catalog に rank が無い model には env var が必要なことと、advisor は主 model 以上の能力が必要なことが読める［推論］。
+- 実 advisor 呼出しは未確認。
+- 検証中に、live の `~/.claude/settings.json` の `advisorModel` が `fable` で、管理値（`settings.json.tmpl` の `opus`）とずれていることを見つけた。`chezmoi status` の `.claude/settings.json` の差分に含まれるとみられる。今回は変更していない。
+
+## 未完了
+
+`cf` 1.0.0 の採用（2026-12-11 19:07Z 以降に再指示）は未実施。更新全体は未完了。
