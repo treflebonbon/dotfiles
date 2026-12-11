@@ -8,10 +8,10 @@
 
 buildNpmPackage {
   pname = "cloudflare-cli";
-  version = "1.0.0-rc.6";
+  version = "1.0.0";
 
   src = ./cloudflare-cli;
-  npmDepsHash = "sha256-pXqIg3O97V28BJV5/1br55rHzPGlX6adxXrrw+rcg5k=";
+  npmDepsHash = "sha256-U7g7C5Qp9xMvKfphhDTomvjD+7+mJtOlTRT3DsGim0g=";
   npmFlags = [ "--ignore-scripts" ];
   dontNpmBuild = true;
   nativeBuildInputs = [ makeWrapper ];
@@ -31,7 +31,7 @@ buildNpmPackage {
   '';
 
   meta = {
-    description = "Cloudflare official CLI (pinned beta)";
+    description = "Cloudflare official CLI (pinned)";
     homepage = "https://developers.cloudflare.com/cf/";
     license = with lib.licenses; [
       mit
