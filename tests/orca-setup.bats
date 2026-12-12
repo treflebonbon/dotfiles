@@ -11,6 +11,7 @@ setup() {
   cd "$BATS_TEST_TMPDIR/worktree"
   git init --quiet
   printf '.codex\n' >.gitignore
+  stub_cmd codex-git-read
   stub_cmd bun
   SETUP_COMMAND=$(sed -n 's/^  setup: //p' "$SOURCE/orca.yaml")
   mkdir scripts
@@ -158,12 +159,29 @@ for config, store in [("host-config.toml", host_store), (".codex/config.toml", w
   [ ! -e .codex ]
 }
 
-@test "Orca setup はローカルストアの設定を新規作成してから依存を導入する" {
+@test "Orca setup はローカルストアと Git の設定を準備してから依存を導入する" {
   run env NIX_REMOTE='local?root=/test/store with space' bash -e -c "$SETUP_COMMAND"
   assert_success
+  assert_log_contains "codex-git-read"
   assert_log_contains "bun install --frozen-lockfile"
   [ "$(cat .codex/config.toml)" = $'[shell_environment_policy.set]\nNIX_REMOTE = "local?root=/test/store with space"' ]
   grep -Fxq 'setupAgentStartupPolicy: wait-for-setup' "$SOURCE/orca.yaml"
+}
+
+@test "Orca setup は Git の登録に失敗した場合に依存を導入しない" {
+  stub_cmd codex-git-read 1
+  run env NIX_REMOTE=daemon bash -e -c "$SETUP_COMMAND"
+  assert_failure
+  assert_log_contains "codex-git-read"
+  refute_log_contains "bun install"
+}
+
+@test "Orca setup は codex-git-read が未導入の環境でも依存を導入する" {
+  mv "$TEST_BIN_DIR/codex-git-read" "$BATS_TEST_TMPDIR/"
+  ln -s "$(command -v python3)" "$TEST_BIN_DIR/python3"
+  run env PATH="$TEST_BIN_DIR" NIX_REMOTE=daemon "$(command -v bash)" -e -c "$SETUP_COMMAND"
+  assert_success
+  assert_log_contains "bun install --frozen-lockfile"
 }
 
 @test "Orca setup は既存の TOML の対象キーと同じ行の値だけを更新する" {
