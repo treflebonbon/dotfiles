@@ -1,9 +1,10 @@
-"""Orca の setup で、ホストの Nix ローカルストアを Codex に渡す。"""
+"""Orca の setup で、Codex の Nix ローカルストアと Git 読み取りを準備する。"""
 
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -141,7 +142,7 @@ def with_store_permission(original, root):
     return updated
 
 
-def main():
+def configure_nix_store():
     explicit_store = os.environ.get(KEY, "")
     location = explicit_store.partition("?")[0]
     if explicit_store and location not in ("local", "local://") and not Path(location).is_absolute():
@@ -188,6 +189,9 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        configure_nix_store()
     except (OSError, ValueError, AttributeError):
         raise SystemExit("Orca setup: .codex/config.toml のストア設定を安全に更新できませんでした。") from None
+    register = shutil.which("codex-git-read")
+    if register is not None:
+        raise SystemExit(subprocess.run([register], check=False).returncode)
