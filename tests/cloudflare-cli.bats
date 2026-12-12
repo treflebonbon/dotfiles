@@ -2,6 +2,17 @@
 
 bats_require_minimum_version 1.5.0
 
+# 配備済み devShell ではなく、この tree の package を検証する（pin 更新を配備前に通すため）。
+setup_file() {
+  local package
+  package="$(PROJECT_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)" nix build --no-link --print-out-paths --impure --no-write-lock-file --option warn-dirty false --expr '
+    let user = builtins.getFlake (builtins.getEnv "PROJECT_ROOT" + "/private_dot_config/nix-devshell");
+    in builtins.head (builtins.filter (package: (package.pname or "") == "cloudflare-cli")
+      user.devShells.${builtins.currentSystem}.default.nativeBuildInputs)
+  ')"
+  export PATH="$package/bin:$PATH"
+}
+
 setup() {
   expected_cf_version="$(jq -er '.dependencies.cf' "$BATS_TEST_DIRNAME/../private_dot_config/nix-devshell/packages/cloudflare-cli/package.json")"
   mkdir -p "$BATS_TEST_TMPDIR/project"
