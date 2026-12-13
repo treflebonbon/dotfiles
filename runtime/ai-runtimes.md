@@ -171,7 +171,7 @@ Linux／WSL2 では、設定生成時に Orca の管理ランチャー `~/.orca/
 
 Orca のネイティブチャットでは、入力欄の権限ピッカーでセッションのモードを確認できる。Codex ターミナルで起動時から権限設定を表示するには、Codex の `/statusline` で `permissions` と `approval-mode` を追加する。権限プロファイルまたはサンドボックスと、承認モードがステータスラインに出る。`[tui]` は Codex の利用者設定として保存する。[Orca のネイティブチャット](https://orca.dev/docs/agents/native-chat)
 
-dotfiles の既存の Orca setup は、`scripts/setup-orca-nix.py` から `codex-git-read` を呼ぶ。エージェントの起動前に、新しい linked worktree の Git dir と Git common dir を `.codex/config.toml` に読み取り専用で登録する。Codex で有効になるのは信頼済みプロジェクトの `dotfiles` プロファイル。`codex-git-read` を配備していない環境では依存関係の導入へ進む。登録処理が失敗した場合は setup が停止する。
+dotfiles の Orca setup は、PATH に `codex-git-read` があり、`TREFLEBONBON_SKILLS_LIB` に値が設定されている場合、エージェントの起動前に新しい linked worktree の Git dir と Git common dir を `.codex/config.toml` に読み取り専用で登録する。Codex で有効になるのは信頼済みプロジェクトの `dotfiles` プロファイル。どちらかの条件を満たさない場合は Git 登録を省略して依存関係の導入へ進む。登録処理が失敗した場合は setup が停止する。
 
 標準の Orca worktree ディレクトリ（`~/orca/workspaces/`）配下で Codex を開くか再開すると、信頼済みの開始フックが最初のターンで発火する。フックは Codex の `/hooks` で確認する。Codex 0.172 時点（0.175 では未確認）の `permission_mode` は承認ポリシー由来で、`bypassPermissions` は承認要求なしを表す。Codex は通常のシェルツールで Git の状態参照と Nix daemon への接続を試し、承認モードと結果を報告する。`NIX_REMOTE` の指定がローカルストアなら利用可否を、ローカルストアの指定がなければ「Nix ローカルストア 未設定」を表示する。同じセッションから `codex-startup-check --check` で再確認できる。[Codex 0.172 のフック実装](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/src/hook_runtime.rs#L1079-L1086)
 

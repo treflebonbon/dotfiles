@@ -193,5 +193,5 @@ if __name__ == "__main__":
     except (OSError, ValueError, AttributeError):
         raise SystemExit("Orca setup: .codex/config.toml のストア設定を安全に更新できませんでした。") from None
     register = shutil.which("codex-git-read")
-    if register is not None:
+    if register is not None and os.environ.get("TREFLEBONBON_SKILLS_LIB"):
         raise SystemExit(subprocess.run([register], check=False).returncode)

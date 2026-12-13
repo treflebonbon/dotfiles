@@ -160,7 +160,8 @@ for config, store in [("host-config.toml", host_store), (".codex/config.toml", w
 }
 
 @test "Orca setup はローカルストアと Git の設定を準備してから依存を導入する" {
-  run env NIX_REMOTE='local?root=/test/store with space' bash -e -c "$SETUP_COMMAND"
+  run env TREFLEBONBON_SKILLS_LIB=/fixture/lib/bun NIX_REMOTE='local?root=/test/store with space' \
+    bash -e -c "$SETUP_COMMAND"
   assert_success
   assert_log_contains "codex-git-read"
   assert_log_contains "bun install --frozen-lockfile"
@@ -170,7 +171,7 @@ for config, store in [("host-config.toml", host_store), (".codex/config.toml", w
 
 @test "Orca setup は Git の登録に失敗した場合に依存を導入しない" {
   stub_cmd codex-git-read 1
-  run env NIX_REMOTE=daemon bash -e -c "$SETUP_COMMAND"
+  run env TREFLEBONBON_SKILLS_LIB=/fixture/lib/bun NIX_REMOTE=daemon bash -e -c "$SETUP_COMMAND"
   assert_failure
   assert_log_contains "codex-git-read"
   refute_log_contains "bun install"
@@ -179,9 +180,20 @@ for config, store in [("host-config.toml", host_store), (".codex/config.toml", w
 @test "Orca setup は codex-git-read が未導入の環境でも依存を導入する" {
   mv "$TEST_BIN_DIR/codex-git-read" "$BATS_TEST_TMPDIR/"
   ln -s "$(command -v python3)" "$TEST_BIN_DIR/python3"
-  run env PATH="$TEST_BIN_DIR" NIX_REMOTE=daemon "$(command -v bash)" -e -c "$SETUP_COMMAND"
+  run env PATH="$TEST_BIN_DIR" TREFLEBONBON_SKILLS_LIB=/fixture/lib/bun NIX_REMOTE=daemon \
+    "$(command -v bash)" -e -c "$SETUP_COMMAND"
   assert_success
   assert_log_contains "bun install --frozen-lockfile"
+}
+
+@test "Orca setup は固定版ライブラリの指定がなければ Git 登録を省略して依存を導入する" {
+  cp "$SOURCE/private_dot_local/bin/executable_codex-git-read" "$TEST_BIN_DIR/codex-git-read"
+  run env -u TREFLEBONBON_SKILLS_LIB NIX_REMOTE=daemon bash -e -c "$SETUP_COMMAND"
+  assert_success
+  run env TREFLEBONBON_SKILLS_LIB= NIX_REMOTE=daemon bash -e -c "$SETUP_COMMAND"
+  assert_success
+  [ ! -e .codex ]
+  [ "$(grep -Fxc -- "$TEST_BIN_DIR/bun install --frozen-lockfile" "$TEST_LOG")" -eq 2 ]
 }
 
 @test "Orca setup は既存の TOML の対象キーと同じ行の値だけを更新する" {
