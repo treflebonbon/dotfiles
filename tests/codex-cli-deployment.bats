@@ -182,6 +182,9 @@ MOVE
   deploy
   assert_success
   select_second_version
+  printf '#!/bin/sh\nprintf "copilot second\\n"\n' >"$FAKE_HOME/releases/second/bin/copilot"
+  chmod +x "$FAKE_HOME/releases/second/bin/copilot"
+  printf 'second\n' >"$FAKE_HOME/.config/nix-devshell/copilot-version"
   cat >"$TEST_BIN_DIR/mv" <<'MOVE'
 #!/bin/bash
 case "$2" in *.codex) exit 23;; esac
@@ -191,9 +194,15 @@ MOVE
   refresh 1
   assert_failure
   check_codex first
+  [ "$(readlink -f "$FAKE_HOME/.local/bin/copilot")" = "$FAKE_HOME/releases/second/bin/copilot" ]
+
+  rm "$FAKE_HOME/.local/bin/copilot"
+  : >"$TEST_LOG"
   refresh 0
   assert_success
   check_codex first
+  [ "$(readlink -f "$FAKE_HOME/.local/bin/copilot")" = "$FAKE_HOME/releases/second/bin/copilot" ]
+  refute_log_contains 'nix print-dev-env'
   grep -q 'Codex の公開に失敗' "$FAKE_HOME/.cache/nix-devshell-refresh.log"
 
   stub_real_cmd mv

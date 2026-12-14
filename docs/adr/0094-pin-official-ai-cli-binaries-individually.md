@@ -28,6 +28,7 @@ Orca や IDE に更新案内が出たときに、実際に利用する CLI を�
 - GitHub が npm で配布する3環境のネイティブパッケージを、同じ安定版と公開 `dist.integrity`（SHA-512）で固定する。Nix パッケージから起動時に `COPILOT_AUTO_UPDATE=false` を設定する。WSL2 では既存のキャッシュ更新で管理リンクも同期し、対話シェルと非対話ログインの両方で Copilot を解決できるようにする。
 - Quick Commands または IDE の端末から、dotfiles の task worktree で候補検証を実行する。3環境の配布物と Nix 評価、実行ホストでの `--version` が揃った場合に候補 pin を JSON で出力する。採用を確認してから、その JSON を `private_dot_config/nix-devshell/packages/copilot-cli.json` に反映する。
 - 初回移行の復旧は Copilot の pin を `null` に戻す。専用の固定 Numtide input `e641f80b4ed274d2eafaadef87d9fa8590edd6a0` が移行前の Copilot 1.0.124 を選ぶ。以降の公式版間の復旧には直前の検証済み pin を Git 履歴から使う。受入済み live source から対象パスを配備し、環境キャッシュの必須更新後に新規セッションで実体と版を確認する。Claude Code と Codex の復旧先も、適用中の品質 floor を満たす版から選ぶ。
+- 起動版が合わない場合は、新規セッションで `type -a copilot` と `copilot --version` を確認する。管理対象外の `~/.local/bin/copilot` が存在する場合は、`ls -ld ~/.local/bin/copilot` で所有者を確認し、リンクなら `readlink ~/.local/bin/copilot` でリンク先も調べる。管理リンクのリンク先は `~/.cache/nix-devshell-global-env.bash.copilot`。管理対象外の入口は導入元も確認する。ユーザーの了承後に、導入元の手順で競合を解消するか、既存の入口を別名に退避する。その後、[環境キャッシュの必須更新](../architecture.md#architecture)を再実行し、新規セッションで実体と版を再照合する。
 
 WSL2 で候補 1.0.125 を検証するコマンドは次のとおり。
 
