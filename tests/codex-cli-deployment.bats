@@ -23,10 +23,13 @@ setup() {
 printf 'codex-cli first\n'
 CLI
   chmod +x "$FAKE_HOME/releases/first/bin/codex"
+  printf '#!/bin/sh\nprintf "copilot first\\n"\n' >"$FAKE_HOME/releases/first/bin/copilot"
+  chmod +x "$FAKE_HOME/releases/first/bin/copilot"
   cat >"$TEST_BIN_DIR/nix" <<'NIX'
 #!/bin/bash
 printf 'nix %s\n' "$*" >>"$TEST_LOG"
 printf 'export NIX_DEVSHELL_CODEX_BIN=%q\n' "$HOME/releases/$(cat "$HOME/.config/nix-devshell/version")/bin/codex"
+printf 'export NIX_DEVSHELL_COPILOT_BIN=%q\n' "$HOME/releases/$(cat "$HOME/.config/nix-devshell/copilot-version" 2>/dev/null || printf first)/bin/copilot"
 NIX
   chmod +x "$TEST_BIN_DIR/nix"
 }
@@ -60,6 +63,29 @@ select_second_version() {
   deploy
   assert_success
   check_codex first
+}
+
+@test "Copilot の更新と復旧は非対話ログインに反映され Codex は同じ実体を使う" {
+  local version
+  mkdir -p "$FAKE_HOME/releases/second/bin"
+  printf '#!/bin/sh\nprintf "copilot second\\n"\n' >"$FAKE_HOME/releases/second/bin/copilot"
+  chmod +x "$FAKE_HOME/releases/second/bin/copilot"
+
+  for version in first second first; do
+    printf '%s\n' "$version" >"$FAKE_HOME/.config/nix-devshell/copilot-version"
+    refresh
+    assert_success
+    run env -i HOME="$FAKE_HOME" PATH=/usr/bin:/bin /bin/bash --noprofile -lc '
+      . "$HOME/.bash_profile"
+      readlink -f "$(command -v codex)"
+      readlink -f "$(command -v copilot)"
+      copilot --version
+    '
+    assert_success
+    assert_line --index 0 "$FAKE_HOME/releases/first/bin/codex"
+    assert_line --index 1 "$FAKE_HOME/releases/$version/bin/copilot"
+    assert_line --index 2 "copilot $version"
+  done
 }
 
 @test "pin 更新後の明示キャッシュ更新で選択版へ切り替わる" {

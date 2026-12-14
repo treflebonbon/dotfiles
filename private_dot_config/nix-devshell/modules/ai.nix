@@ -11,6 +11,12 @@
 let
   # upstream の derivation を保ち、Numtide の binary cache を再利用する。
   llm = inputs.llm-agents.packages.${system};
+  copilotPin = builtins.fromJSON (builtins.readFile ../packages/copilot-cli.json);
+  copilot =
+    if copilotPin == null then
+      inputs.llm-agents-copilot-rollback.packages.${system}.copilot-cli
+    else
+      pkgs.callPackage ../packages/copilot-cli.nix { };
   patched = import inputs.nixpkgs-brotli-sources { inherit system; };
   nodejs = pkgs.nodejs-bin;
   buildNpmPackage = pkgs.buildNpmPackage.override { inherit nodejs; };
@@ -107,6 +113,7 @@ in
     WAZA_TELEMETRY_OPTOUT = "1";
     CODEX_ISOLATION_CA_BUNDLE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
     NIX_DEVSHELL_CODEX_BIN = "${codex}/bin/codex";
+    NIX_DEVSHELL_COPILOT_BIN = "${copilot}/bin/copilot";
     IMPECCABLE_BIN = "${impeccable}/bin/impeccable";
   };
 
@@ -122,7 +129,7 @@ in
   ]
   ++ lib.optionals (forWsl && pkgs.stdenv.isLinux) [ llm.herdr ]
   ++ [
-    llm.copilot-cli
+    copilot
     llm.antigravity-cli
 
     # --- Code Review Context ---

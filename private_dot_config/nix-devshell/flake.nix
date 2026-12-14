@@ -28,6 +28,9 @@
       url = "github:numtide/llm-agents.nix/e641f80b4ed274d2eafaadef87d9fa8590edd6a0";
     };
 
+    # ADR-0094: Copilot 単体の切戻し先。共有 snapshot の更新から独立させる。
+    llm-agents-copilot-rollback.url = "github:numtide/llm-agents.nix/e641f80b4ed274d2eafaadef87d9fa8590edd6a0";
+
     # APM は更新対象から外し、修正済みの既存 output を維持する（ADR-0045）。
     llm-agents-apm.url = "github:numtide/llm-agents.nix/959a6e37234ae40e3ae6d4c9a564ec1a8803ccf9";
   };

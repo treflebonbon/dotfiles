@@ -145,7 +145,6 @@ setup() {
 @test "nix-devshell keeps the other agents pinned without Intel Darwin" {
   local module="$PROJECT_ROOT/private_dot_config/nix-devshell/modules/ai.nix"
 
-  grep -q '^    llm\.copilot-cli$' "$module"
   grep -q '^    llm\.antigravity-cli$' "$module"
   run grep -q 'x86_64-darwin' "$module"
   [ "$status" -ne 0 ]

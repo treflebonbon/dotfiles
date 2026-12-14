@@ -71,23 +71,22 @@ _nix_devshell_discard_temps() (
   rm -f -- "$1".tmp.* "$1".err.*
 )
 
-_nix_devshell_sync_codex() {
-  local cache="$1" selected_output="$2" log="$3"
-  [ "$selected_output" = wsl ] || return 0
-  local entry="$HOME/.local/bin/codex" managed="${cache}.codex" target temporary=""
+_nix_devshell_sync_cli() {
+  local cache="$1" log="$2" cli="$3" variable="$4" label="$5"
+  local entry="$HOME/.local/bin/$cli" managed="${cache}.$cli" target temporary=""
   if target=$(
     exec 9>&-
-    unset NIX_DEVSHELL_CODEX_BIN
+    unset "$variable"
     set +u
     # shellcheck source=/dev/null
     . "$cache" >/dev/null || exit 1
-    printf '%s\n' "${NIX_DEVSHELL_CODEX_BIN:-}"
+    printf '%s\n' "${!variable:-}"
   ); then
     [ -n "$target" ] || return 0
     # 専用の間接リンクを管理対象の識別に使い、Nix store への user link は保持する。
     if { [ -e "$entry" ] || [ -L "$entry" ]; } &&
       { [ ! -L "$entry" ] || [ "$(readlink "$entry")" != "$managed" ]; }; then
-      printf 'refresh-nix-devshell-cache: %s を保持し Codex の公開を省略します（管理対象外）。\n' "$entry" | tee -a "$log" >&2 || true
+      printf 'refresh-nix-devshell-cache: %s を保持し %s の公開を省略します（管理対象外）。\n' "$entry" "$label" | tee -a "$log" >&2 || true
       return 0
     fi
     if [[ "$target" = /* ]] && [ -f "$target" ] && [ -x "$target" ] &&
@@ -106,8 +105,15 @@ _nix_devshell_sync_codex() {
     fi
   fi
   rm -f -- "$temporary"
-  printf 'refresh-nix-devshell-cache: Codex の公開に失敗しました（%s）。再実行してください。\n' "$entry" | tee -a "$log" >&2 || true
+  printf 'refresh-nix-devshell-cache: %s の公開に失敗しました（%s）。再実行してください。\n' "$label" "$entry" | tee -a "$log" >&2 || true
   return 1
+}
+
+_nix_devshell_sync_wsl_launchers() {
+  local cache="$1" selected_output="$2" log="$3"
+  [ "$selected_output" = wsl ] || return 0
+  _nix_devshell_sync_cli "$cache" "$log" codex NIX_DEVSHELL_CODEX_BIN Codex &&
+    _nix_devshell_sync_cli "$cache" "$log" copilot NIX_DEVSHELL_COPILOT_BIN Copilot
 }
 
 _nix_devshell_refresh_locked() {
@@ -163,7 +169,7 @@ _nix_devshell_refresh_locked() {
     if [ -f "$CACHE" ] && [ -L "$profile" ] && [ -e "$profile" ]; then
       cached_id=$(tail -n 1 "$CACHE") || cached_id=""
       if [ "$cached_id" = "# nix-devshell-input-v1: $input_id" ]; then
-        _nix_devshell_sync_codex "$CACHE" "$selected_output" "$LOG"
+        _nix_devshell_sync_wsl_launchers "$CACHE" "$selected_output" "$LOG"
         return
       fi
     fi
@@ -213,7 +219,7 @@ _nix_devshell_refresh_locked() {
       if [ -s "$err" ]; then cat "$err" >>"$LOG" || true; fi
       rm -f "$err" || true
       printf 'refresh-nix-devshell-cache: cache refreshed\n'
-      _nix_devshell_sync_codex "$CACHE" "$selected_output" "$LOG"
+      _nix_devshell_sync_wsl_launchers "$CACHE" "$selected_output" "$LOG"
       return
     fi
     break

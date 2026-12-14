@@ -12,7 +12,7 @@
 
 **ユーザー環境キャッシュ**: direnv 管轄外でユーザー環境のツールを利用するために再利用する評価結果。生成元のソースと選択環境との対応を持ち、プロジェクト固有の環境や Nix のビルド成果物キャッシュとは区別する。 _Avoid_: Nix cache, direnv cache, ビルドキャッシュ
 
-**導入済み AI ツールセット**: ユーザー環境が共通の immutable upstream revision から公開する AI 関連 CLI の集合。upstream の全ツール一覧ではなく、実際に環境へ組み込まれたものだけを指す。 _Avoid_: llm-agents ツール, 全 AI ツール, upstream catalog
+**導入済み AI ツールセット**: ユーザー環境が検証済みの固定版で公開する AI 関連 CLI の集合。版は CLI ごと、または複数の CLI で共有する upstream revision で固定される。 _Avoid_: llm-agents ツール, 全 AI ツール, upstream catalog
 
 **dotfiles 管理ツール**: dotfiles が取得元と配布を管理する、リポジトリ編集用およびユーザー環境用のツールと汎用ランタイム。外部アプリが独自に供給するツールや、個別プロジェクトだけが所有する依存関係は含まない。 _Avoid_: 全インストール済みツール, AI ツールのみ
 

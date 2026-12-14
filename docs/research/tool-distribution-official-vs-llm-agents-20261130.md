@@ -245,3 +245,17 @@ Gemini / Antigravity 側の公式 CLI は `agy`（Antigravity CLI）。install �
 - B: 切り替えを見送り、llm-agents 経由を維持する。動機（鮮度・ビルド負荷）は 2026-11-30 時点で解消している（公式 npm の Claude Code 2.1.332、公式 release の Codex 0.172.0 がいずれも pin と同じ。Codex の closure は 723 MiB）。公式配布へ切り替えると Nix の hash pin、品質 floor の assert、3 system 評価を失う。
 - B の再検討条件（更新作業のたびに確認する）: (1) 公式の最新版が llm-agents の snapshot より 7 日以上先行している。(2) セキュリティ修正が公式にだけあり snapshot にない。(3) Codex の closure が 1.5 GiB を超える、または全 Bats がビルド負荷でタイムアウトする。数値は今日の実測（差 0 日、723 MiB）と 11-26 の問題値（2.8 GiB）の間に置いた。
 - ADR にはしない（元に戻すコストが小さい）。`GLOSSARY.md` への追加用語もない。
+
+## 配布経路の再検討（2026-12-14、`/grill-with-docs`）
+
+Claude Code、Codex、Antigravity CLI（`agy`）、GitHub Copilot CLI の配布経路を再検討する。今回の目的は Orca や IDE に CLI の更新案内が出たときに、実際に使う CLI を更新できるようにすること。ユーザーの画面では Orca のサイドバーに「CLI アップデート 4 件」と表示されていた。
+
+4本とも dotfiles が検証済みの実行版を選ぶ。たとえば Codex にだけ必要な修正版が出たときは、ほかの3本を据え置き、その1本を検証・更新し、必要ならその1本を旧版へ戻せることを条件とする。
+
+通知を見た人が Orca の Quick Commands や IDE 内の端末から dotfiles の管理更新を起動できればよい。Orca 標準の更新ボタンとの連携は任意とする。[Orca の Quick Commands](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/terminal.mdx#quick-commands)
+
+Orca v1.4.309 の公開実装では、更新対象のホストが CLI を解決し、標準の更新処理は CLI ごとのコマンドを選ぶ。Nix の固定版を更新する分岐は確認できなかった。画像の4件が解決した実行ファイルと、ボタンを押した場合の結果は未確認。[ホスト側の更新処理](https://github.com/stablyai/orca/blob/6c21a7f1b26fa222553c9dbaffd73342982b6369/src/main/agent-cli-update/agent-cli-update-service.ts#L213-L272) · [CLI ごとの更新コマンド](https://github.com/stablyai/orca/blob/6c21a7f1b26fa222553c9dbaffd73342982b6369/src/main/agent-cli-update/agent-cli-update-agents.ts#L40-L227)
+
+公式バイナリを CLI ごとに Nix で固定する。対象 CLI の候補取得と検証は管理更新の入口から始め、採用を確認してから反映する。適合する公式配布物や検証結果が揃わない CLI は現行版を使う。11月30日に決めた upstream との版差・セキュリティ修正・closure サイズの確認に加え、対象ホストの新規起動で実際に選ばれる版を照合する。
+
+Copilot から始め、Ubuntu 24.04／WSL2 を先行実機とする。既存3 system の公式配布物と Nix 評価も確認する。例として Copilot 1.0.125 の Linux x64・Linux ARM64・macOS ARM64 の公式 npm メタデータで、版と SHA-512 integrity の公開を確認した。実際に固定する版は採用時の検証を経て決める。設計はユーザーの最終確認を受けて確定した。[公式の版固定手順](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-programmatic-reference#pinning-the-cli-version) · [ADR-0094](../adr/0094-pin-official-ai-cli-binaries-individually.md)
