@@ -56,7 +56,7 @@ setup() {
   run --separate-stderr nix eval --impure --json --no-write-lock-file --option warn-dirty false --expr '
     let
       flake = builtins.getFlake ((builtins.getEnv "PROJECT_ROOT") + "/private_dot_config/nix-devshell");
-      names = [ "claude-code" "codex" "copilot-cli" "antigravity-cli" "code-review-graph" ];
+      names = [ "claude-code" "codex" "antigravity-cli" "code-review-graph" ];
     in builtins.mapAttrs (system: shells:
       map (name:
         let
@@ -71,7 +71,44 @@ setup() {
     ) flake.devShells
   '
   [ "$status" -eq 0 ]
-  jq -e 'length == 3 and all(.[]; length == 5)' <<<"$output"
+  jq -e 'length == 3 and all(.[]; length == 4)' <<<"$output"
+}
+
+@test "Copilot selects a verified official pin or its independent Numtide rollback on all systems" {
+  run --separate-stderr nix eval --impure --json --no-write-lock-file --option warn-dirty false --expr '
+    let
+      root = (builtins.getEnv "PROJECT_ROOT") + "/private_dot_config/nix-devshell";
+      flake = builtins.getFlake root;
+      pin = builtins.fromJSON (builtins.readFile (root + "/packages/copilot-cli.json"));
+      rollback = flake.inputs.llm-agents-copilot-rollback;
+      platforms = {
+        x86_64-linux = "linux-x64";
+        aarch64-linux = "linux-arm64";
+        aarch64-darwin = "darwin-arm64";
+      };
+    in assert rollback.rev == "e641f80b4ed274d2eafaadef87d9fa8590edd6a0";
+    builtins.mapAttrs (system: builtins.mapAttrs (_: shell:
+      let
+        platform = platforms.${system};
+        selected = builtins.filter (p: (p.pname or "") == "copilot-cli") shell.nativeBuildInputs;
+        package = builtins.head selected;
+        url = "https://registry.npmjs.org/@github/copilot-${platform}/-/copilot-${platform}-${pin.version}.tgz";
+      in assert builtins.length selected == 1;
+         assert shell.NIX_DEVSHELL_COPILOT_BIN == "${package}/bin/copilot";
+         if pin == null then
+           assert package.drvPath == rollback.packages.${system}.copilot-cli.drvPath;
+           package.version
+         else
+           assert package.src.urls == [ url ];
+           assert package.src.outputHash == pin.hashes.${platform};
+           assert package.dontBuild;
+           assert builtins.elem flake.inputs.nixpkgs.lib.sourceTypes.binaryNativeCode package.meta.sourceProvenance;
+           assert package.version == pin.version;
+           package.version
+    )) flake.devShells
+  '
+  [ "$status" -eq 0 ]
+  jq -e 'keys == ["aarch64-darwin", "aarch64-linux", "x86_64-linux"] and all(.[]; length == 2)' <<<"$output"
 }
 
 @test "APM retains the pre-update outputs and patched Brotli closure" {
