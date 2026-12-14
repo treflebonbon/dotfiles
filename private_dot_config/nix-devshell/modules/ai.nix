@@ -56,7 +56,7 @@ let
 
   # Snapshot versions and quality floors are independent; floor validation is in ADR-0047.
   minClaudeCode = "2.1.296";
-  minCodex = "0.162.0";
+  minCodex = "0.177.1";
 
   requireQualityFloor =
     {
@@ -93,7 +93,7 @@ let
     name = "codex";
     package = llm.codex;
     minimum = minCodex;
-    reason = "複数 denied file の Linux sandbox 起動、書込み可能な sandbox 構築用 executable、ripgrep 設定による deny-glob の弱体化を修正した版。";
+    reason = "管理既定の GPT-6.3 Astra を ChatGPT 認証で利用できる最小版。";
     decision = "docs/adr/0045-separate-llm-agents-and-apm-update-units.md";
   };
 

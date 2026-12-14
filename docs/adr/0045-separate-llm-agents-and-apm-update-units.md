@@ -247,6 +247,10 @@ CRG 2.3.9本体の`tree-sitter-language-pack>=0.3.0,<1`に対し、llm-agents側
 
 package setの`pkgs.nodejs.version`とツール同梱Node runtimeの版を区別し、後者は未確認として扱う。`tests/runtime-security.bats`はupstream 6 packageのderivation一致と、APMの更新前output維持・Brotli修正を別々に検査する。前者の成功は脆弱性修正の保証ではない。今回外したAPM切替、採用する管理スキル、検証範囲は[更新記録](../research/update-tools-skills-20261031.md)で追跡する。
 
+## 2026-12-14 amendment: GPT-6.3 Astra を Codex の管理既定にする
+
+ユーザーの指定により親の管理既定を `gpt-6.3-astra` / `xhigh` とし、ChatGPT 認証で利用できる最小版の 0.177.1 を Codex の floor とする。対応版は従来の Numtide snapshot から取り込む。子の設定は `gpt-6-luna` / `xhigh` を使う。[更新記録](../research/update-tools-skills-20261214.md) · [OpenAI の利用条件](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex)
+
 ## Consequences
 
 候補ごとの失敗を他の更新へ波及させず、snapshot packaging、通常の skill payload、hook runtime、workflow semantics をそれぞれの根拠で採否できる。一方、単一の一括更新より検証回数と順序制約は増える。

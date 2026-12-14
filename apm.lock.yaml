@@ -4,7 +4,7 @@ dependencies:
 - repo_url: anthropics/skills
   name: pdf
   host: github.com
-  resolved_commit: e4bb5d960d87126ff3b3a8af1a104b7db67560ba
+  resolved_commit: c82f95bc9d46711013adb11f692bcd915f559ce0
   version: unknown
   virtual_path: skills/pdf
   is_virtual: true
@@ -65,7 +65,7 @@ dependencies:
 - repo_url: anthropics/skills
   name: skill-creator
   host: github.com
-  resolved_commit: e4bb5d960d87126ff3b3a8af1a104b7db67560ba
+  resolved_commit: c82f95bc9d46711013adb11f692bcd915f559ce0
   version: unknown
   virtual_path: skills/skill-creator
   is_virtual: true
@@ -1128,7 +1128,7 @@ dependencies:
   resolved_commit: de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e
   resolved_ref: de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e
   version: 1.3.2
-  package_type: marketplace_plugin
+  package_type: apm_package
   deployed_files:
   - .agents/skills/ask-matt
   - .agents/skills/ask-matt/PHASE-BOUNDARIES.md
@@ -1502,7 +1502,7 @@ dependencies:
 - repo_url: mizchi/skills
   name: empirical-prompt-tuning
   host: github.com
-  resolved_commit: 672a5b282ab736e8cd7468094918b439f82f3918
+  resolved_commit: a98c941289c2e404606741a4dcd45312b02fef06
   version: unknown
   virtual_path: empirical-prompt-tuning
   is_virtual: true
@@ -1517,17 +1517,17 @@ dependencies:
   - .claude/skills/empirical-prompt-tuning/SKILL-ja.md
   - .claude/skills/empirical-prompt-tuning/SKILL.md
   deployed_file_hashes:
-    .agents/skills/empirical-prompt-tuning/README.md: sha256:5fc8e7774a7290497c941e46baeb2712731dd92a7ea2ddff75fecc9173ccc347
-    .agents/skills/empirical-prompt-tuning/SKILL-ja.md: sha256:0a58ca4405635a7e79944736b93a8844d0b08b65c95a1f09ad971a3e496e82a7
-    .agents/skills/empirical-prompt-tuning/SKILL.md: sha256:252418e7ef022981d2dda2e3ec57fa1c786d30af68c50b7e062edf1d7361b0cb
-    .claude/skills/empirical-prompt-tuning/README.md: sha256:5fc8e7774a7290497c941e46baeb2712731dd92a7ea2ddff75fecc9173ccc347
-    .claude/skills/empirical-prompt-tuning/SKILL-ja.md: sha256:0a58ca4405635a7e79944736b93a8844d0b08b65c95a1f09ad971a3e496e82a7
-    .claude/skills/empirical-prompt-tuning/SKILL.md: sha256:252418e7ef022981d2dda2e3ec57fa1c786d30af68c50b7e062edf1d7361b0cb
-  content_hash: sha256:2b864d197ac10283265fd7b881075278c84a9bf22267a5f704b2f7e3df449cd8
+    .agents/skills/empirical-prompt-tuning/README.md: sha256:0381b09cb59997829e8d2241585c2f9056c4cd9b0adc12bc09572d949d266bcd
+    .agents/skills/empirical-prompt-tuning/SKILL-ja.md: sha256:d61f3d60f5e5e64d8112bbec609fc4552619fdeee9bb685d5a2786910c0e2a2e
+    .agents/skills/empirical-prompt-tuning/SKILL.md: sha256:f8d50b699e5c3029152c362a2936cdedb6167c2d69bdfb68a77d959ce4d78fe2
+    .claude/skills/empirical-prompt-tuning/README.md: sha256:0381b09cb59997829e8d2241585c2f9056c4cd9b0adc12bc09572d949d266bcd
+    .claude/skills/empirical-prompt-tuning/SKILL-ja.md: sha256:d61f3d60f5e5e64d8112bbec609fc4552619fdeee9bb685d5a2786910c0e2a2e
+    .claude/skills/empirical-prompt-tuning/SKILL.md: sha256:f8d50b699e5c3029152c362a2936cdedb6167c2d69bdfb68a77d959ce4d78fe2
+  content_hash: sha256:ad421dff3b18ff49d4f3558d2cef4839ea3ebe77b0d26a1b78d9727bc4005ac4
 - repo_url: musoukun/skills
   name: animated-arch-diagram
   host: github.com
-  resolved_commit: 97f391d6e479bf7445f847a88345bc9d4aea9f49
+  resolved_commit: ec16add3ce9888fa48a5d8adcbe7493d010ac0ab
   version: unknown
   virtual_path: animated-arch-diagram
   is_virtual: true
@@ -2426,7 +2426,7 @@ dependencies:
 - repo_url: shadcn-ui/ui
   name: shadcn
   host: github.com
-  resolved_commit: 0e5b2e621a9ee4cf6a604bbe6c5c0d5b70561eb4
+  resolved_commit: c666d3cf934de461faf5ebfb24717cf06ab3bbd5
   version: unknown
   virtual_path: skills/shadcn
   is_virtual: true
@@ -2453,6 +2453,7 @@ dependencies:
   - .agents/skills/shadcn/rules/forms.md
   - .agents/skills/shadcn/rules/icons.md
   - .agents/skills/shadcn/rules/styling.md
+  - .agents/skills/shadcn/rules/ui-sdk.md
   - .agents/skills/shadcn/scripts/showcase-coverage.mjs
   - .claude/skills/shadcn
   - .claude/skills/shadcn/SKILL.md
@@ -2475,51 +2476,54 @@ dependencies:
   - .claude/skills/shadcn/rules/forms.md
   - .claude/skills/shadcn/rules/icons.md
   - .claude/skills/shadcn/rules/styling.md
+  - .claude/skills/shadcn/rules/ui-sdk.md
   - .claude/skills/shadcn/scripts/showcase-coverage.mjs
   deployed_file_hashes:
-    .agents/skills/shadcn/SKILL.md: sha256:93951e5e83f616a3e046491c00d770bd54c0a64164706cd1191822a233d27592
+    .agents/skills/shadcn/SKILL.md: sha256:d14f1e8deb946bce9f139aaca6554b63eb245faa71f86b2072c189ba35ab3944
     .agents/skills/shadcn/agents/openai.yml: sha256:35db91b1eef58b2abe01da9b88577de5a44e233b740cd93d692ddeeadd2afe4d
     .agents/skills/shadcn/assets/shadcn-small.png: sha256:0ecc62d682727f68fc4937eed19960c706714fa084d44f63028d611ae02bf3d7
     .agents/skills/shadcn/assets/shadcn.png: sha256:7d60ad6fec4d89a0d44ba5a3c9283d2fea0047af5467f9227040e20d927d39b7
     .agents/skills/shadcn/assets/showcase/color-pair.tsx: sha256:6028f0b677912216822fdaf76ae6b8863c429916ed4a9626b73f4de4506f8ee4
     .agents/skills/shadcn/assets/showcase/preview-states.css: sha256:8d9e3cec24dd01b11c5ba12196d0376a131797d9ad247ea624e66eb8bbf61b0e
     .agents/skills/shadcn/assets/showcase/state-matrix.tsx: sha256:07794119fe05ff735358b3f8ca30a8297617ab64dfb3901dce4d89fe5f443458
-    .agents/skills/shadcn/cli.md: sha256:a381e35bf36fe7bb851952c13707e01e82434fd7a4a4e53f6df26c6370838904
+    .agents/skills/shadcn/cli.md: sha256:f774a3521897a62536a9865da7b48e8e5d9bbb0a2c7699c410bce727411cabec
     .agents/skills/shadcn/customization.md: sha256:a19e81c78843df255e85755e52659268d793845add845b34ad8091f62bff3af9
     .agents/skills/shadcn/design-system-page.md: sha256:c541d661af159548744be3e27f79e7da710ab83f9afd448a4346f7ff1531d328
-    .agents/skills/shadcn/design-system.md: sha256:9ed11e93e7e80e34c8795d5ba82e5420ca905e8e9949fef79cbe9239184fd06b
-    .agents/skills/shadcn/evals/evals.json: sha256:e82c747326a5c21e37a1c962274d36b1bfebb3e6602ee368b98e2dba5db18369
+    .agents/skills/shadcn/design-system.md: sha256:24dad0d9818bea251d7e20e48ae537c2ee42847feccf3f08c025167acec3a619
+    .agents/skills/shadcn/evals/evals.json: sha256:28800b5805110c478b354796b664b6962ce1c5c4c53e4a850f7472850222f603
     .agents/skills/shadcn/mcp.md: sha256:8d696b4e45b7d0e337367248513bd9acebe8f3bcfd7b748c775e5a337c8f38c8
     .agents/skills/shadcn/registry.md: sha256:4f239be36bd2b58e17047db1ca80ab7da00e15a8b73242e5e4d50d113c4caa05
-    .agents/skills/shadcn/rules/base-vs-radix.md: sha256:2b2deb47d004285220c1fc6b38bb2edc2d0ccbcdafd031b0b189d5d8ed0d1ba8
+    .agents/skills/shadcn/rules/base-vs-radix.md: sha256:df2753285e78ae87a7495c9b0904f0af6a349c768daa87a86d77bb9312665129
     .agents/skills/shadcn/rules/chat.md: sha256:4b4610d487ddc9751f3cfe0c554a06560ac723fcc2460abad77a1d3c7c9a4b95
-    .agents/skills/shadcn/rules/composition.md: sha256:f282df828d83a91132a846ddb62eea149a7c7c94822e9ca88cfddf85af01aa41
+    .agents/skills/shadcn/rules/composition.md: sha256:6996d0c1953382579aa0427ceb6b1812e45401f601fe9203c0074e9360607507
     .agents/skills/shadcn/rules/forms.md: sha256:29593e14381e34626f8e0e9c15c59f3394b92a0623af6a6ec94585400123853c
     .agents/skills/shadcn/rules/icons.md: sha256:d4a58266648872d9ee07d0c2368843a1cb88b8253b7f528dd7bda9d68b6c2535
     .agents/skills/shadcn/rules/styling.md: sha256:f88fbd72dff862805b786dc7d7e4c74c83030fc278c5b97c993e4e665001798c
+    .agents/skills/shadcn/rules/ui-sdk.md: sha256:acc2bf0736365ae8fed880d1113efbd99ee40c0992124054405f3e29b17f51df
     .agents/skills/shadcn/scripts/showcase-coverage.mjs: sha256:fb593e0806414d23b51354a46881f0b2873afc226bda0926a22f83cbd60af2fa
-    .claude/skills/shadcn/SKILL.md: sha256:93951e5e83f616a3e046491c00d770bd54c0a64164706cd1191822a233d27592
+    .claude/skills/shadcn/SKILL.md: sha256:d14f1e8deb946bce9f139aaca6554b63eb245faa71f86b2072c189ba35ab3944
     .claude/skills/shadcn/agents/openai.yml: sha256:35db91b1eef58b2abe01da9b88577de5a44e233b740cd93d692ddeeadd2afe4d
     .claude/skills/shadcn/assets/shadcn-small.png: sha256:0ecc62d682727f68fc4937eed19960c706714fa084d44f63028d611ae02bf3d7
     .claude/skills/shadcn/assets/shadcn.png: sha256:7d60ad6fec4d89a0d44ba5a3c9283d2fea0047af5467f9227040e20d927d39b7
     .claude/skills/shadcn/assets/showcase/color-pair.tsx: sha256:6028f0b677912216822fdaf76ae6b8863c429916ed4a9626b73f4de4506f8ee4
     .claude/skills/shadcn/assets/showcase/preview-states.css: sha256:8d9e3cec24dd01b11c5ba12196d0376a131797d9ad247ea624e66eb8bbf61b0e
     .claude/skills/shadcn/assets/showcase/state-matrix.tsx: sha256:07794119fe05ff735358b3f8ca30a8297617ab64dfb3901dce4d89fe5f443458
-    .claude/skills/shadcn/cli.md: sha256:a381e35bf36fe7bb851952c13707e01e82434fd7a4a4e53f6df26c6370838904
+    .claude/skills/shadcn/cli.md: sha256:f774a3521897a62536a9865da7b48e8e5d9bbb0a2c7699c410bce727411cabec
     .claude/skills/shadcn/customization.md: sha256:a19e81c78843df255e85755e52659268d793845add845b34ad8091f62bff3af9
     .claude/skills/shadcn/design-system-page.md: sha256:c541d661af159548744be3e27f79e7da710ab83f9afd448a4346f7ff1531d328
-    .claude/skills/shadcn/design-system.md: sha256:9ed11e93e7e80e34c8795d5ba82e5420ca905e8e9949fef79cbe9239184fd06b
-    .claude/skills/shadcn/evals/evals.json: sha256:e82c747326a5c21e37a1c962274d36b1bfebb3e6602ee368b98e2dba5db18369
+    .claude/skills/shadcn/design-system.md: sha256:24dad0d9818bea251d7e20e48ae537c2ee42847feccf3f08c025167acec3a619
+    .claude/skills/shadcn/evals/evals.json: sha256:28800b5805110c478b354796b664b6962ce1c5c4c53e4a850f7472850222f603
     .claude/skills/shadcn/mcp.md: sha256:8d696b4e45b7d0e337367248513bd9acebe8f3bcfd7b748c775e5a337c8f38c8
     .claude/skills/shadcn/registry.md: sha256:4f239be36bd2b58e17047db1ca80ab7da00e15a8b73242e5e4d50d113c4caa05
-    .claude/skills/shadcn/rules/base-vs-radix.md: sha256:2b2deb47d004285220c1fc6b38bb2edc2d0ccbcdafd031b0b189d5d8ed0d1ba8
+    .claude/skills/shadcn/rules/base-vs-radix.md: sha256:df2753285e78ae87a7495c9b0904f0af6a349c768daa87a86d77bb9312665129
     .claude/skills/shadcn/rules/chat.md: sha256:4b4610d487ddc9751f3cfe0c554a06560ac723fcc2460abad77a1d3c7c9a4b95
-    .claude/skills/shadcn/rules/composition.md: sha256:f282df828d83a91132a846ddb62eea149a7c7c94822e9ca88cfddf85af01aa41
+    .claude/skills/shadcn/rules/composition.md: sha256:6996d0c1953382579aa0427ceb6b1812e45401f601fe9203c0074e9360607507
     .claude/skills/shadcn/rules/forms.md: sha256:29593e14381e34626f8e0e9c15c59f3394b92a0623af6a6ec94585400123853c
     .claude/skills/shadcn/rules/icons.md: sha256:d4a58266648872d9ee07d0c2368843a1cb88b8253b7f528dd7bda9d68b6c2535
     .claude/skills/shadcn/rules/styling.md: sha256:f88fbd72dff862805b786dc7d7e4c74c83030fc278c5b97c993e4e665001798c
+    .claude/skills/shadcn/rules/ui-sdk.md: sha256:acc2bf0736365ae8fed880d1113efbd99ee40c0992124054405f3e29b17f51df
     .claude/skills/shadcn/scripts/showcase-coverage.mjs: sha256:fb593e0806414d23b51354a46881f0b2873afc226bda0926a22f83cbd60af2fa
-  content_hash: sha256:e976181d1ffe560455eb3c7bd83cec5f111a23b32128c20718fd0db6e071fb2d
+  content_hash: sha256:7443a15b89a833081ad6cbd8e2e694a8e264f6a9e2d2403b64da83dc7a522e30
 - repo_url: supabase/agent-skills
   name: supabase-postgres-best-practices
   host: github.com
@@ -2680,15 +2684,15 @@ dependencies:
 - repo_url: vercel-labs/agent-skills
   name: vercel-composition-patterns
   host: github.com
-  resolved_commit: 5a37a6329fbad3666c3207392a6a7c0110e92efb
+  resolved_commit: 18e8440f8e9eebe072fe1617bf19af957e942a97
   version: unknown
   virtual_path: skills/composition-patterns
   is_virtual: true
   package_type: claude_skill
   deployed_files:
   - .agents/skills/composition-patterns
-  - .agents/skills/composition-patterns/AGENTS.md
   - .agents/skills/composition-patterns/README.md
+  - .agents/skills/composition-patterns/REFERENCE.md
   - .agents/skills/composition-patterns/SKILL.md
   - .agents/skills/composition-patterns/metadata.json
   - .agents/skills/composition-patterns/rules/_sections.md
@@ -2702,8 +2706,8 @@ dependencies:
   - .agents/skills/composition-patterns/rules/state-decouple-implementation.md
   - .agents/skills/composition-patterns/rules/state-lift-state.md
   - .claude/skills/composition-patterns
-  - .claude/skills/composition-patterns/AGENTS.md
   - .claude/skills/composition-patterns/README.md
+  - .claude/skills/composition-patterns/REFERENCE.md
   - .claude/skills/composition-patterns/SKILL.md
   - .claude/skills/composition-patterns/metadata.json
   - .claude/skills/composition-patterns/rules/_sections.md
@@ -2717,9 +2721,9 @@ dependencies:
   - .claude/skills/composition-patterns/rules/state-decouple-implementation.md
   - .claude/skills/composition-patterns/rules/state-lift-state.md
   deployed_file_hashes:
-    .agents/skills/composition-patterns/AGENTS.md: sha256:89e3ddd58fcf99a53a50e25dfd21b8cde1be5f10b7df6bacd3dfa6796932f516
-    .agents/skills/composition-patterns/README.md: sha256:85915a43a6f0b4efe525e3cf6398dd866166da2025837c4460468a24a940da94
-    .agents/skills/composition-patterns/SKILL.md: sha256:e38e0eaa609316b10423a9a138ed95e35099accd3f735585295c8a8f165c28a3
+    .agents/skills/composition-patterns/README.md: sha256:d00dda237bae3180d6c92c8f98c50ed5b2b36e0ff7fadcafe1f1724a0ab07f59
+    .agents/skills/composition-patterns/REFERENCE.md: sha256:89e3ddd58fcf99a53a50e25dfd21b8cde1be5f10b7df6bacd3dfa6796932f516
+    .agents/skills/composition-patterns/SKILL.md: sha256:bb3fd3c7778f65e40abcdb4eebac909ea563e72ad30dd7fa28e655c45d64113b
     .agents/skills/composition-patterns/metadata.json: sha256:49262ed5cb4186f31ee980cf8d990be0170c51efed4908d0464a1cff9905bd05
     .agents/skills/composition-patterns/rules/_sections.md: sha256:a174213b87e6911e2b766995a2cbaf8d1534057076e82fb79fe3f0ecb38047df
     .agents/skills/composition-patterns/rules/_template.md: sha256:587f7d16b0660eb61fee4a4d3d7df2b3077d6835de170602c7d6e60bee559131
@@ -2731,9 +2735,9 @@ dependencies:
     .agents/skills/composition-patterns/rules/state-context-interface.md: sha256:09e73afbf9285fa416679cc864a287b9e8b821d0969272ab784295386d8c9bc3
     .agents/skills/composition-patterns/rules/state-decouple-implementation.md: sha256:76a8c1eb29a70d8996ab3f71260345af2f7bc89deab815a421d6c87c6591a9c3
     .agents/skills/composition-patterns/rules/state-lift-state.md: sha256:74c54038a6c554c748fe31cec673b80861b5d920b7553cf78cdf10d18b4b759b
-    .claude/skills/composition-patterns/AGENTS.md: sha256:89e3ddd58fcf99a53a50e25dfd21b8cde1be5f10b7df6bacd3dfa6796932f516
-    .claude/skills/composition-patterns/README.md: sha256:85915a43a6f0b4efe525e3cf6398dd866166da2025837c4460468a24a940da94
-    .claude/skills/composition-patterns/SKILL.md: sha256:e38e0eaa609316b10423a9a138ed95e35099accd3f735585295c8a8f165c28a3
+    .claude/skills/composition-patterns/README.md: sha256:d00dda237bae3180d6c92c8f98c50ed5b2b36e0ff7fadcafe1f1724a0ab07f59
+    .claude/skills/composition-patterns/REFERENCE.md: sha256:89e3ddd58fcf99a53a50e25dfd21b8cde1be5f10b7df6bacd3dfa6796932f516
+    .claude/skills/composition-patterns/SKILL.md: sha256:bb3fd3c7778f65e40abcdb4eebac909ea563e72ad30dd7fa28e655c45d64113b
     .claude/skills/composition-patterns/metadata.json: sha256:49262ed5cb4186f31ee980cf8d990be0170c51efed4908d0464a1cff9905bd05
     .claude/skills/composition-patterns/rules/_sections.md: sha256:a174213b87e6911e2b766995a2cbaf8d1534057076e82fb79fe3f0ecb38047df
     .claude/skills/composition-patterns/rules/_template.md: sha256:587f7d16b0660eb61fee4a4d3d7df2b3077d6835de170602c7d6e60bee559131
@@ -2745,19 +2749,19 @@ dependencies:
     .claude/skills/composition-patterns/rules/state-context-interface.md: sha256:09e73afbf9285fa416679cc864a287b9e8b821d0969272ab784295386d8c9bc3
     .claude/skills/composition-patterns/rules/state-decouple-implementation.md: sha256:76a8c1eb29a70d8996ab3f71260345af2f7bc89deab815a421d6c87c6591a9c3
     .claude/skills/composition-patterns/rules/state-lift-state.md: sha256:74c54038a6c554c748fe31cec673b80861b5d920b7553cf78cdf10d18b4b759b
-  content_hash: sha256:5b3564ca435f4714d5e65023351e1999e4744818603a9cfb6a6f6a61b7d84918
+  content_hash: sha256:3b20884698945e0c59fbfdd6668f27602a66af2d3893d6504d660b27c94952b6
 - repo_url: vercel-labs/agent-skills
   name: vercel-react-best-practices
   host: github.com
-  resolved_commit: 5a37a6329fbad3666c3207392a6a7c0110e92efb
+  resolved_commit: 18e8440f8e9eebe072fe1617bf19af957e942a97
   version: unknown
   virtual_path: skills/react-best-practices
   is_virtual: true
   package_type: claude_skill
   deployed_files:
   - .agents/skills/react-best-practices
-  - .agents/skills/react-best-practices/AGENTS.md
   - .agents/skills/react-best-practices/README.md
+  - .agents/skills/react-best-practices/REFERENCE.md
   - .agents/skills/react-best-practices/SKILL.md
   - .agents/skills/react-best-practices/metadata.json
   - .agents/skills/react-best-practices/rules/_sections.md
@@ -2833,8 +2837,8 @@ dependencies:
   - .agents/skills/react-best-practices/rules/server-parallel-nested-fetching.md
   - .agents/skills/react-best-practices/rules/server-serialization.md
   - .claude/skills/react-best-practices
-  - .claude/skills/react-best-practices/AGENTS.md
   - .claude/skills/react-best-practices/README.md
+  - .claude/skills/react-best-practices/REFERENCE.md
   - .claude/skills/react-best-practices/SKILL.md
   - .claude/skills/react-best-practices/metadata.json
   - .claude/skills/react-best-practices/rules/_sections.md
@@ -2910,9 +2914,9 @@ dependencies:
   - .claude/skills/react-best-practices/rules/server-parallel-nested-fetching.md
   - .claude/skills/react-best-practices/rules/server-serialization.md
   deployed_file_hashes:
-    .agents/skills/react-best-practices/AGENTS.md: sha256:fc93e7421177bbf869cce892bc60a6c83a4517d974bc3bf65c4e2c1e58a6ccf6
-    .agents/skills/react-best-practices/README.md: sha256:9eafb2123d3b8b2aef41fba0db2648a3f4f49996f8c7c8bb2c86263befd8b48a
-    .agents/skills/react-best-practices/SKILL.md: sha256:71ed7794962fa6e803ee83030517b5b93a9f70fbfeb431ec4535c5480a8d8355
+    .agents/skills/react-best-practices/README.md: sha256:6faf4b01162000dcecd4cea1fd09af7013542fe9bacb5b35044d403e097784a9
+    .agents/skills/react-best-practices/REFERENCE.md: sha256:fc93e7421177bbf869cce892bc60a6c83a4517d974bc3bf65c4e2c1e58a6ccf6
+    .agents/skills/react-best-practices/SKILL.md: sha256:0d00155e1626c715a89a7d006f46b388df2bbe955cf46f67ca05dce49babeec5
     .agents/skills/react-best-practices/metadata.json: sha256:c4e18bac3290fbe1b471a605867d4df68b03144ea26b8befdbe8f9d8fd124354
     .agents/skills/react-best-practices/rules/_sections.md: sha256:01c59969e4e867f0708c8f8ef9c6d87fab9a07d0586244f429ff84013db8a115
     .agents/skills/react-best-practices/rules/_template.md: sha256:99df2a3ea088c6c22de2484ddc7e964d0e9923846f44c63380343ecc64455442
@@ -2986,9 +2990,9 @@ dependencies:
     .agents/skills/react-best-practices/rules/server-parallel-fetching.md: sha256:569a2e9fc04f9606686cd75c5894ef8781b502786a7fffe241396846c7733472
     .agents/skills/react-best-practices/rules/server-parallel-nested-fetching.md: sha256:ad5d9656984d4a959997a2367bf59cc6632297b4634a1dd13a087939d83f30b3
     .agents/skills/react-best-practices/rules/server-serialization.md: sha256:f4c7d68b29c82381baad059c4a7f09e868e71ec9c3115a26ad3ae7d24c0dfe1f
-    .claude/skills/react-best-practices/AGENTS.md: sha256:fc93e7421177bbf869cce892bc60a6c83a4517d974bc3bf65c4e2c1e58a6ccf6
-    .claude/skills/react-best-practices/README.md: sha256:9eafb2123d3b8b2aef41fba0db2648a3f4f49996f8c7c8bb2c86263befd8b48a
-    .claude/skills/react-best-practices/SKILL.md: sha256:71ed7794962fa6e803ee83030517b5b93a9f70fbfeb431ec4535c5480a8d8355
+    .claude/skills/react-best-practices/README.md: sha256:6faf4b01162000dcecd4cea1fd09af7013542fe9bacb5b35044d403e097784a9
+    .claude/skills/react-best-practices/REFERENCE.md: sha256:fc93e7421177bbf869cce892bc60a6c83a4517d974bc3bf65c4e2c1e58a6ccf6
+    .claude/skills/react-best-practices/SKILL.md: sha256:0d00155e1626c715a89a7d006f46b388df2bbe955cf46f67ca05dce49babeec5
     .claude/skills/react-best-practices/metadata.json: sha256:c4e18bac3290fbe1b471a605867d4df68b03144ea26b8befdbe8f9d8fd124354
     .claude/skills/react-best-practices/rules/_sections.md: sha256:01c59969e4e867f0708c8f8ef9c6d87fab9a07d0586244f429ff84013db8a115
     .claude/skills/react-best-practices/rules/_template.md: sha256:99df2a3ea088c6c22de2484ddc7e964d0e9923846f44c63380343ecc64455442
@@ -3062,19 +3066,19 @@ dependencies:
     .claude/skills/react-best-practices/rules/server-parallel-fetching.md: sha256:569a2e9fc04f9606686cd75c5894ef8781b502786a7fffe241396846c7733472
     .claude/skills/react-best-practices/rules/server-parallel-nested-fetching.md: sha256:ad5d9656984d4a959997a2367bf59cc6632297b4634a1dd13a087939d83f30b3
     .claude/skills/react-best-practices/rules/server-serialization.md: sha256:f4c7d68b29c82381baad059c4a7f09e868e71ec9c3115a26ad3ae7d24c0dfe1f
-  content_hash: sha256:74f142d28d360d78e8bac4f239a84c87f0ced9015729bc72b5458d82ff45b015
+  content_hash: sha256:4af3e95aa753e82f4415a716ca2c1cf920d38f788df4f0d9c01e62bf01dbc104
 - repo_url: vercel-labs/agent-skills
   name: vercel-react-view-transitions
   host: github.com
-  resolved_commit: 5a37a6329fbad3666c3207392a6a7c0110e92efb
+  resolved_commit: 18e8440f8e9eebe072fe1617bf19af957e942a97
   version: unknown
   virtual_path: skills/react-view-transitions
   is_virtual: true
   package_type: claude_skill
   deployed_files:
   - .agents/skills/react-view-transitions
-  - .agents/skills/react-view-transitions/AGENTS.md
   - .agents/skills/react-view-transitions/README.md
+  - .agents/skills/react-view-transitions/REFERENCE.md
   - .agents/skills/react-view-transitions/SKILL.md
   - .agents/skills/react-view-transitions/metadata.json
   - .agents/skills/react-view-transitions/references/css-recipes.md
@@ -3083,8 +3087,8 @@ dependencies:
   - .agents/skills/react-view-transitions/references/patterns.md
   - .agents/skills/react-view-transitions/references/troubleshooting.md
   - .claude/skills/react-view-transitions
-  - .claude/skills/react-view-transitions/AGENTS.md
   - .claude/skills/react-view-transitions/README.md
+  - .claude/skills/react-view-transitions/REFERENCE.md
   - .claude/skills/react-view-transitions/SKILL.md
   - .claude/skills/react-view-transitions/metadata.json
   - .claude/skills/react-view-transitions/references/css-recipes.md
@@ -3093,29 +3097,29 @@ dependencies:
   - .claude/skills/react-view-transitions/references/patterns.md
   - .claude/skills/react-view-transitions/references/troubleshooting.md
   deployed_file_hashes:
-    .agents/skills/react-view-transitions/AGENTS.md: sha256:4bfb2fb46451abace536d85077cc45d98147edf706a418dc15634c5b1ec64d41
-    .agents/skills/react-view-transitions/README.md: sha256:aba31b4ac31c1b13d2a8054179604abd4498b0d7324746635ff0e3b0aea9d608
-    .agents/skills/react-view-transitions/SKILL.md: sha256:693acbddd1d2dcf774286867efbc9a5c09dce2da6f21f8e12618187a92f2106a
+    .agents/skills/react-view-transitions/README.md: sha256:2b959727bb85eb94ea0e1223c3aa694160903a00b673f0510abc1833651f3900
+    .agents/skills/react-view-transitions/REFERENCE.md: sha256:8b7fda2b09714504e8d692c1d21bb16940ffeab70a411544c83294a552401db9
+    .agents/skills/react-view-transitions/SKILL.md: sha256:1a7db5ba5ee3dfd31f213568f95e5c5d6d7bb37b3db2b56ca8ece53a4f1e472a
     .agents/skills/react-view-transitions/metadata.json: sha256:b1a5ae09f3904dc83dab79f518d033bd98f1e2f55caabfdb5beeeaaf0ca5e4c2
     .agents/skills/react-view-transitions/references/css-recipes.md: sha256:f4a5b92a7aad6befd2779e498ab04311277f179b240d2170f0a68a1444024d51
     .agents/skills/react-view-transitions/references/implementation.md: sha256:87687de5fa2f775a6b5134ee02863ebede9ee6bc42ea8ed99bd53aa5325e78f4
     .agents/skills/react-view-transitions/references/nextjs.md: sha256:f926a645d5e4c62fcc2d5832be0f3ad048f2ee1d17f8476324e2bc407e4b3a07
     .agents/skills/react-view-transitions/references/patterns.md: sha256:da24d7f37c7e6b8ecbcf05525ef613d8f5be94655c233d6fa62833c8a746604f
     .agents/skills/react-view-transitions/references/troubleshooting.md: sha256:aa6811d276dcf06dcc9aba90d1e11e1d0a29146604bf7c89a9e93a6fa8883c7a
-    .claude/skills/react-view-transitions/AGENTS.md: sha256:4bfb2fb46451abace536d85077cc45d98147edf706a418dc15634c5b1ec64d41
-    .claude/skills/react-view-transitions/README.md: sha256:aba31b4ac31c1b13d2a8054179604abd4498b0d7324746635ff0e3b0aea9d608
-    .claude/skills/react-view-transitions/SKILL.md: sha256:693acbddd1d2dcf774286867efbc9a5c09dce2da6f21f8e12618187a92f2106a
+    .claude/skills/react-view-transitions/README.md: sha256:2b959727bb85eb94ea0e1223c3aa694160903a00b673f0510abc1833651f3900
+    .claude/skills/react-view-transitions/REFERENCE.md: sha256:8b7fda2b09714504e8d692c1d21bb16940ffeab70a411544c83294a552401db9
+    .claude/skills/react-view-transitions/SKILL.md: sha256:1a7db5ba5ee3dfd31f213568f95e5c5d6d7bb37b3db2b56ca8ece53a4f1e472a
     .claude/skills/react-view-transitions/metadata.json: sha256:b1a5ae09f3904dc83dab79f518d033bd98f1e2f55caabfdb5beeeaaf0ca5e4c2
     .claude/skills/react-view-transitions/references/css-recipes.md: sha256:f4a5b92a7aad6befd2779e498ab04311277f179b240d2170f0a68a1444024d51
     .claude/skills/react-view-transitions/references/implementation.md: sha256:87687de5fa2f775a6b5134ee02863ebede9ee6bc42ea8ed99bd53aa5325e78f4
     .claude/skills/react-view-transitions/references/nextjs.md: sha256:f926a645d5e4c62fcc2d5832be0f3ad048f2ee1d17f8476324e2bc407e4b3a07
     .claude/skills/react-view-transitions/references/patterns.md: sha256:da24d7f37c7e6b8ecbcf05525ef613d8f5be94655c233d6fa62833c8a746604f
     .claude/skills/react-view-transitions/references/troubleshooting.md: sha256:aa6811d276dcf06dcc9aba90d1e11e1d0a29146604bf7c89a9e93a6fa8883c7a
-  content_hash: sha256:ead0425aadb0b73f1d11ef77204d0d12491a5d6c03debb52366e4c289f46a8e2
+  content_hash: sha256:5e2a5e6c6572a5ec2f69904575d2c1c9b7c0274b834475650d2ecea3446ba728
 - repo_url: vercel-labs/agent-skills
   name: web-design-guidelines
   host: github.com
-  resolved_commit: 5a37a6329fbad3666c3207392a6a7c0110e92efb
+  resolved_commit: 18e8440f8e9eebe072fe1617bf19af957e942a97
   version: unknown
   virtual_path: skills/web-design-guidelines
   is_virtual: true
@@ -3136,7 +3140,7 @@ dependencies:
 - repo_url: vercel-labs/skills
   name: find-skills
   host: github.com
-  resolved_commit: 281623211e5a315d8c60dc08bf5cd911c1d8fd46
+  resolved_commit: d6a9216cb6f70efaec9906aa923dd4a3d4b1f5a3
   version: unknown
   virtual_path: skills/find-skills
   is_virtual: true
@@ -3387,7 +3391,16 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
-  value: .claude/skills/composition-patterns/AGENTS.md
+  value: .claude/skills/composition-patterns/README.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel-labs/agent-skills/skills/composition-patterns
+  active_owner: vercel-labs/agent-skills/skills/composition-patterns
+  content_hash: sha256:d00dda237bae3180d6c92c8f98c50ed5b2b36e0ff7fadcafe1f1724a0ab07f59
+- kind: project-relative
+  target: claude
+  value: .claude/skills/composition-patterns/REFERENCE.md
   runtime: null
   scope: project
   owners:
@@ -3396,22 +3409,13 @@ deployments:
   content_hash: sha256:89e3ddd58fcf99a53a50e25dfd21b8cde1be5f10b7df6bacd3dfa6796932f516
 - kind: project-relative
   target: claude
-  value: .claude/skills/composition-patterns/README.md
-  runtime: null
-  scope: project
-  owners:
-  - vercel-labs/agent-skills/skills/composition-patterns
-  active_owner: vercel-labs/agent-skills/skills/composition-patterns
-  content_hash: sha256:85915a43a6f0b4efe525e3cf6398dd866166da2025837c4460468a24a940da94
-- kind: project-relative
-  target: claude
   value: .claude/skills/composition-patterns/SKILL.md
   runtime: null
   scope: project
   owners:
   - vercel-labs/agent-skills/skills/composition-patterns
   active_owner: vercel-labs/agent-skills/skills/composition-patterns
-  content_hash: sha256:e38e0eaa609316b10423a9a138ed95e35099accd3f735585295c8a8f165c28a3
+  content_hash: sha256:bb3fd3c7778f65e40abcdb4eebac909ea563e72ad30dd7fa28e655c45d64113b
 - kind: project-relative
   target: claude
   value: .claude/skills/composition-patterns/metadata.json
@@ -3627,7 +3631,7 @@ deployments:
   owners:
   - mizchi/skills/empirical-prompt-tuning
   active_owner: mizchi/skills/empirical-prompt-tuning
-  content_hash: sha256:5fc8e7774a7290497c941e46baeb2712731dd92a7ea2ddff75fecc9173ccc347
+  content_hash: sha256:0381b09cb59997829e8d2241585c2f9056c4cd9b0adc12bc09572d949d266bcd
 - kind: project-relative
   target: claude
   value: .claude/skills/empirical-prompt-tuning/SKILL-ja.md
@@ -3636,7 +3640,7 @@ deployments:
   owners:
   - mizchi/skills/empirical-prompt-tuning
   active_owner: mizchi/skills/empirical-prompt-tuning
-  content_hash: sha256:0a58ca4405635a7e79944736b93a8844d0b08b65c95a1f09ad971a3e496e82a7
+  content_hash: sha256:d61f3d60f5e5e64d8112bbec609fc4552619fdeee9bb685d5a2786910c0e2a2e
 - kind: project-relative
   target: claude
   value: .claude/skills/empirical-prompt-tuning/SKILL.md
@@ -3645,7 +3649,7 @@ deployments:
   owners:
   - mizchi/skills/empirical-prompt-tuning
   active_owner: mizchi/skills/empirical-prompt-tuning
-  content_hash: sha256:252418e7ef022981d2dda2e3ec57fa1c786d30af68c50b7e062edf1d7361b0cb
+  content_hash: sha256:f8d50b699e5c3029152c362a2936cdedb6167c2d69bdfb68a77d959ce4d78fe2
 - kind: project-relative
   target: claude
   value: .claude/skills/find-skills
@@ -6618,7 +6622,16 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
-  value: .claude/skills/react-best-practices/AGENTS.md
+  value: .claude/skills/react-best-practices/README.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel-labs/agent-skills/skills/react-best-practices
+  active_owner: vercel-labs/agent-skills/skills/react-best-practices
+  content_hash: sha256:6faf4b01162000dcecd4cea1fd09af7013542fe9bacb5b35044d403e097784a9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/react-best-practices/REFERENCE.md
   runtime: null
   scope: project
   owners:
@@ -6627,22 +6640,13 @@ deployments:
   content_hash: sha256:fc93e7421177bbf869cce892bc60a6c83a4517d974bc3bf65c4e2c1e58a6ccf6
 - kind: project-relative
   target: claude
-  value: .claude/skills/react-best-practices/README.md
-  runtime: null
-  scope: project
-  owners:
-  - vercel-labs/agent-skills/skills/react-best-practices
-  active_owner: vercel-labs/agent-skills/skills/react-best-practices
-  content_hash: sha256:9eafb2123d3b8b2aef41fba0db2648a3f4f49996f8c7c8bb2c86263befd8b48a
-- kind: project-relative
-  target: claude
   value: .claude/skills/react-best-practices/SKILL.md
   runtime: null
   scope: project
   owners:
   - vercel-labs/agent-skills/skills/react-best-practices
   active_owner: vercel-labs/agent-skills/skills/react-best-practices
-  content_hash: sha256:71ed7794962fa6e803ee83030517b5b93a9f70fbfeb431ec4535c5480a8d8355
+  content_hash: sha256:0d00155e1626c715a89a7d006f46b388df2bbe955cf46f67ca05dce49babeec5
 - kind: project-relative
   target: claude
   value: .claude/skills/react-best-practices/metadata.json
@@ -7311,22 +7315,22 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
-  value: .claude/skills/react-view-transitions/AGENTS.md
-  runtime: null
-  scope: project
-  owners:
-  - vercel-labs/agent-skills/skills/react-view-transitions
-  active_owner: vercel-labs/agent-skills/skills/react-view-transitions
-  content_hash: sha256:4bfb2fb46451abace536d85077cc45d98147edf706a418dc15634c5b1ec64d41
-- kind: project-relative
-  target: claude
   value: .claude/skills/react-view-transitions/README.md
   runtime: null
   scope: project
   owners:
   - vercel-labs/agent-skills/skills/react-view-transitions
   active_owner: vercel-labs/agent-skills/skills/react-view-transitions
-  content_hash: sha256:aba31b4ac31c1b13d2a8054179604abd4498b0d7324746635ff0e3b0aea9d608
+  content_hash: sha256:2b959727bb85eb94ea0e1223c3aa694160903a00b673f0510abc1833651f3900
+- kind: project-relative
+  target: claude
+  value: .claude/skills/react-view-transitions/REFERENCE.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel-labs/agent-skills/skills/react-view-transitions
+  active_owner: vercel-labs/agent-skills/skills/react-view-transitions
+  content_hash: sha256:8b7fda2b09714504e8d692c1d21bb16940ffeab70a411544c83294a552401db9
 - kind: project-relative
   target: claude
   value: .claude/skills/react-view-transitions/SKILL.md
@@ -7335,7 +7339,7 @@ deployments:
   owners:
   - vercel-labs/agent-skills/skills/react-view-transitions
   active_owner: vercel-labs/agent-skills/skills/react-view-transitions
-  content_hash: sha256:693acbddd1d2dcf774286867efbc9a5c09dce2da6f21f8e12618187a92f2106a
+  content_hash: sha256:1a7db5ba5ee3dfd31f213568f95e5c5d6d7bb37b3db2b56ca8ece53a4f1e472a
 - kind: project-relative
   target: claude
   value: .claude/skills/react-view-transitions/metadata.json
@@ -8928,7 +8932,7 @@ deployments:
   owners:
   - shadcn-ui/ui/skills/shadcn
   active_owner: shadcn-ui/ui/skills/shadcn
-  content_hash: sha256:93951e5e83f616a3e046491c00d770bd54c0a64164706cd1191822a233d27592
+  content_hash: sha256:d14f1e8deb946bce9f139aaca6554b63eb245faa71f86b2072c189ba35ab3944
 - kind: project-relative
   target: claude
   value: .claude/skills/shadcn/agents/openai.yml
@@ -8991,7 +8995,7 @@ deployments:
   owners:
   - shadcn-ui/ui/skills/shadcn
   active_owner: shadcn-ui/ui/skills/shadcn
-  content_hash: sha256:a381e35bf36fe7bb851952c13707e01e82434fd7a4a4e53f6df26c6370838904
+  content_hash: sha256:f774a3521897a62536a9865da7b48e8e5d9bbb0a2c7699c410bce727411cabec
 - kind: project-relative
   target: claude
   value: .claude/skills/shadcn/customization.md
@@ -9018,7 +9022,7 @@ deployments:
   owners:
   - shadcn-ui/ui/skills/shadcn
   active_owner: shadcn-ui/ui/skills/shadcn
-  content_hash: sha256:9ed11e93e7e80e34c8795d5ba82e5420ca905e8e9949fef79cbe9239184fd06b
+  content_hash: sha256:24dad0d9818bea251d7e20e48ae537c2ee42847feccf3f08c025167acec3a619
 - kind: project-relative
   target: claude
   value: .claude/skills/shadcn/evals/evals.json
@@ -9027,7 +9031,7 @@ deployments:
   owners:
   - shadcn-ui/ui/skills/shadcn
   active_owner: shadcn-ui/ui/skills/shadcn
-  content_hash: sha256:e82c747326a5c21e37a1c962274d36b1bfebb3e6602ee368b98e2dba5db18369
+  content_hash: sha256:28800b5805110c478b354796b664b6962ce1c5c4c53e4a850f7472850222f603
 - kind: project-relative
   target: claude
   value: .claude/skills/shadcn/mcp.md
@@ -9054,7 +9058,7 @@ deployments:
   owners:
   - shadcn-ui/ui/skills/shadcn
   active_owner: shadcn-ui/ui/skills/shadcn
-  content_hash: sha256:2b2deb47d004285220c1fc6b38bb2edc2d0ccbcdafd031b0b189d5d8ed0d1ba8
+  content_hash: sha256:df2753285e78ae87a7495c9b0904f0af6a349c768daa87a86d77bb9312665129
 - kind: project-relative
   target: claude
   value: .claude/skills/shadcn/rules/chat.md
@@ -9072,7 +9076,7 @@ deployments:
   owners:
   - shadcn-ui/ui/skills/shadcn
   active_owner: shadcn-ui/ui/skills/shadcn
-  content_hash: sha256:f282df828d83a91132a846ddb62eea149a7c7c94822e9ca88cfddf85af01aa41
+  content_hash: sha256:6996d0c1953382579aa0427ceb6b1812e45401f601fe9203c0074e9360607507
 - kind: project-relative
   target: claude
   value: .claude/skills/shadcn/rules/forms.md
@@ -9100,6 +9104,15 @@ deployments:
   - shadcn-ui/ui/skills/shadcn
   active_owner: shadcn-ui/ui/skills/shadcn
   content_hash: sha256:f88fbd72dff862805b786dc7d7e4c74c83030fc278c5b97c993e4e665001798c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/shadcn/rules/ui-sdk.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:acc2bf0736365ae8fed880d1113efbd99ee40c0992124054405f3e29b17f51df
 - kind: project-relative
   target: claude
   value: .claude/skills/shadcn/scripts/showcase-coverage.mjs
@@ -10227,7 +10240,16 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
-  value: .agents/skills/composition-patterns/AGENTS.md
+  value: .agents/skills/composition-patterns/README.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel-labs/agent-skills/skills/composition-patterns
+  active_owner: vercel-labs/agent-skills/skills/composition-patterns
+  content_hash: sha256:d00dda237bae3180d6c92c8f98c50ed5b2b36e0ff7fadcafe1f1724a0ab07f59
+- kind: project-relative
+  target: codex
+  value: .agents/skills/composition-patterns/REFERENCE.md
   runtime: null
   scope: project
   owners:
@@ -10236,22 +10258,13 @@ deployments:
   content_hash: sha256:89e3ddd58fcf99a53a50e25dfd21b8cde1be5f10b7df6bacd3dfa6796932f516
 - kind: project-relative
   target: codex
-  value: .agents/skills/composition-patterns/README.md
-  runtime: null
-  scope: project
-  owners:
-  - vercel-labs/agent-skills/skills/composition-patterns
-  active_owner: vercel-labs/agent-skills/skills/composition-patterns
-  content_hash: sha256:85915a43a6f0b4efe525e3cf6398dd866166da2025837c4460468a24a940da94
-- kind: project-relative
-  target: codex
   value: .agents/skills/composition-patterns/SKILL.md
   runtime: null
   scope: project
   owners:
   - vercel-labs/agent-skills/skills/composition-patterns
   active_owner: vercel-labs/agent-skills/skills/composition-patterns
-  content_hash: sha256:e38e0eaa609316b10423a9a138ed95e35099accd3f735585295c8a8f165c28a3
+  content_hash: sha256:bb3fd3c7778f65e40abcdb4eebac909ea563e72ad30dd7fa28e655c45d64113b
 - kind: project-relative
   target: codex
   value: .agents/skills/composition-patterns/metadata.json
@@ -10467,7 +10480,7 @@ deployments:
   owners:
   - mizchi/skills/empirical-prompt-tuning
   active_owner: mizchi/skills/empirical-prompt-tuning
-  content_hash: sha256:5fc8e7774a7290497c941e46baeb2712731dd92a7ea2ddff75fecc9173ccc347
+  content_hash: sha256:0381b09cb59997829e8d2241585c2f9056c4cd9b0adc12bc09572d949d266bcd
 - kind: project-relative
   target: codex
   value: .agents/skills/empirical-prompt-tuning/SKILL-ja.md
@@ -10476,7 +10489,7 @@ deployments:
   owners:
   - mizchi/skills/empirical-prompt-tuning
   active_owner: mizchi/skills/empirical-prompt-tuning
-  content_hash: sha256:0a58ca4405635a7e79944736b93a8844d0b08b65c95a1f09ad971a3e496e82a7
+  content_hash: sha256:d61f3d60f5e5e64d8112bbec609fc4552619fdeee9bb685d5a2786910c0e2a2e
 - kind: project-relative
   target: codex
   value: .agents/skills/empirical-prompt-tuning/SKILL.md
@@ -10485,7 +10498,7 @@ deployments:
   owners:
   - mizchi/skills/empirical-prompt-tuning
   active_owner: mizchi/skills/empirical-prompt-tuning
-  content_hash: sha256:252418e7ef022981d2dda2e3ec57fa1c786d30af68c50b7e062edf1d7361b0cb
+  content_hash: sha256:f8d50b699e5c3029152c362a2936cdedb6167c2d69bdfb68a77d959ce4d78fe2
 - kind: project-relative
   target: codex
   value: .agents/skills/find-skills
@@ -13458,7 +13471,16 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
-  value: .agents/skills/react-best-practices/AGENTS.md
+  value: .agents/skills/react-best-practices/README.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel-labs/agent-skills/skills/react-best-practices
+  active_owner: vercel-labs/agent-skills/skills/react-best-practices
+  content_hash: sha256:6faf4b01162000dcecd4cea1fd09af7013542fe9bacb5b35044d403e097784a9
+- kind: project-relative
+  target: codex
+  value: .agents/skills/react-best-practices/REFERENCE.md
   runtime: null
   scope: project
   owners:
@@ -13467,22 +13489,13 @@ deployments:
   content_hash: sha256:fc93e7421177bbf869cce892bc60a6c83a4517d974bc3bf65c4e2c1e58a6ccf6
 - kind: project-relative
   target: codex
-  value: .agents/skills/react-best-practices/README.md
-  runtime: null
-  scope: project
-  owners:
-  - vercel-labs/agent-skills/skills/react-best-practices
-  active_owner: vercel-labs/agent-skills/skills/react-best-practices
-  content_hash: sha256:9eafb2123d3b8b2aef41fba0db2648a3f4f49996f8c7c8bb2c86263befd8b48a
-- kind: project-relative
-  target: codex
   value: .agents/skills/react-best-practices/SKILL.md
   runtime: null
   scope: project
   owners:
   - vercel-labs/agent-skills/skills/react-best-practices
   active_owner: vercel-labs/agent-skills/skills/react-best-practices
-  content_hash: sha256:71ed7794962fa6e803ee83030517b5b93a9f70fbfeb431ec4535c5480a8d8355
+  content_hash: sha256:0d00155e1626c715a89a7d006f46b388df2bbe955cf46f67ca05dce49babeec5
 - kind: project-relative
   target: codex
   value: .agents/skills/react-best-practices/metadata.json
@@ -14151,22 +14164,22 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
-  value: .agents/skills/react-view-transitions/AGENTS.md
-  runtime: null
-  scope: project
-  owners:
-  - vercel-labs/agent-skills/skills/react-view-transitions
-  active_owner: vercel-labs/agent-skills/skills/react-view-transitions
-  content_hash: sha256:4bfb2fb46451abace536d85077cc45d98147edf706a418dc15634c5b1ec64d41
-- kind: project-relative
-  target: codex
   value: .agents/skills/react-view-transitions/README.md
   runtime: null
   scope: project
   owners:
   - vercel-labs/agent-skills/skills/react-view-transitions
   active_owner: vercel-labs/agent-skills/skills/react-view-transitions
-  content_hash: sha256:aba31b4ac31c1b13d2a8054179604abd4498b0d7324746635ff0e3b0aea9d608
+  content_hash: sha256:2b959727bb85eb94ea0e1223c3aa694160903a00b673f0510abc1833651f3900
+- kind: project-relative
+  target: codex
+  value: .agents/skills/react-view-transitions/REFERENCE.md
+  runtime: null
+  scope: project
+  owners:
+  - vercel-labs/agent-skills/skills/react-view-transitions
+  active_owner: vercel-labs/agent-skills/skills/react-view-transitions
+  content_hash: sha256:8b7fda2b09714504e8d692c1d21bb16940ffeab70a411544c83294a552401db9
 - kind: project-relative
   target: codex
   value: .agents/skills/react-view-transitions/SKILL.md
@@ -14175,7 +14188,7 @@ deployments:
   owners:
   - vercel-labs/agent-skills/skills/react-view-transitions
   active_owner: vercel-labs/agent-skills/skills/react-view-transitions
-  content_hash: sha256:693acbddd1d2dcf774286867efbc9a5c09dce2da6f21f8e12618187a92f2106a
+  content_hash: sha256:1a7db5ba5ee3dfd31f213568f95e5c5d6d7bb37b3db2b56ca8ece53a4f1e472a
 - kind: project-relative
   target: codex
   value: .agents/skills/react-view-transitions/metadata.json
@@ -15768,7 +15781,7 @@ deployments:
   owners:
   - shadcn-ui/ui/skills/shadcn
   active_owner: shadcn-ui/ui/skills/shadcn
-  content_hash: sha256:93951e5e83f616a3e046491c00d770bd54c0a64164706cd1191822a233d27592
+  content_hash: sha256:d14f1e8deb946bce9f139aaca6554b63eb245faa71f86b2072c189ba35ab3944
 - kind: project-relative
   target: codex
   value: .agents/skills/shadcn/agents/openai.yml
@@ -15831,7 +15844,7 @@ deployments:
   owners:
   - shadcn-ui/ui/skills/shadcn
   active_owner: shadcn-ui/ui/skills/shadcn
-  content_hash: sha256:a381e35bf36fe7bb851952c13707e01e82434fd7a4a4e53f6df26c6370838904
+  content_hash: sha256:f774a3521897a62536a9865da7b48e8e5d9bbb0a2c7699c410bce727411cabec
 - kind: project-relative
   target: codex
   value: .agents/skills/shadcn/customization.md
@@ -15858,7 +15871,7 @@ deployments:
   owners:
   - shadcn-ui/ui/skills/shadcn
   active_owner: shadcn-ui/ui/skills/shadcn
-  content_hash: sha256:9ed11e93e7e80e34c8795d5ba82e5420ca905e8e9949fef79cbe9239184fd06b
+  content_hash: sha256:24dad0d9818bea251d7e20e48ae537c2ee42847feccf3f08c025167acec3a619
 - kind: project-relative
   target: codex
   value: .agents/skills/shadcn/evals/evals.json
@@ -15867,7 +15880,7 @@ deployments:
   owners:
   - shadcn-ui/ui/skills/shadcn
   active_owner: shadcn-ui/ui/skills/shadcn
-  content_hash: sha256:e82c747326a5c21e37a1c962274d36b1bfebb3e6602ee368b98e2dba5db18369
+  content_hash: sha256:28800b5805110c478b354796b664b6962ce1c5c4c53e4a850f7472850222f603
 - kind: project-relative
   target: codex
   value: .agents/skills/shadcn/mcp.md
@@ -15894,7 +15907,7 @@ deployments:
   owners:
   - shadcn-ui/ui/skills/shadcn
   active_owner: shadcn-ui/ui/skills/shadcn
-  content_hash: sha256:2b2deb47d004285220c1fc6b38bb2edc2d0ccbcdafd031b0b189d5d8ed0d1ba8
+  content_hash: sha256:df2753285e78ae87a7495c9b0904f0af6a349c768daa87a86d77bb9312665129
 - kind: project-relative
   target: codex
   value: .agents/skills/shadcn/rules/chat.md
@@ -15912,7 +15925,7 @@ deployments:
   owners:
   - shadcn-ui/ui/skills/shadcn
   active_owner: shadcn-ui/ui/skills/shadcn
-  content_hash: sha256:f282df828d83a91132a846ddb62eea149a7c7c94822e9ca88cfddf85af01aa41
+  content_hash: sha256:6996d0c1953382579aa0427ceb6b1812e45401f601fe9203c0074e9360607507
 - kind: project-relative
   target: codex
   value: .agents/skills/shadcn/rules/forms.md
@@ -15940,6 +15953,15 @@ deployments:
   - shadcn-ui/ui/skills/shadcn
   active_owner: shadcn-ui/ui/skills/shadcn
   content_hash: sha256:f88fbd72dff862805b786dc7d7e4c74c83030fc278c5b97c993e4e665001798c
+- kind: project-relative
+  target: codex
+  value: .agents/skills/shadcn/rules/ui-sdk.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:acc2bf0736365ae8fed880d1113efbd99ee40c0992124054405f3e29b17f51df
 - kind: project-relative
   target: codex
   value: .agents/skills/shadcn/scripts/showcase-coverage.mjs
