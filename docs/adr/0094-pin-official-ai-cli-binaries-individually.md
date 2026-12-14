@@ -38,3 +38,11 @@ NIX_REMOTE=daemon python3 scripts/verification_env.py "$PWD" -- \
 ```
 
 Copilot の先行検証を後続3本の配布切替に使う。公式配布への移行に伴い、固定する配布物と Nix 用のパッケージ定義は dotfiles が保守する。4本以外の依存関係に関する判断と APM の独立した更新単位は [ADR-0045](0045-separate-llm-agents-and-apm-update-units.md) に従う。
+
+## WSL2 の Orca Agent Picker
+
+WSL2 の通常端末で公式版 1.0.125 が起動する状態でも、Agent Picker は旧版 1.0.124 を起動した。Agent Picker が継承した `PATH` では旧版の Nix ストアの `bin` が `~/.local/bin` より先にあり、既定の `copilot` コマンドが旧版を選んでいた。
+
+Orca の **Settings → Agents → GitHub Copilot → Command** で、ワークスペースを実行する WSL2 ホストの管理リンク `~/.local/bin/copilot` を絶対パスで指定する。検証端末では `/home/ubuntu/.local/bin/copilot` を指定した。更新・復旧時は環境キャッシュの更新で管理リンクの参照先が切り替わるため、Orca の Command は同じパスを使い続けられる。[Orca のエージェント別起動設定](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/agents/supported.mdx)
+
+2026-12-15 に Agent Picker と同じ起動経路の `orca agent launch --agent copilot` で再確認した。新規セッションに 1.0.125 が表示され、WSL2 の実行プロセスも管理リンク先の Nix パッケージの Copilot を使っていた。
