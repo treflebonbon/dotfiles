@@ -189,7 +189,7 @@ for path in sys.argv[1:]:
     with open(path, "rb") as f:
         config = tomllib.load(f)
 
-    assert config["model"] == "gpt-6.2-sol"
+    assert config["model"] == "gpt-6.3-astra"
     assert config["model_reasoning_effort"] == "xhigh"
     assert config["model_reasoning_summary"] == "concise"
     assert config["model_verbosity"] == "medium"
@@ -487,7 +487,7 @@ assert_codex_strict_config() {
   render_codex_managed_config "$PROJECT_ROOT" "$config"
 
   [ -f "$config" ]
-  grep -q '^model = "gpt-6.2-sol"$' "$config"
+  grep -q '^model = "gpt-6.3-astra"$' "$config"
   grep -q '^model_reasoning_effort = ' "$config"
   grep -q '^personality = ' "$config"
   grep -q '^approval_policy = "on-request"$' "$config"
@@ -764,7 +764,7 @@ SH
 
   run env HOME="$home" CODEX_HOME="$codex_home" PATH="$bin:$filtered_path" bash "$CODEX_MANAGED_CONFIG_SYNC"
   [ "$status" -eq 0 ]
-  grep -q '^model = "gpt-6.2-sol"$' "$codex_home/config.toml"
+  grep -q '^model = "gpt-6.3-astra"$' "$codex_home/config.toml"
 }
 
 @test "Codex managed sync fails open when an existing codex_home config cannot be loaded" {
@@ -1819,7 +1819,7 @@ EOF
   mkdir -p "$home/.config/codex" "$codex_home"
 
   cat >"$home/.config/codex/config.toml" <<'EOF'
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 model_reasoning_effort = "xhigh"
 model_reasoning_summary = "concise"
 model_verbosity = "medium"
@@ -1855,6 +1855,8 @@ enabled = true
 EOF
 
   cat >"$codex_home/config.toml" <<'EOF'
+model = "gpt-6.2-sol"
+
 [projects."/home/ubuntu/workspace/example"]
 trust_level = "trusted"
 EOF

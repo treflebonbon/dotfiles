@@ -131,7 +131,7 @@ assert_lock_entry() {
     'sha256:341beeb604f151237625f5ab8089aa339ffc68e25ef5aa52786181d4c0de7490'
   assert_lock_entry "$lock" 'shadcn-ui/ui' 'shadcn' \
     '[0-9a-f]{40}' \
-    'sha256:e976181d1ffe560455eb3c7bd83cec5f111a23b32128c20718fd0db6e071fb2d'
+    'sha256:7443a15b89a833081ad6cbd8e2e694a8e264f6a9e2d2403b64da83dc7a522e30'
   ! grep -Fq 'virtual_path: skills/computer-use' "$lock"
   ! grep -Fq 'virtual_path: skills/orca-cli' "$lock"
   ! grep -Fq 'virtual_path: skills/orchestration' "$lock"
@@ -191,9 +191,9 @@ assert_lock_entry() {
   grep -Eq '^  resolved_commit: [0-9a-f]{40}$' <<<"$view_transition_entry"
   grep -Fq '.agents/skills/react-view-transitions/references/nextjs.md' <<<"$view_transition_entry"
   grep -Fq '.agents/skills/react-view-transitions/references/troubleshooting.md' <<<"$view_transition_entry"
-  grep -Fq '.agents/skills/react-view-transitions/SKILL.md: sha256:693acbddd1d2dcf774286867efbc9a5c09dce2da6f21f8e12618187a92f2106a' <<<"$view_transition_entry"
-  grep -Fq '.claude/skills/react-view-transitions/SKILL.md: sha256:693acbddd1d2dcf774286867efbc9a5c09dce2da6f21f8e12618187a92f2106a' <<<"$view_transition_entry"
-  grep -Fq 'content_hash: sha256:ead0425aadb0b73f1d11ef77204d0d12491a5d6c03debb52366e4c289f46a8e2' <<<"$view_transition_entry"
+  grep -Fq '.agents/skills/react-view-transitions/SKILL.md: sha256:1a7db5ba5ee3dfd31f213568f95e5c5d6d7bb37b3db2b56ca8ece53a4f1e472a' <<<"$view_transition_entry"
+  grep -Fq '.claude/skills/react-view-transitions/SKILL.md: sha256:1a7db5ba5ee3dfd31f213568f95e5c5d6d7bb37b3db2b56ca8ece53a4f1e472a' <<<"$view_transition_entry"
+  grep -Fq 'content_hash: sha256:5e2a5e6c6572a5ec2f69904575d2c1c9b7c0274b834475650d2ecea3446ba728' <<<"$view_transition_entry"
 }
 
 @test "APM runtime deploy targets remain git-ignored" {

@@ -23,7 +23,7 @@ evaluate_floor() {
   evaluate_floor codex '{ }'
   [ "$status" -ne 0 ]
   [[ "$output" == *'codex 不明'* ]]
-  [[ "$output" == *'0.162.0'* ]]
+  [[ "$output" == *'0.177.1'* ]]
 }
 
 @test "quality floor accepts input packages at the approved floors" {
@@ -31,9 +31,9 @@ evaluate_floor() {
   [ "$status" -eq 0 ]
   jq -e '.version == "2.1.296" and .matchesSource' <<<"$output"
 
-  evaluate_floor codex '{ version = "0.162.0"; }'
+  evaluate_floor codex '{ version = "0.177.1"; }'
   [ "$status" -eq 0 ]
-  jq -e '.version == "0.162.0" and .matchesSource' <<<"$output"
+  jq -e '.version == "0.177.1" and .matchesSource' <<<"$output"
 }
 
 @test "quality floor accepts input packages above the approved floors" {
@@ -41,9 +41,9 @@ evaluate_floor() {
   [ "$status" -eq 0 ]
   jq -e '.version == "2.1.297" and .matchesSource' <<<"$output"
 
-  evaluate_floor codex '{ version = "0.162.1"; }'
+  evaluate_floor codex '{ version = "0.177.2"; }'
   [ "$status" -eq 0 ]
-  jq -e '.version == "0.162.1" and .matchesSource' <<<"$output"
+  jq -e '.version == "0.177.2" and .matchesSource' <<<"$output"
 }
 
 @test "quality floor rejects null versions as unknown for each tool" {
@@ -69,7 +69,7 @@ evaluate_floor() {
     [ "$(wc -l <<<"$diagnostic")" -le 12 ]
   done <<'CASES'
 claude-code 2.1.295 2.1.296 docs/adr/0045-separate-llm-agents-and-apm-update-units.md
-codex 0.161.0 0.162.0 docs/adr/0045-separate-llm-agents-and-apm-update-units.md
+codex 0.177.0 0.177.1 docs/adr/0045-separate-llm-agents-and-apm-update-units.md
 CASES
 }
 
