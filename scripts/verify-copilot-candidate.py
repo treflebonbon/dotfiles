@@ -54,7 +54,15 @@ def verified_hash(platform, version):
         or len(base64.b64decode(integrity.removeprefix("sha512-"), validate=True)) != 64
     ):
         raise ValueError(f"{platform}: 公式 npm メタデータが配布予定の版と一致しません")
-    nix_output("store", "prefetch-file", "--hash-type", "sha512", "--expected-hash", integrity, url)
+    nix_output(
+        "store",
+        "prefetch-file",
+        "--hash-type",
+        "sha512",
+        "--expected-hash",
+        integrity,
+        url,
+    )
     print(f"{platform}: 公式 npm SHA-512 照合済み", file=sys.stderr)
     return integrity
 
@@ -62,24 +70,41 @@ def verified_hash(platform, version):
 def verify_candidate(staging, pin):
     source = Path(__file__).resolve().parent.parent / "private_dot_config/nix-devshell"
     candidate = staging / "nix-devshell"
-    shutil.copytree(source, candidate, ignore=shutil.ignore_patterns(".git", ".direnv", "result", "result-*"))
-    (candidate / "packages/copilot-cli.json").write_text(json.dumps(pin), encoding="utf-8")
+    shutil.copytree(
+        source,
+        candidate,
+        ignore=shutil.ignore_patterns(".git", ".direnv", "result", "result-*"),
+    )
+    (candidate / "packages/copilot-cli.json").write_text(
+        json.dumps(pin), encoding="utf-8"
+    )
     env = dict(os.environ, COPILOT_CANDIDATE_SOURCE=str(candidate))
-    matrix = json.loads(nix_output("eval", "--impure", "--json", "--expr", MATRIX, env=env))
-    if set(matrix) != set(PLATFORMS) or {p["version"] for p in matrix.values()} != {pin["version"]}:
+    matrix = json.loads(
+        nix_output("eval", "--impure", "--json", "--expr", MATRIX, env=env)
+    )
+    if set(matrix) != set(PLATFORMS) or {p["version"] for p in matrix.values()} != {
+        pin["version"]
+    }:
         raise ValueError("対応3 system の Nix 評価で候補版が一致しません")
     print("3 system: Nix 評価済み", file=sys.stderr)
 
     host = nix_output("eval", "--impure", "--raw", "--expr", "builtins.currentSystem")
-    output = nix_output("build", "--no-link", "--print-out-paths", matrix[host]["drvPath"] + "^out")
+    output = nix_output(
+        "build", "--no-link", "--print-out-paths", matrix[host]["drvPath"] + "^out"
+    )
     home = staging / "copilot-home"
     home.mkdir()
     result = subprocess.check_output(
         [f"{output}/bin/copilot", "--version"],
-        env=dict(env, HOME=str(home), COPILOT_HOME=str(home), XDG_CACHE_HOME=str(home / ".cache")),
+        env={
+            "PATH": os.defpath,
+            "HOME": str(home),
+            "COPILOT_HOME": str(home),
+            "XDG_CACHE_HOME": str(home / ".cache"),
+        },
         text=True,
     )
-    if f'GitHub Copilot CLI {pin["version"]}.' not in result.splitlines():
+    if f"GitHub Copilot CLI {pin['version']}." not in result.splitlines():
         raise ValueError(f"{host}: 起動した Copilot が候補版と一致しません")
     print(f"{host}: {output}/bin/copilot ({pin['version']}) 起動済み", file=sys.stderr)
 
@@ -93,8 +118,13 @@ def main():
 
     try:
         scratch = ensure_scratch_root()
-        pin = {"version": version, "hashes": {p: verified_hash(p, version) for p in PLATFORMS.values()}}
-        with tempfile.TemporaryDirectory(prefix="copilot-candidate.", dir=scratch) as working:
+        pin = {
+            "version": version,
+            "hashes": {p: verified_hash(p, version) for p in PLATFORMS.values()},
+        }
+        with tempfile.TemporaryDirectory(
+            prefix="copilot-candidate.", dir=scratch
+        ) as working:
             verify_candidate(Path(working), pin)
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         print(f"候補の検証に失敗しました: {error}", file=sys.stderr)

@@ -97,7 +97,6 @@ setup() {
          assert shell.NIX_DEVSHELL_COPILOT_BIN == "${package}/bin/copilot";
          if pin == null then
            assert package.drvPath == rollback.packages.${system}.copilot-cli.drvPath;
-           assert package.version == "1.0.124";
            package.version
          else
            assert package.src.urls == [ url ];

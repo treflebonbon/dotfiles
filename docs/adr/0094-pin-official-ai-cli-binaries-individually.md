@@ -26,7 +26,14 @@ Orca や IDE に更新案内が出たときに、実際に利用する CLI を�
 ## Copilot の更新入口と初回の復旧先
 
 - GitHub が npm で配布する3環境のネイティブパッケージを、同じ安定版と公開 `dist.integrity`（SHA-512）で固定する。Nix パッケージから起動時に `COPILOT_AUTO_UPDATE=false` を設定する。WSL2 では既存のキャッシュ更新で管理リンクも同期し、対話シェルと非対話ログインの両方で Copilot を解決できるようにする。
-- Quick Commands または IDE の端末から、dotfiles の task worktree で `python3 scripts/verify-copilot-candidate.py <版>` を実行する。3環境の配布物と Nix 評価、実行ホストでの `--version` が揃った場合に候補 pin を JSON で出力する。採用を確認してから、その JSON を `private_dot_config/nix-devshell/packages/copilot-cli.json` に反映する。
+- Quick Commands または IDE の端末から、dotfiles の task worktree で候補検証を実行する。3環境の配布物と Nix 評価、実行ホストでの `--version` が揃った場合に候補 pin を JSON で出力する。採用を確認してから、その JSON を `private_dot_config/nix-devshell/packages/copilot-cli.json` に反映する。
 - 初回移行の復旧は Copilot の pin を `null` に戻す。専用の固定 Numtide input `e641f80b4ed274d2eafaadef87d9fa8590edd6a0` が移行前の Copilot 1.0.124 を選ぶ。以降の公式版間の復旧には直前の検証済み pin を Git 履歴から使う。受入済み live source から対象パスを配備し、環境キャッシュの必須更新後に新規セッションで実体と版を確認する。Claude Code と Codex の復旧先も、適用中の品質 floor を満たす版から選ぶ。
+
+WSL2 で候補 1.0.125 を検証するコマンドは次のとおり。
+
+```bash
+NIX_REMOTE=daemon python3 scripts/verification_env.py "$PWD" -- \
+  python3 scripts/verify-copilot-candidate.py 1.0.125
+```
 
 Copilot の先行検証を後続3本の配布切替に使う。公式配布への移行に伴い、固定する配布物と Nix 用のパッケージ定義は dotfiles が保守する。4本以外の依存関係に関する判断と APM の独立した更新単位は [ADR-0045](0045-separate-llm-agents-and-apm-update-units.md) に従う。
