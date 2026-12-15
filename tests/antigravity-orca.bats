@@ -4,6 +4,7 @@ load 'test_helper'
 
 setup() {
   local root="$BATS_TEST_DIRNAME/.."
+  unset WSL_DISTRO_NAME
   export HOME="$BATS_TEST_TMPDIR/home"
   source_dir="$BATS_TEST_TMPDIR/source"
   mkdir -p "$HOME" "$source_dir"
@@ -20,11 +21,23 @@ apply_gemini() {
 }
 
 @test "WSL では Orca のコマンド名と直接実行ルールの絶対パスだけを許可する" {
-  apply_gemini
+  apply_gemini 6.6-Microsoft-standard
   jq -e --arg cli "$orca" '. == {permissions:{allow:["command(orca)", "command(\($cli))"]}}' "$settings"
   grep -Fxq 'trigger: always_on' "$rule"
   grep -Fq "$HOME/orca/workspaces/" "$rule"
   grep -Fq "$orca" "$rule"
+}
+
+@test "カーネル名に microsoft がなくても WSL2 を識別して Orca の両設定を配備する" {
+  apply_gemini 6.6.87.2-wsl2
+  [ -s "$settings" ]
+  [ -s "$rule" ]
+}
+
+@test "カーネル名に識別子がなくても WSL_DISTRO_NAME があれば Orca の両設定を配備する" {
+  WSL_DISTRO_NAME=Ubuntu apply_gemini 6.6-generic
+  [ -s "$settings" ]
+  [ -s "$rule" ]
 }
 
 @test "agy の既存設定と許可順を保ち、再配備で許可を重複させない" {

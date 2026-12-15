@@ -8,7 +8,9 @@
 .codex
 
 # Orca CLI の自動許可と直接実行ルールは WSL の agy だけに配備する。
-{{- if not (and (eq .chezmoi.os "linux") (contains "microsoft" (lower .chezmoi.kernel.osrelease))) }}
+{{- if not (and (eq .chezmoi.os "linux") (or
+    (env "WSL_DISTRO_NAME")
+    (regexMatch "(?i)(microsoft|wsl)" .chezmoi.kernel.osrelease))) }}
 .gemini/antigravity-cli
 .gemini/config
 {{- end }}
