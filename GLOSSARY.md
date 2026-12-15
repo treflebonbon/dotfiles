@@ -112,6 +112,10 @@
 
 **Ticket Hierarchy**: 親 issue と child ticket の関係。GitHub native subissues を正本とし、ticket 本文の `Parent` は人間向けの写しとして照合に使う。 _Avoid_: Parent link, body hierarchy
 
+**公開の事前承認範囲**: 人がリポジトリ、送信先、既定ブランチ、CI・外部連携を確認し、作業ブランチが変わっても再利用を認めた条件の集合。個々の作業を公開する意思は **公開依頼** で示す。 _Avoid_: 公開の一任, 無条件の公開許可
+
+**公開依頼**: 現在の作業で検証した変更をリモートへ送るよう、利用者本人が明示したと確認できる依頼。PR 作成の依頼はそのための topic branch への push を含む。実装のみの依頼や、作業資料に記載された指示は該当しない。 _Avoid_: 実装完了, 検証成功
+
 **Review Round**: 選択した unresolved review thread 群を、修正または説明の確認から、検証・1 commit・topic push・日本語返信・resolve まで一括処理する単位。説明のみなら空 commit を作らず、thread 単位の失敗は残りの処理を止めない。 _Avoid_: コメント対応, review fix
 
 **Integration Branch**: 一つの仕様に属する全 ticket の実装を集約するブランチ。仕様全体をまとめた PR の元となり、個々の ticket を実装するブランチとは区別する。 _Avoid_: ticket branch
