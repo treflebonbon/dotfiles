@@ -10,8 +10,12 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import tomllib
-from urllib.parse import quote, unquote_to_bytes
+from urllib.parse import quote
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from verification_env import dedicated_store, selects_dedicated_store
 
 SECTION = "shell_environment_policy.set"
 KEY = "NIX_REMOTE"
@@ -76,40 +80,6 @@ def read_config(path):
         return None, 0o600
 
 
-def dedicated_store():
-    try:
-        root = Path.home().resolve(strict=True) / ".local/share/nix/codex-dotfiles"
-        store = root / "nix/store"
-        database = root / "nix/var/nix/db/db.sqlite"
-        info = root.lstat()
-        if (
-            stat.S_ISDIR(info.st_mode)
-            and info.st_uid == os.getuid()
-            and stat.S_IMODE(info.st_mode) == 0o700
-            and store.resolve(strict=True) == store
-            and store.is_dir()
-            and database.resolve(strict=True) == database
-            and database.is_file()
-        ):
-            return root
-    except (OSError, RuntimeError):
-        return None
-
-
-def selects_dedicated_store(store, root):
-    if not isinstance(store, str):
-        return False
-    location, _, query = store.partition("?")
-    key, _, value = query.partition("=")
-    # 追加オプションでストアの配置が変わるため、root だけを指定する URI に限る。
-    return (
-        location in ("local", "local://")
-        and not re.search(r"[&#]|%(?![0-9A-Fa-f]{2})", query)
-        and unquote_to_bytes(key) == b"root"
-        and Path(os.fsdecode(unquote_to_bytes(value))) == root
-    )
-
-
 def with_store_permission(original, root):
     expected = tomllib.loads(original)
     rules = expected.setdefault("permissions", {}).setdefault("dotfiles", {}).setdefault("filesystem", {})
@@ -147,7 +117,7 @@ def configure_nix_store():
     location = explicit_store.partition("?")[0]
     if explicit_store and location not in ("local", "local://") and not Path(location).is_absolute():
         return
-    root = dedicated_store() if sys.platform == "linux" else None
+    root = dedicated_store(Path.home()) if sys.platform == "linux" else None
     if not explicit_store and root is None:
         return
 

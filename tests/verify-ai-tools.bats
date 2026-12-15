@@ -31,6 +31,9 @@ if os.environ.get('AI_FIXTURE_MODE') == sys.argv[1] + '-hang':
     time.sleep(60)
 if sys.argv[1] == 'eval':
     mode = os.environ.get('AI_FIXTURE_MODE')
+    if mode == 'store-lock':
+        root = Path(os.environ['NIX_REMOTE'].split('root=', 1)[1])
+        (root / 'nix/var/nix/db/big-lock').open('a').close()
     if mode == 'write-original-home':
         Path(os.environ['AI_HOST_SENTINEL']).write_text('changed')
     if mode == 'eval-failure':
@@ -104,6 +107,44 @@ PY
   local runtime
   runtime="$(runtime_from_output "$output")"
   [ ! -e "$runtime/startup.log" ]
+}
+
+@test "AI 検証の最初の Nix 評価から専用ストアにだけロックを書き込める" {
+  local original="$BATS_TEST_TMPDIR/original-home"
+  local root="$original/.local/share/nix/codex-dotfiles"
+  mkdir -p -m 700 "$root"
+  mkdir -p "$root/nix/store" "$root/nix/var/nix/db" "$original/.config/gh"
+  touch "$root/nix/var/nix/db/db.sqlite"
+  run env PATH="$BIN:$PATH" HOME="$original" NIX_REMOTE="local?root=$root" \
+    AI_FIXTURE_MODE=store-lock python3 "$PROBE" "$SOURCE" --no-codex-build -- \
+    bash -ec 'test ! -w "$1"; test ! -w "$1/.config/gh"; test ! -w "$2/.."; test -w "$2"' _ "$original" "$root"
+
+  local runtime
+  runtime="$(runtime_from_output "$output")"
+  [ "$status" -eq 0 ] || cat "$runtime/evaluation.log" >&3
+  [ "$status" -eq 0 ]
+  [ -f "$root/nix/var/nix/db/big-lock" ]
+  grep -Fq "\"$root\"" "$runtime/boundary.json"
+}
+
+@test "AI 検証は別ストア・追加オプション・不正な専用ストアに書込みを許可しない" {
+  local original="$BATS_TEST_TMPDIR/original-home"
+  local root="$original/.local/share/nix/codex-dotfiles" remote
+  mkdir -p -m 700 "$root"
+  mkdir -p "$root/nix/store" "$root/nix/var/nix/db" "$original/other"
+  touch "$root/nix/var/nix/db/db.sqlite"
+  for remote in daemon "local?root=$original/other" "local?root=$root&state=/other"; do
+    run env PATH="$BIN:$PATH" HOME="$original" NIX_REMOTE="$remote" \
+      python3 "$PROBE" "$SOURCE" -- bash -ec 'test ! -w "$1"; test ! -w "$2"' _ "$root" "$original/other"
+    [ "$status" -eq 0 ]
+  done
+  run env HOME="$original" NIX_REMOTE="local?root=$root" \
+    python3 "$PROJECT_ROOT/scripts/verification_env.py" "$SOURCE" -- test ! -w "$root"
+  [ "$status" -eq 0 ]
+  chmod 755 "$root"
+  run env PATH="$BIN:$PATH" HOME="$original" NIX_REMOTE="local?root=$root" \
+    python3 "$PROBE" "$SOURCE" -- test ! -w "$root"
+  [ "$status" -eq 0 ]
 }
 
 @test "verification entry points do not create import caches beside host launchers" {

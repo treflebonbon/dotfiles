@@ -86,7 +86,11 @@ def main():
     print(f"検証ログ: {runtime}", flush=True)
     try:
         prefix = sandbox_prefix(
-            source, runtime, Path(os.environ["HOME"]), read_only=arguments.read_only
+            source,
+            runtime,
+            Path(os.environ["HOME"]),
+            read_only=arguments.read_only,
+            allow_dedicated_store_write=True,
         )
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         (runtime / "exit-code").write_text("1\n")
