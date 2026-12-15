@@ -1,5 +1,8 @@
-{ pkgs, ... }:
+{ inputs, system, ... }:
 
+let
+  pkgs = import inputs.nixpkgs-language-sources { inherit system; };
+in
 {
   packages = with pkgs; [
     # Toolchain

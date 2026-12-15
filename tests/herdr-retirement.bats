@@ -157,7 +157,7 @@ NIX
   [ "$status" -eq 0 ]
   printf '%s\n' "$output" >"$BATS_TEST_TMPDIR/inputs-before.json"
   mkdir -p "$before"
-  (cd "$source" && tar -cf - apm.yml apm.lock.yaml "$ai_source" \
+  (cd "$source" && tar -cf - .chezmoiignore apm.yml apm.lock.yaml "$ai_source" \
     private_dot_claude/settings.json.tmpl private_dot_config/nix-devshell/flake.nix \
     private_dot_config/nix-devshell/flake.lock) | (cd "$before" && tar -xf -)
 
@@ -175,8 +175,7 @@ NIX
 
   [ -f "$source/run_after_setup-herdr.sh" ]
   [ -f "$source/.herdr/herdr-plugin.toml" ]
-  # orca.yaml is repo-only and absent from this historical source tree.
-  cmp -s <(grep -vx 'orca.yaml' "$PROJECT_ROOT/.chezmoiignore") "$source/.chezmoiignore"
+  cmp "$before/.chezmoiignore" "$source/.chezmoiignore"
   grep -Fq 'inputs.llm-agents-herdr-recovery.packages.${system}.herdr' "$source/$ai_source"
   grep -Fq 'herdrdev/herdr/skills/herdr#2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01' "$source/apm.yml"
   grep -Fq 'content_hash: sha256:72177e911f55467de8737174072ec6bb08e30bbf62bceabcb69678e944398b18' \

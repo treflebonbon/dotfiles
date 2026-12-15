@@ -212,7 +212,9 @@ Antigravity の公式 global skills location は `~/.gemini/config/skills/`、wo
 
 apm の target 解決はカレントディレクトリ基準なので、validated task worktreeのsource外にcwd／HOME／XDG directoryを隔離し、候補の`apm.yml`をコピーする。通常APM・Impeccableの候補生成とMatt gate後のnative lock採用は、そのcwdで`"$SOURCE_DIR/scripts/generate-apm-lock.sh" "$SOURCE_DIR"`を実行する。共通コマンドはsourceのNix snapshotが選ぶAPM版と実CLI版を生成前に照合し、live onchangeと同じ`apm install --target claude,codex --https`で生成したlockの`apm_version`を生成後に照合する。既存lockの生成版を期待値に使わない。不一致・欠落・判定失敗はそこで中止し、候補runtimeとログを証拠として保持する。失敗したlockをsourceへコピーせず、後続のfrozen／auditにも進まない。この照合は候補生成時だけに適用し、snapshot先行merge後のHOME配備にCLI版と既存lock版の一致を要求しない。
 
-installが新規配備時にdeployed_files / deployed_file_hashesをlockへ追記するため、`apm lock`だけのlockを採用するとmaterialization情報が欠落する。共通コマンドが成功したら同じ隔離環境で`apm install --frozen --target claude,codex --https`前後のlock SHA-256不変と`apm audit --ci`を確認し、対象payloadの検証も終えてからlockをsourceへ戻す。非candidate dependencyを一時pinするupdate gateの作業用lockをそのままsourceに採用せず、最終source lockは実際のunpinned manifestから生成されたnative形式（`resolved_ref`はmanifestのexact pinだけ、single-quote）にする。`~/.agents/skills` / `~/.claude/skills`は直接変更せず、lockはoxfmtで再整形しない（`lefthook.yml`で除外済み。再整形するとapmがruntimeで書き戻してchezmoiと永続driftする）。
+installが新規配備時にdeployed_files / deployed_file_hashesをlockへ追記するため、`apm lock`だけのlockを採用するとmaterialization情報が欠落する。共通コマンドが成功したら同じ隔離環境で`apm install --frozen --target claude,codex --https`前後のlock SHA-256不変と`apm audit --ci`を確認し、対象payloadの検証も終えてからlockをsourceへ戻す。
+
+最終的な `apm.lock.yaml` は、検証用の一時 pin を外した `apm.yml` から生成し、APM の出力形式を保つ。APM 0.35.0 では、この manifest でコミットを固定した依存だけに `resolved_ref` が付き、SHA は引用符なしで出力される。`~/.agents/skills` / `~/.claude/skills` は直接変更しない。lock を oxfmt で再整形すると、APM が配備時に書き戻して chezmoi との差分が残るため、`lefthook.yml` で整形対象から除外している。
 
 ### APM の配備比較
 

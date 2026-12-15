@@ -1,0 +1,6 @@
+---
+trigger: always_on
+description: WSL の Orca CLI を直接呼び出す
+---
+
+この WSL の {{ .chezmoi.homeDir }}/orca/workspaces/ 配下で Orca CLI を使うときは、解決済みの {{ .chezmoi.homeDir }}/.orca/cli/bin/orca を絶対パスのまま単独のコマンドで呼ぶ。事前に env、printenv、command -v、which などで環境や実行ファイルを探索しない。失敗したら環境変数を列挙せずにエラーを報告する。削除などの事前確認は従来どおり行う。

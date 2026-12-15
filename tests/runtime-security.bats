@@ -166,16 +166,16 @@ setup() {
       repo = builtins.getFlake root;
       user = builtins.getFlake (root + "/private_dot_config/nix-devshell");
       releases = {
-        x86_64-linux = { platform = "linux-x64"; hash = "sha256-bBcqmrZxj3uAH7WnvUhq8u5eMnWAhqBLhPzOKqdwleY="; };
-        aarch64-linux = { platform = "linux-arm64"; hash = "sha256-26v3ocv5R+YFn/rSwnuABB25feoeVTtir97n8T/KM24="; };
-        aarch64-darwin = { platform = "darwin-arm64"; hash = "sha256-ZUunneYVVkfiIyGTK0Xyocy3BZdswzfJuOJ4vrCFpig="; };
+        x86_64-linux = { platform = "linux-x64"; hash = "sha256-4Y9iXFkJZ3OgjqvIieQam0SiZUeMo602RBtm+CFt3hc="; };
+        aarch64-linux = { platform = "linux-arm64"; hash = "sha256-HXK2wPlL7TAPRVr3pXw3OxuJnPZ2jFEXazNqIA213jE="; };
+        aarch64-darwin = { platform = "darwin-arm64"; hash = "sha256-tE3afqi0g/Y0/GiQV1fOP3XyClJGfXSKEt/DZOtgWWA="; };
       };
       describe = flake: builtins.mapAttrs (system: shells:
         let
           node = builtins.head (builtins.filter
             (package: (package.pname or "") == "nodejs") shells.wsl.nativeBuildInputs);
           release = releases.${system};
-          url = "https://nodejs.org/dist/v24.22.1/node-v24.22.1-${release.platform}.tar.xz";
+          url = "https://nodejs.org/dist/v24.24.0/node-v24.24.0-${release.platform}.tar.xz";
         in assert node.src.urls == [ url ];
         assert node.src.outputHash == release.hash;
         node.version

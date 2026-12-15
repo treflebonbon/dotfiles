@@ -275,17 +275,17 @@
     "nixpkgs-language-sources": {
       "flake": false,
       "locked": {
-        "lastModified": 1792672168,
-        "narHash": "sha256-HuQo72netfkbhKpALHqcFQgsO3DCZqTK07FvxQGvyoY=",
+        "lastModified": 1797024251,
+        "narHash": "sha256-9VCZAHS3oQT7vzDKhjNkBHUmtvBx/83xRaDsR0+qYyc=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "0d765791b09356dd5b356559c1b67c1600ca3c5b",
+        "rev": "5845f98838c97f955775009bea141c8e442b692c",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "0d765791b09356dd5b356559c1b67c1600ca3c5b",
+        "rev": "5845f98838c97f955775009bea141c8e442b692c",
         "type": "github"
       }
     },
