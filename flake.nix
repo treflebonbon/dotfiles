@@ -4,7 +4,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     nixpkgs-language-sources = {
-      url = "github:NixOS/nixpkgs/0d765791b09356dd5b356559c1b67c1600ca3c5b";
+      url = "github:NixOS/nixpkgs/5845f98838c97f955775009bea141c8e442b692c";
       flake = false;
     };
   };
@@ -32,7 +32,7 @@
           ];
         }
       );
-      pythonFor = forAllSystems (system: pkgsFor.${system}.python3);
+      pythonFor = forAllSystems (system: (import nixpkgs-language-sources { inherit system; }).python314);
       skillsPluginPin = builtins.fromJSON (
         builtins.readFile ./private_dot_config/nix-devshell/skills-plugin.json
       );

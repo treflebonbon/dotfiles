@@ -18,9 +18,9 @@ exit
 nix run .#with-env -- elixir --version
 ```
 
-`flake.nix` と生成した `flake.lock` をコミットする。言語用 nixpkgs は従来の `nixpkgs-26.05-darwin` 系統、共通 `with-env` は検証済み dotfiles revision に固定し、nixpkgs を共有する。対応 system は x86_64 Linux、ARM Linux、Apple Silicon macOS。
+`flake.nix` と生成した `flake.lock` をコミットする。共有 nixpkgs は従来の `nixpkgs-26.05-darwin` 系統、共通 `with-env` は検証済み dotfiles revision に固定し、nixpkgs を共有する。対応 system は x86_64 Linux、ARM Linux、Apple Silicon macOS。
 
-Elixir 1.20.4 と Erlang/OTP 29 は共有 nixpkgs を使い、LSP の expert は `nixpkgs-language-sources` の固定 revision から取得する。expert も OTP 29 用のパッケージを選ぶ。
+Elixir 1.20 と Erlang/OTP 29 は共有 nixpkgs を使い、LSP の Expert は `nixpkgs-language-sources` の固定 revision から OTP 29 用を選ぶ。確認した組み合わせは Elixir 1.20.5、Erlang/OTP 29.1.3、Expert 0.2.6。
 
 ## 人間向けコマンドごとの dotenv
 

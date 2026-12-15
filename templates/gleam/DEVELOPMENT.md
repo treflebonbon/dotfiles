@@ -2,7 +2,7 @@
 
 このテンプレートは言語ツール、devShell、`with-env` app を提供する。アプリやテスト自体は生成しない。Nix（flakes 有効）と Git があれば、dotfiles のローカル checkout や direnv なしで使える。
 
-Gleam の Erlang target 用に Erlang/OTP 29 を同梱する。`gleam run` はこの実行環境でコンパイルしたプログラムを起動する。
+Gleam は `nixpkgs-language-sources` の固定 revision、Erlang/OTP 29 は共有 nixpkgs から取得する。Gleam 1.19.2 と OTP 29.1.3 で動作を確認した。`gleam run` はこの実行環境でコンパイルしたプログラムを起動する。
 
 ## 初回の準備と明示起動
 
@@ -20,7 +20,7 @@ exit
 nix run .#with-env -- gleam --version
 ```
 
-`flake.nix` と生成した `flake.lock` をコミットする。言語用 nixpkgs は従来の `nixpkgs-26.05-darwin` 系統、共通 `with-env` は検証済み dotfiles revision に固定し、nixpkgs を共有する。対応 system は x86_64 Linux、ARM Linux、Apple Silicon macOS。
+`flake.nix` と生成した `flake.lock` をコミットする。共有 nixpkgs は従来の `nixpkgs-26.05-darwin` 系統、共通 `with-env` は検証済み dotfiles revision に固定し、nixpkgs を共有する。対応 system は x86_64 Linux、ARM Linux、Apple Silicon macOS。
 
 ## 人間向けコマンドごとの dotenv
 

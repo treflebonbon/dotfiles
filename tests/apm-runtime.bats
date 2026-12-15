@@ -101,8 +101,8 @@ assert_lock_entry() {
 
   # floating の revision は形式を検査し、受け入れた payload は content hash で固定する。
 
-  grep -Fq 'GoogleChrome/modern-web-guidance/skills/modern-web-guidance#2b4aa13a72dd47cd135b06ce5abfccd92e19b24f' "$manifest"
-  grep -Fq 'remotion-dev/skills/skills/remotion-best-practices#a3f4098a2afd0e13f6a6f8c8760e275f75457ea9' "$manifest"
+  grep -Fq 'GoogleChrome/modern-web-guidance/skills/modern-web-guidance#f86bda736bdb4cf7391e097b74adb0c2c8b700d0' "$manifest"
+  grep -Fq 'remotion-dev/skills/skills/remotion-best-practices#5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a' "$manifest"
   ! grep -Fq 'stablyai/orca/skills/orca-cli' "$manifest"
   ! grep -Fq 'stablyai/orca/skills/orchestration' "$manifest"
   ! grep -Fq 'stablyai/orca/skills/orca-per-workspace-env' "$manifest"
@@ -118,8 +118,8 @@ assert_lock_entry() {
   ! grep -Fq 'stablyai/orca/skills/orchestration#9c01e09ecc9d3c1203968ace9945d16edfb35dd2' "$manifest"
 
   assert_lock_entry "$lock" 'googlechrome/modern-web-guidance' 'modern-web-guidance' \
-    '2b4aa13a72dd47cd135b06ce5abfccd92e19b24f' \
-    'sha256:f7cddafe7598139720c16559377396aa2ab2f2784fb7cf53a642df86302072d9'
+    'f86bda736bdb4cf7391e097b74adb0c2c8b700d0' \
+    'sha256:cf232428182dfd23bd67a4c2e36090f98e9d73381d731be45494bb319904c056'
   assert_lock_entry "$lock" 'anthropics/skills' 'pdf' \
     '[0-9a-f]{40}' \
     'sha256:497a959da9488ad7e05ca032c4c36db183cde6548c9c0014d87137827d30f2e5'
@@ -127,8 +127,8 @@ assert_lock_entry() {
     '[0-9a-f]{40}' \
     'sha256:b2bfe91d69ca99994c0566baede889e7d2b9bb8791c6b6106c5d387392f717f6'
   assert_lock_entry "$lock" 'remotion-dev/skills' 'remotion-best-practices' \
-    'a3f4098a2afd0e13f6a6f8c8760e275f75457ea9' \
-    'sha256:341beeb604f151237625f5ab8089aa339ffc68e25ef5aa52786181d4c0de7490'
+    '5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a' \
+    'sha256:dd35d740e27953a419d70a931f6c8f5f33828d9551fde4c7bee27d08497d7969'
   assert_lock_entry "$lock" 'shadcn-ui/ui' 'shadcn' \
     '[0-9a-f]{40}' \
     'sha256:7443a15b89a833081ad6cbd8e2e694a8e264f6a9e2d2403b64da83dc7a522e30'

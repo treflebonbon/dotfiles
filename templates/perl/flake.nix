@@ -4,7 +4,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
     nixpkgs-language-sources = {
-      url = "github:NixOS/nixpkgs/7fd4004d0511991fff3a0524856a9be09e28c5f0";
+      url = "github:NixOS/nixpkgs/5845f98838c97f955775009bea141c8e442b692c";
       flake = false;
     };
     dotfiles = {
