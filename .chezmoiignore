@@ -7,6 +7,12 @@
 # Codex CLI plugin のランタイムファイル（chezmoi 管理外）
 .codex
 
+# Orca CLI の自動許可と直接実行ルールは WSL の agy だけに配備する。
+{{- if not (and (eq .chezmoi.os "linux") (contains "microsoft" (lower .chezmoi.kernel.osrelease))) }}
+.gemini/antigravity-cli
+.gemini/config
+{{- end }}
+
 # Keep old Herdr state and repo-local plugin data out of home deployment.
 # App migration does not remove ~/.herdr state, history or worktrees.
 .herdr
