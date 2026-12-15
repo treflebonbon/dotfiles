@@ -11,6 +11,26 @@ tags: [conventions, git, lint, lefthook]
 - **Linting / format**: lefthook `pre-commit` hook で自動実行（`lefthook.yml`）。pinact / shfmt / oxfmt / oxlint / ghalint / actionlint / shellcheck / gitleaks / typecheck の汎用品質ゲートと、指示ファイル変更時の `instruction-contract`
 - **認証**: HTTPS + `gh auth git-credential`。SSH は不使用
 
+## Orca でのローカル Git 委譲
+
+Linux／WSL2 の公開 `treflebonbon/dotfiles` 専用。通常の `dotfiles` プロファイルのまま、[stdio MCP](https://developers.openai.com/codex/mcp/) の `orca_local_git` にローカル操作を委ねる。初期状態では無効。会話から本人の公開依頼を識別できないため、push・PR 操作は提供しない。
+
+**初回登録は人が行う。** 配備済みの `~/.local/bin/codex-local-git`、対象 repo、到達可能な履歴、hook、テスト、依存の取得先を確認する。登録すると、この repo の標準パスにある全 Orca worktree で、3操作を個別の承認なしに実行できる。送信者の識別はできないので、信頼できる作業に限る。
+
+1. ホストの Nix 開発環境で `~/orca/workspaces/dotfiles/<作業名>` のルートを開く。親は `~/ghq/github.com/treflebonbon/dotfiles`、origin は `https://github.com/treflebonbon/dotfiles.git`、既定ブランチは `main`。Git の `user.name` と `user.email` はリポジトリローカルの値を使う。
+2. `python3 -I "$HOME/.local/bin/codex-local-git" --print-config` の出力を確認し、使う Codex home の `config.toml` に一度だけ追加する。`cwd` は指定しない。未マージの作業コピーをサーバーに指定しない。
+3. 通常の Codex を起動し、対象 worktree で `start`、`commit`、`verify` が見えることを確認する。Git common dir を作り直した場合や Python の実行パスが失効した場合は登録内容を再確認して置き換える。解除は該当の MCP 設定と配下の3つのツール設定を削除し、セッションを起動し直す。
+
+検証は一時的な linked worktree を bubblewrap 内に作り、対象の Git 履歴と候補のツリーを渡す。全テストには [ADR-0088](adr/0088-migrate-herdr-tui-to-app.md) の復旧用コミット `34fa46f` も必要で、ローカルにあれば併せて渡す。元の worktree、Git 管理領域、通常 HOME、ホストの一時領域や認証環境変数は渡さない。依存取得とテストにはホストのネットワークと Nix daemon を使う。通常のシェルの通信プロキシや専用 Nix ストアは継承しない。外部接続やローカルサービスへの接続を許可できないコードでは登録を使わない。
+
+対象は公開済みの追跡ファイルと、[委譲先の `NEW_SOURCE`](../private_dot_local/bin/executable_codex-local-git) が許可する新しい文書、スクリプト、テスト、設定ソース。リンク、機密名、未登録の形式は渡さない。パスの検査だけでは内容の機密性は判定できないため、公開できる変更だけを指定する。
+
+登録後の操作は同じ会話から `orca_local_git` に委ねる。毎回、現在の短いブランチ名を `branch`、40桁の HEAD を `head` に渡す。
+
+- 新規作業では編集前に `start` に新しい `topic` を渡す。公開 main の匿名 fetch と切り替えをまとめて行う。前の作業がマージ済みで、競合や別作業がないことを確認する。継続中の作業ではブランチを切り替えない。
+- `commit` に依頼対象の全ファイルの相対パス `paths` と英語の Conventional Commits 形式の1行 `message` を渡す。事前に stage しない。隔離先で hook と検証を通し、HEAD と作業内容を再照合してからローカルに反映する。整形で内容が変わった場合は作業側で整えて再検証する。
+- 確定した HEAD を単独で検証する場合は `verify` を使う。検証は `verify-ai-tools.py` から文書のみなら `scripts/test-docs.sh`、それ以外は `lefthook run test` を実行する。失敗や競合時は停止し、権限の拡大や別作業の取り込みはしない。この結果を公開許可や公開用の検証記録に流用しない。
+
 ## レビュー
 
 Standards 軸の判断基準（機械的な check にできないもの）は [coding-standards.md](coding-standards.md) を読む。

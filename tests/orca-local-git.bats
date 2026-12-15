@@ -124,6 +124,9 @@ test -z "${GH_TOKEN:-}${GITHUB_TOKEN:-}${SSH_AUTH_SOCK:-}${ORCA_AGENT_SESSION_ID
 test ! -e .env
 test ! -e "$HOME/.config/gh/hosts.yml"
 test ! -e "$HOME/.codex/auth.json"
+test -d /run
+test "$(whoami)" = worker
+test "$(id -gn)" = worker
 test "$(cat file)" = updated
 SH
   printf 'test ! -e %q && test ! -e %q\n' "$HOME/.config/gh/hosts.yml" "$primary/.git" >>check.sh
@@ -284,4 +287,37 @@ PY
   [ "$status" -eq 1 ]
   [[ "$output" == *"作業ブランチ"* ]]
   [ "$(git rev-parse HEAD)" = "$base" ]
+}
+
+@test "新しい公開ソースは追加でき、未登録の入力形式は Git オブジェクトに取り込まない" {
+  prepare_checks
+  echo fixture >unregistered
+  run call_tool commit "$(jq '.paths += ["unregistered"]' <<<"$args")"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"許可"* ]]
+  [ "$(git rev-parse HEAD)" = "$base" ]
+  mkdir docs
+  mv unregistered "docs/example file.md"
+  run call_tool commit "$(jq '.paths += ["docs/example file.md"]' <<<"$args")"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [ "$(git show "HEAD:docs/example file.md")" = fixture ]
+}
+
+@test "検査後に .git の参照元が変わっても別の管理領域を操作しない" {
+  python3 -I - "$server" "$(stat -c '%d:%i' "$primary/.git")" "$primary" <<'PY'
+import runpy, sys
+from pathlib import Path
+app = runpy.run_path(sys.argv[1])
+app["check_worktree"](sys.argv[2])
+link = Path(".git")
+link.write_text("gitdir: " + sys.argv[3] + "/.git\n")
+assert app["git"]("symbolic-ref", "HEAD") == "refs/heads/topic"
+try:
+    app["check_worktree"](sys.argv[2])
+except ValueError:
+    pass
+else:
+    raise AssertionError("参照先の変更が検出されていない")
+PY
 }

@@ -69,12 +69,19 @@ def check_worktree(registration):
     require(ROOT.samefile("."), "作業先が変更されました")
     link = ROOT / ".git"
     require(link.is_file() and not link.is_symlink(), "linked worktree が必要です")
-    directory = Path(link.read_text().strip().removeprefix("gitdir: "))
+    pointer = link.read_text().rstrip("\n")
+    directory = Path(pointer.removeprefix("gitdir: "))
     require(
-        directory.parent == COMMON / "worktrees"
+        pointer == f"gitdir: {directory}"
+        and directory.parent == COMMON / "worktrees"
         and directory.resolve(strict=True) == directory
-        and (directory / "gitdir").read_text().strip() == str(link)
-        and git(
+        and (directory / "gitdir").read_text().strip() == str(link),
+        "worktree の所属が一致しません",
+    )
+    # 以後のホスト側 Git は作業側の .git を再探索しない。
+    ENV["GIT_DIR"] = str(directory)
+    require(
+        git(
             "rev-parse",
             "--path-format=absolute",
             "--show-toplevel",
@@ -211,6 +218,9 @@ def start(registration, args, directory):
 
 # 作業ブランチのコードには Git オブジェクトだけを渡し、元の checkout と管理領域は見せない。
 PREPARE = """
+mkdir /run
+echo "worker:x:$(id -u):$(id -g)::/home/worker:/bin/bash" >/etc/passwd
+echo "worker:x:$(id -g):" >/etc/group
 git init -q --bare /repo.git
 git --git-dir=/repo.git index-pack --stdin
 git --git-dir=/repo.git update-ref refs/remotes/origin/main "$1"
@@ -259,6 +269,7 @@ def verify(directory, branch, head, tree, message):
         env[f"GIT_{role}_DATE"] = stamp
     # 固定した日時で同じ ID になることを確認し、隔離先からオブジェクトを逆輸入しない。
     expected = git("commit-tree", tree, "-p", head, "-m", message, env=env) if message else head
+    del env["GIT_DIR"]
     base = git("rev-parse", "refs/remotes/origin/main")
     shell = "wsl" if "microsoft" in os.uname().release.lower() else "default"
     command = [
@@ -312,10 +323,14 @@ def verify(directory, branch, head, tree, message):
             expected,
         ]
     )
+    # ADR-0088 の復旧テストが参照する squash 前の固定コミットは main から辿れない。
+    baseline = git(
+        "rev-list", "--no-walk", "--ignore-missing", "34fa46fdd7a7cd8e30b910b2d5c0be5bebf30e63"
+    )
     with tempfile.TemporaryFile(dir=directory) as pack:
         subprocess.run(
             ["git", "pack-objects", "--stdout", "--revs", "--quiet"],
-            input=f"{head}\n{base}\n{tree}\n".encode(),
+            input=f"{head}\n{base}\n{tree}\n{baseline}\n".encode(),
             stdout=pack,
             env=ENV,
             stderr=subprocess.DEVNULL,
@@ -334,6 +349,13 @@ def verify(directory, branch, head, tree, message):
     return expected
 
 
+NEW_SOURCE = re.compile(
+    r"(?:docs|runtime)/.+\.md|scripts/.+\.(?:py|sh|m?js|ts)|tests/.+\.(?:bats|bash|py)"
+    r"|private_dot_local/bin/executable_[\w.-]+"
+    r"|private_dot_(?:config|local/share)/.+\.(?:nix|tmpl|ts|sh|py|lua|toml)"
+)
+
+
 def validate_paths(paths):
     require(
         isinstance(paths, list)
@@ -342,6 +364,7 @@ def validate_paths(paths):
         and len(set(paths)) == len(paths),
         "変更ファイルを重複なく指定してください",
     )
+    tracked = set(git("ls-tree", "-rz", "--name-only", "HEAD").split("\0"))
     for path in paths:
         relative = Path(path)
         require(
@@ -366,6 +389,7 @@ def validate_paths(paths):
             and (not relative.exists() or relative.is_file() and relative.stat().st_nlink == 1),
             "リンクまたは通常ファイル以外は対象外です",
         )
+        require(path in tracked or NEW_SOURCE.fullmatch(path), "許可された新規ソースではありません")
 
 
 def stage(index, paths):

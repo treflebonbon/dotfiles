@@ -99,19 +99,13 @@ Worktree Entry Point は、対象 task worktree を確認して作業を始め�
 
 - **Herdr App**: connected machine の standard worktree を App から開き、validated linked worktree の terminal で `codex-worktree` または `codex-reviewer` を起動する。`--no-daemon` と親側の `hc` orchestration を含む詳細は [AI runtime guide](ai-runtimes.md#windows-herdr-app-と-wsl2-core) を参照する。
 - **Herdr TUI**: WSL2 の TUI で標準の worktree 作成・再利用を行い、validated linked worktree のペインで `codex-worktree` または `codex-reviewer` を起動する。[TUI の起動と worktree の手順](ai-runtimes.md#wsl2-の-herdr-tui)
-- **Orca**: native worktree と Agent Picker の built-in agent 起動を使い、permission mode は Orca に委ねる。dotfiles のローカル Git 委譲では通常の隔離を維持する。他の作業では必要に応じて Manual と Orca Source Control、または shipped Yolo を選ぶ。Orca native Codex は `codex-orca` / `codex-worktree` を使わない。worktree は review / recovery の境界であり OS sandbox ではないため、Yolo は信頼できる repository / host に限る。runtime 自己認識で Orca を識別し、`ORCA_*` environment の汎用判定は導入しない。Orca primary checkout からの実装は native worktree の新しい agent session で開始する。
+- **Orca**: native worktree と Agent Picker の built-in agent 起動を使い、permission mode は Orca に委ねる。リポジトリ指定のローカル Git 委譲では通常の隔離を維持する。他の作業では必要に応じて Manual と Orca Source Control、または shipped Yolo を選ぶ。Orca native Codex は `codex-orca` / `codex-worktree` を使わない。worktree は review / recovery の境界であり OS sandbox ではないため、Yolo は信頼できる repository / host に限る。runtime 自己認識で Orca を識別し、`ORCA_*` environment の汎用判定は導入しない。Orca primary checkout からの実装は native worktree の新しい agent session で開始する。
 - **読み取り専用レビュー役の Codex**: App/core terminal では validated linked worktree を cwd にした shell から `codex-reviewer --no-daemon [codex の引数]` で起動する。reviewer は対象 worktree の Git dir と Git common dir を read だけで加えるので、Git 書込みや別 worktree は扱えず、raw 実装役と同じ秘密隔離も提供しない（[ADR-0080](../docs/adr/0080-grant-reviewer-codex-read-only-git-metadata.md)）。
 - **Claude Code / Codex**: Claude Code は `EnterWorktree`、Codex app は native worktree、Codex CLI の新規作成は導入版の `codex --help` に従い `--worktree` を使う。native 作成と隔離起動は別の責務。raw Codex の秘密隔離が必要な場合は、作成済み linked worktree で既存 `codex-worktree` を使い、その公開入力登録・trust・返却契約に従う。
 
 依頼された工程に必要な実行環境を着手時に確かめる。
 
-Linux／WSL2 の Orca で公開 `treflebonbon/dotfiles` を実装し、[登録済みのローカル Git 委譲](ai-runtimes.md#orca-でのローカル-git-委譲) が使える場合は、通常の隔離を保って同じ会話から `orca_local_git` を使う。毎回、現在の短いブランチ名を `branch`、40桁の HEAD を `head` に渡す。
-
-- 新規作業では編集前に `start` に新しい `topic` を渡す。公開 main の匿名 fetch と切り替えをまとめて行う。前の作業がマージ済みで、競合や別作業がないことを確認する。継続中の作業ではブランチを切り替えない。
-- `commit` に依頼対象の全ファイルの相対パス `paths` と英語の Conventional Commits 形式の1行 `message` を渡す。事前に stage しない。隔離先で hook と検証を通し、HEAD と作業内容を再照合してからローカルに反映する。整形で内容が変わった場合は作業側で整えて再検証する。
-- 確定した HEAD を単独で検証する場合は `verify` を使う。検証は `verify-ai-tools.py` から文書のみなら `scripts/test-docs.sh`、それ以外は `lefthook run test` を実行する。失敗や競合時は停止し、権限の拡大や別作業の取り込みはしない。この結果を公開許可や公開用の検証記録に流用しない。
-
-上記の委譲を使わずに Codex で実装に着手するときだけ、コミット・検証・公開のうち依頼された工程について、[既存の隔離入口](shell-environment.md#raw-codex-のプロジェクト開発環境)を使える条件を確認する。通常の権限は維持し、登録や起動は自動で行わない。
+リポジトリ指定の委譲を使わずに Codex で実装に着手するときだけ、コミット・検証・公開のうち依頼された工程について、[既存の隔離入口](shell-environment.md#raw-codex-のプロジェクト開発環境)を使える条件を確認する。通常の権限は維持し、登録や起動は自動で行わない。
 
 - ホストで[起動前の条件](../docs/conventions.md#引継ぎからの再開)、対象 topic、index と HEAD の一致を確かめる。人間による repo の `trust` と、到達可能な履歴・公開入力の確認に基づく worktree ごとの `admit` が必要。検証には flake の参照先・hook・テストの入力も含める。
 - 公開を依頼された場合は、起動前に公開 repo の対象 topic に [GitHub policy](shell-environment.md#隔離内の管理-mcp-と-github) が登録されているか確認する。確認済みの `.github` を維持し、`git-push-topic` と許可された PR 操作を使う。

@@ -12,6 +12,7 @@ flake devShell は、リポジトリ編集用の `./flake.nix` と、汎用ラ�
 
 ## Conventions
 
+- Linux／WSL2 の Orca で `orca_local_git` が登録されていれば、[ローカル Git 委譲](docs/conventions.md#orca-でのローカル-git-委譲) を使う。通常の隔離を維持し、新規作業は `start`、指定分の検証とコミットは `commit`、確定済み HEAD の検証は `verify` に任せる。自動公開は保留する。
 - Git 認証は HTTPS + `gh auth git-credential` を使う。
 - この dotfiles repo では、topic branch の push・PR 公開前に validated task worktree で `lefthook run test` を実行する（指示・文書 Markdown だけの変更なら `scripts/test-docs.sh` でよい）。Bats の実行・進捗確認・ログ・opt-in 検証の手順は先に `docs/conventions.md` を読む。
 

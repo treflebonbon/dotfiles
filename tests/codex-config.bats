@@ -2282,7 +2282,9 @@ SH
     --dir /tmp --dir /tmp/codex \
     --dir /home --dir /home/probe --bind "$fixture_home" /home/probe \
     --dir /work --bind "$workspace" /work \
-    --dir /repo --ro-bind "$PROJECT_ROOT" /repo \
+    --dir /repo --ro-bind "$PROJECT_ROOT/.chezmoitemplates" /repo/.chezmoitemplates \
+    --ro-bind "$PROJECT_ROOT/private_dot_config" /repo/private_dot_config \
+    --ro-bind "$PROJECT_ROOT/private_dot_local/bin" /repo/private_dot_local/bin \
     --dir /run --dir /run/bin \
     --ro-bind "$probe" /run/plugin-cache-probe.sh \
     --ro-bind "$BATS_TEST_TMPDIR/runtime-bin/sync-skills-plugin" /run/bin/sync-skills-plugin \
