@@ -5,11 +5,13 @@ import atexit
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
 import sys
 import tempfile
+from urllib.parse import unquote_to_bytes
 
 
 SCRATCH_ROOT = Path("/tmp/codex")
@@ -53,6 +55,40 @@ def _browser_ownership_dir() -> str:
     return os.environ.get("BROWSER_OWNERSHIP_DIR") or str(
         Path(os.environ.get("XDG_RUNTIME_DIR") or os.environ.get("TMPDIR") or "/tmp")
         / "browser-ownership"
+    )
+
+
+def dedicated_store(home: Path) -> Path | None:
+    try:
+        root = home.resolve(strict=True) / ".local/share/nix/codex-dotfiles"
+        store = root / "nix/store"
+        database = root / "nix/var/nix/db/db.sqlite"
+        info = root.lstat()
+        if (
+            stat.S_ISDIR(info.st_mode)
+            and info.st_uid == os.getuid()
+            and stat.S_IMODE(info.st_mode) == 0o700
+            and store.resolve(strict=True) == store
+            and store.is_dir()
+            and database.resolve(strict=True) == database
+            and database.is_file()
+        ):
+            return root
+    except (OSError, RuntimeError):
+        return None
+
+
+def selects_dedicated_store(store: str | None, root: Path) -> bool:
+    if not isinstance(store, str):
+        return False
+    location, _, query = store.partition("?")
+    key, _, value = query.partition("=")
+    # 追加オプションでストアの配置が変わるため、root だけを指定する URI に限る。
+    return (
+        location in ("local", "local://")
+        and not re.search(r"[&#]|%(?![0-9A-Fa-f]{2})", query)
+        and unquote_to_bytes(key) == b"root"
+        and Path(os.fsdecode(unquote_to_bytes(value))) == root
     )
 
 
@@ -117,6 +153,7 @@ def sandbox_prefix(
     *,
     read_only: Path | None = None,
     managed_browser: bool = False,
+    allow_dedicated_store_write: bool = False,
 ) -> list[str]:
     if sys.platform != "linux":
         raise ValueError("書込み保護付き検証は Linux / WSL2 が必要です")
@@ -167,6 +204,10 @@ def sandbox_prefix(
     ):
         raise ValueError("検証は linked task worktree から実行してください")
     writable = (source, common, git_dir)
+    if allow_dedicated_store_write:
+        root = dedicated_store(original_home)
+        if root is not None and selects_dedicated_store(os.environ.get("NIX_REMOTE"), root):
+            writable += (root,)
     if any(path == original_home or path in original_home.parents for path in writable):
         raise ValueError("通常 HOME 全体への書込みは許可できません")
     if read_only is not None:

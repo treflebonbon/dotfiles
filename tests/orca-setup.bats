@@ -15,7 +15,7 @@ setup() {
   stub_cmd bun
   SETUP_COMMAND=$(sed -n 's/^  setup: //p' "$SOURCE/orca.yaml")
   mkdir scripts
-  cp "$SOURCE/scripts/setup-orca-nix.py" scripts/
+  cp "$SOURCE/scripts/setup-orca-nix.py" "$SOURCE/scripts/verification_env.py" scripts/
   export PATH="$TEST_BIN_DIR:$PATH"
 }
 
