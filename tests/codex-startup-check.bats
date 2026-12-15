@@ -57,13 +57,15 @@ SH
   [ "${#lines[@]}" -eq 3 ]
 }
 
-@test "設定済みの Nix ローカルストアの結果を daemon と個別に返す" {
+@test "専用の Nix ローカルストアを使う場合はホスト daemon の接続を要求しない" {
   local bin="$BATS_TEST_TMPDIR/bin" store
+  export NIX_STORE_LOG="$BATS_TEST_TMPDIR/nix-store.log"
   mkdir "$bin"
   printf '#!/bin/sh\nexit 0\n' >"$bin/git"
   cat >"$bin/nix" <<'SH'
 #!/bin/sh
 [ "$1" = store ] && [ "$2" = info ] && [ "$3" = --store ] && [ "$5" = --json ] || exit 2
+printf '%s\n' "$4" >>"$NIX_STORE_LOG"
 case "$4" in
   daemon) exit 1 ;;
   'local?root=/test/store with space' | '/test/store with space' | '/test/store with space?require-sigs=true') exit 0 ;;
@@ -74,16 +76,27 @@ SH
   chmod +x "$bin/git" "$bin/nix"
 
   for store in 'local?root=/test/store with space' '/test/store with space' '/test/store with space?require-sigs=true'; do
+    : >"$NIX_STORE_LOG"
     run env PATH="$bin:$PATH" NIX_REMOTE="$store" python3 -I "$STARTUP_CHECK" --check
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 0 ]
     [ "${lines[0]}" = "Git 利用可" ]
-    [ "${lines[1]}" = "Nix daemon 失敗（終了コード 1）" ]
-    [ "${lines[2]}" = "Nix ローカルストア 利用可" ]
+    [ "${lines[1]}" = "Nix ローカルストア 利用可" ]
+    [ "${lines[2]}" = "Nix daemon 対象外（ローカルストアを使用）" ]
+    [ "$(cat "$NIX_STORE_LOG")" = "$store" ]
   done
 
+  : >"$NIX_STORE_LOG"
   run env PATH="$bin:$PATH" NIX_REMOTE='local://?root=/test/unavailable' python3 -I "$STARTUP_CHECK" --check
   [ "$status" -eq 1 ]
-  [ "${lines[2]}" = "Nix ローカルストア 失敗（終了コード 3）" ]
+  [ "${lines[1]}" = "Nix ローカルストア 失敗（終了コード 3）" ]
+  [ "$(cat "$NIX_STORE_LOG")" = "local://?root=/test/unavailable" ]
+
+  : >"$NIX_STORE_LOG"
+  run env PATH="$bin:$PATH" NIX_REMOTE=daemon python3 -I "$STARTUP_CHECK" --check
+  [ "$status" -eq 1 ]
+  [ "${lines[1]}" = "Nix daemon 失敗（終了コード 1）" ]
+  [ "${lines[2]}" = "Nix ローカルストア 未設定" ]
+  [ "$(cat "$NIX_STORE_LOG")" = "daemon" ]
 }
 
 @test "実行できないコマンドと見つからないコマンドを区別する" {
