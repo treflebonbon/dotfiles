@@ -1,0 +1,513 @@
+#!/usr/bin/env -S python3 -I
+"""Orca の dotfiles 用。信頼済みの配備先から stdio でのみ起動する。"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ORIGIN = "https://github.com/treflebonbon/dotfiles.git"
+COMMON = Path.home() / "ghq/github.com/treflebonbon/dotfiles/.git"
+ROOT = Path.cwd()
+# 作業ツリーや空の PATH 要素からホスト側のコマンドを解決しない。
+PATH = os.pathsep.join(
+    path
+    for path in os.get_exec_path()
+    if re.fullmatch(r"/nix/store/[\w.+-]+/bin", path) and Path(path).resolve() == Path(path)
+)
+nix = Path("/nix/var/nix/profiles/default/bin/nix").resolve()
+if nix.is_relative_to("/nix/store"):
+    PATH = os.pathsep.join(filter(None, (PATH, str(nix.parent))))
+ENV = {
+    "PATH": PATH,
+    "HOME": "/nonexistent",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_TERMINAL_PROMPT": "0",
+    "GIT_NO_REPLACE_OBJECTS": "1",
+    "GIT_LITERAL_PATHSPECS": "1",
+    "GIT_OPTIONAL_LOCKS": "0",
+}
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def git(*args, env=ENV):
+    # ホストでは hook を起動しない。実コミットと hook は CHECK 内で実行する。
+    return subprocess.run(
+        ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", *args],
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=True,
+        text=True,
+    ).stdout.rstrip("\n")
+
+
+def identity():
+    info = COMMON.stat()
+    return f"{info.st_dev}:{info.st_ino}"
+
+
+def check_worktree(registration):
+    require(
+        PATH
+        and sys.platform == "linux"
+        and ROOT.parent == Path.home() / "orca/workspaces/dotfiles"
+        and COMMON.resolve(strict=True) == COMMON
+        and registration == identity(),
+        "登録済みの Orca 作業ディレクトリが必要です",
+    )
+    require(ROOT.samefile("."), "作業先が変更されました")
+    link = ROOT / ".git"
+    require(link.is_file() and not link.is_symlink(), "linked worktree が必要です")
+    directory = Path(link.read_text().strip().removeprefix("gitdir: "))
+    require(
+        directory.parent == COMMON / "worktrees"
+        and directory.resolve(strict=True) == directory
+        and (directory / "gitdir").read_text().strip() == str(link)
+        and git(
+            "rev-parse",
+            "--path-format=absolute",
+            "--show-toplevel",
+            "--git-dir",
+            "--git-common-dir",
+        ).splitlines()
+        == list(map(str, (ROOT, directory, COMMON))),
+        "worktree の所属が一致しません",
+    )
+    keys = git("config", "--local", "--no-includes", "--name-only", "--list").splitlines()
+    require(
+        all(
+            key.startswith("branch.")
+            or key
+            in {
+                "user.name",
+                "user.email",
+                "merge.autostash",
+                "push.autosetupremote",
+                "core.repositoryformatversion",
+                "core.filemode",
+                "core.bare",
+                "core.logallrefupdates",
+                "remote.origin.url",
+                "remote.origin.fetch",
+            }
+            for key in keys
+        ),
+        "未承認の Git ローカル設定があります",
+    )
+    require(
+        git("config", "--local", "--get-all", "remote.origin.url") == ORIGIN
+        and git("remote", "get-url", "origin") == ORIGIN
+        and git("symbolic-ref", "refs/remotes/origin/HEAD") == "refs/remotes/origin/main",
+        "origin または既定ブランチが一致しません",
+    )
+    return directory
+
+
+FIELDS = {"branch": {"type": "string"}, "head": {"type": "string"}}
+TOOLS = {
+    "start": (
+        "クリーンな作業を最新の origin/main から新しいブランチに切り替える",
+        {**FIELDS, "topic": {"type": "string"}},
+    ),
+    "commit": (
+        "指定した変更だけを隔離環境で検証しローカルにコミットする",
+        {
+            **FIELDS,
+            "message": {"type": "string"},
+            "paths": {"type": "array", "items": {"type": "string"}},
+        },
+    ),
+    "verify": ("クリーンな現在のコミットを隔離環境で検証する", FIELDS),
+}
+
+
+def check_state(directory, branch, head, paths):
+    require(
+        isinstance(branch, str)
+        and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._/-]*", branch)
+        and isinstance(head, str)
+        and re.fullmatch("[0-9a-f]{40}", head)
+        and git("rev-parse", "--verify", "HEAD") == head
+        and git("symbolic-ref", "--no-recurse", "HEAD") == f"refs/heads/{branch}",
+        "申告したブランチまたは HEAD が変わりました",
+    )
+    require(
+        not any(
+            (directory / entry).exists()
+            for entry in (
+                "MERGE_HEAD",
+                "CHERRY_PICK_HEAD",
+                "REVERT_HEAD",
+                "BISECT_START",
+                "rebase-merge",
+                "rebase-apply",
+                "sequencer",
+                "index.lock",
+            )
+        )
+        and all(item.startswith("H ") for item in git("ls-files", "-v", "-z").split("\0") if item),
+        "進行中の操作または非表示の変更を確認してください",
+    )
+    changes = git(
+        "status",
+        "--porcelain=v1",
+        "-z",
+        "--untracked-files=all",
+        "--no-renames",
+        "--ignore-submodules=none",
+    ).split("\0")[:-1]
+    require(
+        all(item[:2] in (" M", " D", "??") for item in changes)
+        and sorted(item[3:] for item in changes) == sorted(paths),
+        "別の作業、ステージ済み変更、指定パスの過不足があります",
+    )
+
+
+def start(registration, args, directory):
+    topic = args["topic"]
+    require(
+        isinstance(topic, str)
+        and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._/-]*", topic)
+        and topic not in ("main", "HEAD"),
+        "新しい作業ブランチ名が必要です",
+    )
+    git("check-ref-format", "--branch", topic)
+    require(not git("branch", "--list", topic), "既存ブランチには切り替えません")
+    before = git("rev-parse", "refs/remotes/origin/main")
+    git(
+        "-c",
+        "http.followRedirects=false",
+        "fetch",
+        "--no-tags",
+        "--no-recurse-submodules",
+        "--no-auto-maintenance",
+        "--no-write-fetch-head",
+        ORIGIN,
+        "refs/heads/main:refs/remotes/origin/main",
+    )
+    base = git("rev-parse", "refs/remotes/origin/main")
+    git("merge-base", "--is-ancestor", before, base)
+    if git("rev-parse", "HEAD^{tree}") not in (
+        git("rev-parse", before + "^{tree}"),
+        git("rev-parse", base + "^{tree}"),
+    ):
+        git("merge-base", "--is-ancestor", args["head"], base)
+    require(check_worktree(registration) == directory, "作業先が変わりました")
+    check_state(directory, args["branch"], args["head"], [])
+    git("switch", "--no-overwrite-ignore", "--no-track", "-c", topic, base)
+    return f"{topic} を作成しました {base}"
+
+
+# 作業ブランチのコードには Git オブジェクトだけを渡し、元の checkout と管理領域は見せない。
+PREPARE = """
+git init -q --bare /repo.git
+git --git-dir=/repo.git index-pack --stdin
+git --git-dir=/repo.git update-ref refs/remotes/origin/main "$1"
+git --git-dir=/repo.git worktree add -q -b "$2" /work "$3"
+cd /work
+git read-tree --reset -u "$4"
+git config user.name "$GIT_AUTHOR_NAME"
+git config user.email "$GIT_AUTHOR_EMAIL"
+python3 scripts/verify-ai-tools.py "$PWD" --shell "$5" --no-codex-build -- bash -euc "$6" verify "$7" "$8" "$GIT_AUTHOR_DATE"
+test "$(git rev-parse HEAD)" = "$8"
+test "$(cat "$(git rev-parse --git-path checked-head)")" = "$8"
+"""
+CHECK = """
+bun install --frozen-lockfile
+if [ -n "$1" ]; then
+  lefthook install
+  GIT_AUTHOR_DATE="$3" GIT_COMMITTER_DATE="$3" git commit -qm "$1"
+fi
+test "$(git rev-parse HEAD)" = "$2"
+if scripts/test-docs.sh --plan >/dev/null 2>&1; then
+  scripts/test-docs.sh
+else
+  lefthook run test
+fi
+test "$(git rev-parse HEAD)" = "$2"
+git diff --quiet HEAD --
+git rev-parse HEAD >"$(git rev-parse --git-path checked-head)"
+"""
+
+
+def verify(directory, branch, head, tree, message):
+    stamp = f"@{int(time.time())} +0000"
+    env = dict(
+        ENV,
+        PATH=PATH + ":/usr/bin:/bin",
+        HOME="/home/worker",
+        USER="worker",
+        TMPDIR="/tmp",
+        NIX_REMOTE="daemon",
+        NIX_CONFIG="experimental-features = nix-command flakes",
+        NIX_SSL_CERT_FILE="/etc/ssl/certs/ca-certificates.crt",
+    )
+    for role in ("AUTHOR", "COMMITTER"):
+        env[f"GIT_{role}_NAME"] = git("config", "--local", "user.name")
+        env[f"GIT_{role}_EMAIL"] = git("config", "--local", "user.email")
+        env[f"GIT_{role}_DATE"] = stamp
+    # 固定した日時で同じ ID になることを確認し、隔離先からオブジェクトを逆輸入しない。
+    expected = git("commit-tree", tree, "-p", head, "-m", message, env=env) if message else head
+    base = git("rev-parse", "refs/remotes/origin/main")
+    shell = "wsl" if "microsoft" in os.uname().release.lower() else "default"
+    command = [
+        "bwrap",
+        "--unshare-all",
+        "--share-net",
+        "--new-session",
+        "--die-with-parent",
+        "--cap-drop",
+        "ALL",
+        "--proc",
+        "/proc",
+        "--dev",
+        "/dev",
+        "--tmpfs",
+        "/tmp",
+        "--dir",
+        "/home/worker",
+        "--chdir",
+        "/",
+    ]
+    for path in (
+        "/nix/store",
+        "/nix/var/nix/daemon-socket/socket",
+        "/usr/bin",
+        "/usr/lib",
+        "/lib",
+        "/lib64",
+        "/etc/ssl/certs",
+        "/etc/hosts",
+        "/etc/resolv.conf",
+    ):
+        command.extend(["--ro-bind-try", path, path])
+    command.extend(
+        [
+            "--symlink",
+            "usr/bin",
+            "/bin",
+            "--",
+            "bash",
+            "-euc",
+            PREPARE,
+            "prepare",
+            base,
+            branch,
+            head,
+            tree,
+            shell,
+            CHECK,
+            message,
+            expected,
+        ]
+    )
+    with tempfile.TemporaryFile(dir=directory) as pack:
+        subprocess.run(
+            ["git", "pack-objects", "--stdout", "--revs", "--quiet"],
+            input=f"{head}\n{base}\n{tree}\n".encode(),
+            stdout=pack,
+            env=ENV,
+            stderr=subprocess.DEVNULL,
+            check=True,
+        )
+        pack.seek(0)
+        result = subprocess.run(
+            command,
+            check=False,
+            env=env,
+            stdin=pack,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    require(result.returncode == 0, "隔離した hook または検証に失敗しました")
+    return expected
+
+
+def validate_paths(paths):
+    require(
+        isinstance(paths, list)
+        and paths
+        and all(isinstance(p, str) and p for p in paths)
+        and len(set(paths)) == len(paths),
+        "変更ファイルを重複なく指定してください",
+    )
+    for path in paths:
+        relative = Path(path)
+        require(
+            not relative.is_absolute()
+            and str(relative) == path
+            and not {"..", ".git", ".codex"}.intersection(relative.parts)
+            and not any(ord(c) < 32 for c in path),
+            "作業外のパスは指定できません",
+        )
+        for part in relative.parts:
+            require(
+                not (part.startswith(".env") and part not in (".envrc", ".env.example"))
+                and not re.fullmatch(
+                    r".*\.(pem|key|pfx|p12)|credentials(\..*)?\.json|secrets?\.json|service-account.*\.json|auth\.json",
+                    part,
+                ),
+                "機密ファイルは対象外です",
+            )
+        require(
+            relative.resolve() == ROOT / relative
+            and not relative.is_symlink()
+            and (not relative.exists() or relative.is_file() and relative.stat().st_nlink == 1),
+            "リンクまたは通常ファイル以外は対象外です",
+        )
+
+
+def stage(index, paths):
+    validate_paths(paths)
+    env = dict(ENV, GIT_INDEX_FILE=str(index))
+    git("read-tree", "HEAD", env=env)
+    git("add", "--", *paths, env=env)
+    tree = git("write-tree", env=env)
+    names = git("diff-tree", "-r", "--no-renames", "--name-only", "-z", "HEAD", tree)
+    require(sorted(names.split("\0")[:-1]) == sorted(paths), "指定した変更とツリーが一致しません")
+    return tree
+
+
+def commit(directory, branch, head, index, expected):
+    lock = directory / "index.lock"
+    with lock.open("xb") as output:
+        try:
+            git("diff-index", "--quiet", "--cached", head, "--")
+            output.write(index.read_bytes())
+            output.flush()
+            ref = "refs/heads/" + branch
+            require(git("symbolic-ref", "HEAD") == ref, "ブランチが変わりました")
+            git("update-ref", "--no-deref", ref, expected, head)
+        except BaseException:
+            lock.unlink()
+            raise
+        lock.replace(directory / "index")
+
+
+def execute(registration, name, args):
+    directory = check_worktree(registration)
+    require(
+        isinstance(name, str)
+        and name in TOOLS
+        and isinstance(args, dict)
+        and args.keys() == TOOLS[name][1].keys(),
+        "対象外の操作または引数です",
+    )
+    branch, head = args["branch"], args["head"]
+    paths = args.get("paths", [])
+    if name == "commit":
+        validate_paths(paths)
+        require(
+            branch != "main"
+            and isinstance(args["message"], str)
+            and re.fullmatch(r"[^\x00-\x1f]{1,200}", args["message"]),
+            "作業ブランチと1行のメッセージが必要です",
+        )
+    check_state(directory, branch, head, paths)
+    if name == "start":
+        return start(registration, args, directory)
+    with tempfile.TemporaryDirectory(dir=directory) as scratch:
+        index = Path(scratch) / "index"
+        tree = stage(index, paths) if paths else git("rev-parse", "HEAD^{tree}")
+        expected = verify(directory, branch, head, tree, args.get("message", ""))
+        require(check_worktree(registration) == directory, "作業先が変わりました")
+        check_state(directory, branch, head, paths)
+        if paths:
+            require(stage(index, paths) == tree, "検証中に作業内容が変わりました")
+            commit(directory, branch, head, index, expected)
+    return f"検証成功 {branch} {expected}"
+
+
+def respond(registration, method, params):
+    if method == "initialize":
+        return {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {"tools": {}},
+            "serverInfo": {"name": "orca_local_git", "version": "1"},
+        }
+    if method == "ping":
+        return {}
+    if method == "tools/list":
+        try:
+            check_worktree(registration)
+        except (OSError, ValueError, subprocess.CalledProcessError):
+            return {"tools": []}
+        return {
+            "tools": [
+                {
+                    "name": name,
+                    "description": description,
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": fields,
+                        "required": list(fields),
+                        "additionalProperties": False,
+                    },
+                }
+                for name, (description, fields) in TOOLS.items()
+            ]
+        }
+    if method == "tools/call":
+        try:
+            result = execute(registration, params.get("name"), params.get("arguments"))
+            failed = False
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            failed = True
+            result = (
+                str(error)
+                if type(error) is ValueError
+                else "Git または隔離環境の処理に失敗しました"
+            )
+        return {"isError": failed, "content": [{"type": "text", "text": result}]}
+    raise ValueError
+
+
+def serve(registration):
+    for line in sys.stdin:
+        response = {"jsonrpc": "2.0", "id": None}
+        try:
+            request = json.loads(line)
+            if not isinstance(request, dict) or not isinstance(request.get("params", {}), dict):
+                raise TypeError
+            if "id" not in request:
+                continue
+            response["id"] = request["id"]
+            response["result"] = respond(
+                registration, request.get("method"), request.get("params", {})
+            )
+        except (ValueError, TypeError):
+            response["error"] = {"code": -32600, "message": "リクエストを処理できません"}
+        print(json.dumps(response), flush=True)
+
+
+def print_config():
+    installed = Path.home() / ".local/bin/codex-local-git"
+    require(Path(__file__).resolve(strict=True) == installed, "配備済みの実行ファイルが必要です")
+    check_worktree(identity())
+    print("[mcp_servers.orca_local_git]")
+    print("command =", json.dumps(sys.executable))
+    print("args =", json.dumps(["-I", str(installed), "--serve", identity()]))
+    print("tool_timeout_sec = 3600")
+    for tool in TOOLS:
+        print(f"[mcp_servers.orca_local_git.tools.{tool}]")
+        print('approval_mode = "approve"')
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--print-config"]:
+        print_config()
+        sys.exit(0)
+    if len(sys.argv) != 3 or sys.argv[1] != "--serve":
+        raise SystemExit("登録済みの stdio MCP として起動してください")
+    serve(sys.argv[2])

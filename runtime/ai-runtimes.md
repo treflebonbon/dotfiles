@@ -187,6 +187,18 @@ Orca の共有パスを確認するには、対象のプロファイルで **設
 
 セッション間で共有する一時ファイルは `/tmp/codex` に置く。`SessionStart` hook が所有者と種類を確認し、mode 700 で準備する。配備後は新しい hook の信頼確認が必要で、未信頼なら準備は実行されない。`mktemp -d /tmp/codex/<task>.XXXXXX` で作業ごとに分ける。`dotfiles` で共有領域とセッションの `$TMPDIR` を利用でき、通常の `/tmp` には拒否を適用する。共有領域では機密ファイル名の読み取りを拒否する。Linux では sandbox 起動時に設定された深さまで走査した既存の名前が対象になる。raw `codex-worktree` は隔離内の一時領域を利用する。[ADR-0074](../docs/adr/0074-allow-codex-tmp-workspace.md) · [ADR-0091](../docs/adr/0091-base-default-codex-permissions-on-workspace.md)
 
+### Orca でのローカル Git 委譲
+
+Linux／WSL2 の公開 `treflebonbon/dotfiles` 専用。通常の `dotfiles` プロファイルのまま、[stdio MCP](https://developers.openai.com/codex/mcp/) の `orca_local_git` にローカル操作を委ねる。初期状態では無効。会話から本人の公開依頼を識別できないため、push・PR 操作は提供しない。
+
+**初回登録は人が行う。** 配備済みの `~/.local/bin/codex-local-git`、対象 repo、到達可能な履歴、hook、テスト、依存の取得先を確認する。登録すると、この repo の標準パスにある全 Orca worktree で、3操作を個別の承認なしに実行できる。送信者の識別はできないので、信頼できる作業に限る。
+
+1. ホストの Nix 開発環境で `~/orca/workspaces/dotfiles/<作業名>` のルートを開く。親は `~/ghq/github.com/treflebonbon/dotfiles`、origin は `https://github.com/treflebonbon/dotfiles.git`、既定ブランチは `main`。Git の `user.name` と `user.email` はリポジトリローカルの値を使う。
+2. `python3 -I "$HOME/.local/bin/codex-local-git" --print-config` の出力を確認し、使う Codex home の `config.toml` に一度だけ追加する。`cwd` は指定しない。未マージの作業コピーをサーバーに指定しない。
+3. 通常の Codex を起動し、対象 worktree で `start`、`commit`、`verify` が見えることを確認する。Git common dir を作り直した場合や Python の実行パスが失効した場合は登録内容を再確認して置き換える。解除は該当の MCP 設定と配下の3つのツール設定を削除し、セッションを起動し直す。
+
+検証は一時的な linked worktree を bubblewrap 内に作り、対象の Git 履歴と候補のツリーを渡す。元の worktree、Git 管理領域、通常 HOME、ホストの一時領域や認証環境変数は渡さない。依存取得とテストにはホストのネットワークと Nix daemon を使う。通常のシェルの通信プロキシや専用 Nix ストアは継承しない。外部接続やローカルサービスへの接続を許可できないコードでは登録を使わない。
+
 ### Codex の推論強度と試行
 
 親は通常作業・設計・レビューで `gpt-6.3-astra/high`、子は限定的なレビューを含め `gpt-6-luna/xhigh` を使う。親の既定値の根拠は [ADR-0045](../docs/adr/0045-separate-llm-agents-and-apm-update-units.md) を参照する。実効設定が不明な場合の扱いは、配備先 `~/.config/codex/AGENTS.md` の「Codex reasoning effort」を参照する。リポジトリ内では [管理ソース](../private_dot_config/codex/AGENTS.md#codex-reasoning-effort) が正本であり、切替は人間が行う。モデルを自動変更する仕組みは追加しない。
