@@ -22,11 +22,12 @@
 | Perl | [5.44.0](https://www.perl.org/get.html) は言語用入力に未収録。Perl 5.42.3 を維持し、PerlNavigator 0.8.20 は標準入力の EOF で診断出力なく終了コード1を返すことを確認した。 |
 | Copilot CLI | 1.0.125 から 1.0.126 へ更新。`verify-copilot-candidate.py` で3配布物の npm SHA-512、3環境の Nix 評価、Linux の起動を確認した。復旧先は維持した。 |
 | Playwright CLI | [0.1.26](https://registry.npmjs.org/@playwright/cli/0.1.26) の npm lock と `npmDepsHash` を更新。CLI が指定する playwright-core は 1.66.0-alpha-2026-12-10。既存のソケット用パッチと Chrome 用置換を確認し、Nix パッケージの3テストと版表示が通った。 |
-| 開発依存 | Bun の7日間の待機設定で bun-types 1.4.5、oxfmt 0.82.0、oxlint 1.97.0 を採用。TypeScript は 7.0.2。frozen install、型検査、registry lock の検査が通った。 |
+| 開発依存 | Bun の7日間の待機設定で bun-types 1.4.5、oxfmt 0.80.0、oxlint 1.97.0 を採用。TypeScript は 7.0.2。frozen install、型検査、registry lock の検査が通った。 |
 | 通常 APM | `security-audit`（`15939b9`）、`modern-web-guidance`（`f86bda7`）、`remotion-best-practices`（`5aa7ec5`）を更新。隔離先で APM 0.35.0 が生成した lock は frozen 前後で一致。audit 10件が通り、17依存、Claude・Codex 各43スキル、ファイル追加136・削除10を配備比較で照合した。隔離先には Git remote がなく組織ポリシーは未評価。 |
 
 ## 据え置きと保留
 
+- oxfmt 0.82.0 と 0.81.0 は、部分的にステージした `bunfig.toml` の末尾の空行を整形時に削除し、Lefthook が未ステージのレジストリ変更を復元できなかった。両版で単独実行でも再現したため採用を見送った。更新前の 0.73.0 と同様に空行を保持する 0.80.0 では、フックとテストを変更せずに `tests/registry-locks.bats` の全10件が成功した。
 - Numtide の `74eb5047` と調査時の `92ed3c3f` で対象定義と flake.lock に差分はなかった。[Codex 0.177.4](https://developers.openai.com/codex/changelog/) と [Claude Code 2.1.347](https://code.claude.com/docs/en/changelog) の取り込みは保留。0.177.3 と 2.1.346、Antigravity 1.5.30、code-review-graph 2.4.0、Linux の Herdr 0.9.5 を継続する。ADR-0045 の10月31日追記に従い、APM 本体 0.35.0 と Brotli 修正を維持した。
 - 公開 plugin は最新タグの 0.4.6（`be872ecc`）を継続。未リリースの変更は取り込まない。cf 1.1.0、Waza 0.42.5、flyline 1.11.0 も据え置く。APM の mizchi/skills と vercel-labs/skills は選択範囲の実体が同じため更新しない。
 - Impeccable 4.13.16 候補と engine 0.1.51 は3環境の配布物を照合したが、初回の自己判断手順から検出項目ごとの判断指示が消え、Design Hook は13件中1件が失敗。全13件が通る 4.13.2 と engine 0.1.36 を維持した。
