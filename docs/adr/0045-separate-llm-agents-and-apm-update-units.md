@@ -251,6 +251,10 @@ package setの`pkgs.nodejs.version`とツール同梱Node runtimeの版を区別
 
 ユーザーの指定により親の管理既定を `gpt-6.3-astra` / `xhigh` とし、ChatGPT 認証で利用できる最小版の 0.177.1 を Codex の floor とする。対応版は従来の Numtide snapshot から取り込む。子の設定は `gpt-6-luna` / `xhigh` を使う。[更新記録](../research/update-tools-skills-20261214.md) · [OpenAI の利用条件](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex)
 
+## 2026-12-15 amendment: GPT-6.3 Astra の既定 effort を high に変更する
+
+通常作業・設計・レビューで使う親の `gpt-6.3-astra` は `high` を既定とする。[Artificial Analysis の比較](https://artificialanalysis.ai/models/comparisons/)では `high` と `xhigh` の Intelligence Index はそれぞれ 61 と 62、タスクあたりの推論時間は 3.9 分と 5.5 分だった。日常の作業では待ち時間の短縮を優先する。子の `gpt-6-luna` は `xhigh` を維持する。
+
 ## Consequences
 
 候補ごとの失敗を他の更新へ波及させず、snapshot packaging、通常の skill payload、hook runtime、workflow semantics をそれぞれの根拠で採否できる。一方、単一の一括更新より検証回数と順序制約は増える。

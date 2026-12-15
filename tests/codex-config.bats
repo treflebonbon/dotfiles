@@ -190,7 +190,7 @@ for path in sys.argv[1:]:
         config = tomllib.load(f)
 
     assert config["model"] == "gpt-6.3-astra"
-    assert config["model_reasoning_effort"] == "xhigh"
+    assert config["model_reasoning_effort"] == "high"
     assert config["model_reasoning_summary"] == "concise"
     assert config["model_verbosity"] == "medium"
     assert config["personality"] == "pragmatic"
@@ -1818,34 +1818,7 @@ EOF
   local codex_home="$BATS_TEST_TMPDIR/codex-home"
   mkdir -p "$home/.config/codex" "$codex_home"
 
-  cat >"$home/.config/codex/config.toml" <<'EOF'
-model = "gpt-6.3-astra"
-model_reasoning_effort = "xhigh"
-model_reasoning_summary = "concise"
-model_verbosity = "medium"
-personality = "pragmatic"
-
-[agents]
-default_subagent_model = "gpt-6-luna"
-default_subagent_reasoning_effort = "xhigh"
-max_concurrent_threads_per_session = 3
-
-[features]
-daemon_auto_start = false
-network_proxy = true
-
-[apps.github]
-default_tools_approval_mode = "approve"
-destructive_enabled = false
-
-[plugins."github@openai-curated"]
-enabled = true
-
-[plugins."chrome@openai-bundled"]
-enabled = true
-
-[plugins."ponytail@ponytail"]
-enabled = true
+  cat >>"$home/.config/codex/config.toml" <<'EOF'
 
 [plugins."example-curated@openai-curated"]
 enabled = true
@@ -1856,6 +1829,7 @@ EOF
 
   cat >"$codex_home/config.toml" <<'EOF'
 model = "gpt-6.2-sol"
+model_reasoning_effort = "xhigh"
 
 [projects."/home/ubuntu/workspace/example"]
 trust_level = "trusted"

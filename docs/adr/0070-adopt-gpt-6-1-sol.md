@@ -11,7 +11,7 @@ status: accepted
 
 ユーザーの `/implement GPT-6.1 Sol を利用するために codex 更新` に基づく。OpenAI の[モデル資料](https://developers.openai.com/api/docs/models/gpt-6.1-sol)はモデル ID `gpt-6.1-sol` と `high` effort を明記し、[Codex 0.159.1 release](https://github.com/openai/codex/releases/tag/rust-v0.159.1) は同モデルを bundled catalog の既定へ追加した。
 
-親エージェントの現在の既定 effort は、末尾の 2026-10-13 の決定により `xhigh` とする。以下の `high` の採用・実接続の検証は、2026-09-30 時点の記録として保持する。
+GPT-6.1 Sol の親エージェントの既定 effort は、2026-10-13 に `high` から `xhigh` へ変更した。GPT-6.3 Astra の既定値は [ADR-0045](0045-separate-llm-agents-and-apm-update-units.md) を参照する。
 
 ## Decision
 
