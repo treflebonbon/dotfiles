@@ -20,6 +20,7 @@ setup() {
       (.systemMessage | contains($mode)) and
       (.hookSpecificOutput.additionalContext | contains($mode)) and
       (.hookSpecificOutput.additionalContext | contains("通常のシェルツール")) and
+      (.hookSpecificOutput.additionalContext | contains("Git 管理領域")) and
       (.hookSpecificOutput.additionalContext | contains("Nix ローカルストア")) and
       (.hookSpecificOutput.additionalContext | contains("codex-startup-check"))
     ' <<<"$output"
@@ -51,10 +52,47 @@ SH
 
   run python3 -I "$STARTUP_CHECK" --check
   [ "$status" -eq 1 ]
-  [ "${lines[0]}" = "Git 失敗（終了コード 128）" ]
-  [ "${lines[1]}" = "Nix daemon 利用可" ]
+  [ "${lines[0]}" = "Git 参照 失敗（終了コード 128）" ]
+  [ "${lines[1]}" = "Nix daemon 情報取得 成功" ]
   [ "${lines[2]}" = "Nix ローカルストア 未設定" ]
-  [ "${#lines[@]}" -eq 3 ]
+  [ "${lines[3]}" = "Git 管理領域の書き込み 判定不能" ]
+  [ "${lines[4]}" = "コミット・保護付き検証・GitHub 公開は未確認（通常の隔離ではホストの GitHub 認証ファイルを参照不可）" ]
+}
+
+@test "Git が参照できても worktree と共通の管理領域のどちらかが読み取り専用なら書き込み不可" {
+  local bin="$BATS_TEST_TMPDIR/bin" dir
+  mkdir "$bin" "$HOME" "$HOME/git dir" "$HOME/common"
+  cat >"$bin/git" <<'SH'
+#!/bin/sh
+case "$*" in
+  *"status "*) exit 0 ;;
+  "rev-parse --path-format=absolute --git-dir --git-common-dir")
+    printf '%s\n' "$HOME/git dir" "$HOME/common"
+    exit "${REV_PARSE_STATUS:-0}" ;;
+  *) exit 2 ;;
+esac
+SH
+  printf '#!/bin/sh\nexit 0\n' >"$bin/nix"
+  chmod +x "$bin/git" "$bin/nix"
+  export PATH="$bin:$PATH"
+
+  run python3 -I "$STARTUP_CHECK" --check
+  [ "$status" -eq 0 ]
+  [ "${lines[3]}" = "Git 管理領域の書き込み 権限あり" ]
+  [ "${lines[4]}" = "コミット・保護付き検証・GitHub 公開は未確認（通常の隔離ではホストの GitHub 認証ファイルを参照不可）" ]
+
+  run env REV_PARSE_STATUS=128 python3 -I "$STARTUP_CHECK" --check
+  [ "$status" -eq 0 ]
+  [ "${lines[3]}" = "Git 管理領域の書き込み 判定不能" ]
+
+  for dir in "$HOME/git dir" "$HOME/common"; do
+    chmod u-w "$dir"
+    run python3 -I "$STARTUP_CHECK" --check
+    chmod u+w "$dir"
+    [ "$status" -eq 0 ]
+    [ "${lines[0]}" = "Git 参照 成功" ]
+    [ "${lines[3]}" = "Git 管理領域の書き込み 不可" ]
+  done
 }
 
 @test "専用の Nix ローカルストアを使う場合はホスト daemon の接続を要求しない" {
@@ -79,22 +117,23 @@ SH
     : >"$NIX_STORE_LOG"
     run env PATH="$bin:$PATH" NIX_REMOTE="$store" python3 -I "$STARTUP_CHECK" --check
     [ "$status" -eq 0 ]
-    [ "${lines[0]}" = "Git 利用可" ]
-    [ "${lines[1]}" = "Nix ローカルストア 利用可" ]
+    [ "${lines[0]}" = "Git 参照 成功" ]
+    [ "${lines[1]}" = "Nix ローカルストア 情報取得 成功" ]
     [ "${lines[2]}" = "Nix daemon 対象外（ローカルストアを使用）" ]
+    [ "${lines[3]}" = "Git 管理領域の書き込み 判定不能" ]
     [ "$(cat "$NIX_STORE_LOG")" = "$store" ]
   done
 
   : >"$NIX_STORE_LOG"
   run env PATH="$bin:$PATH" NIX_REMOTE='local://?root=/test/unavailable' python3 -I "$STARTUP_CHECK" --check
   [ "$status" -eq 1 ]
-  [ "${lines[1]}" = "Nix ローカルストア 失敗（終了コード 3）" ]
+  [ "${lines[1]}" = "Nix ローカルストア 情報取得 失敗（終了コード 3）" ]
   [ "$(cat "$NIX_STORE_LOG")" = "local://?root=/test/unavailable" ]
 
   : >"$NIX_STORE_LOG"
   run env PATH="$bin:$PATH" NIX_REMOTE=daemon python3 -I "$STARTUP_CHECK" --check
   [ "$status" -eq 1 ]
-  [ "${lines[1]}" = "Nix daemon 失敗（終了コード 1）" ]
+  [ "${lines[1]}" = "Nix daemon 情報取得 失敗（終了コード 1）" ]
   [ "${lines[2]}" = "Nix ローカルストア 未設定" ]
   [ "$(cat "$NIX_STORE_LOG")" = "daemon" ]
 }
@@ -108,8 +147,8 @@ SH
 
   run env PATH="$bin" "$python" -I "$STARTUP_CHECK" --check
   [ "$status" -eq 1 ]
-  [ "${lines[0]}" = "Git 実行できません" ]
-  [ "${lines[1]}" = "Nix daemon コマンドが見つかりません" ]
+  [ "${lines[0]}" = "Git 参照 実行できません" ]
+  [ "${lines[1]}" = "Nix daemon 情報取得 コマンドが見つかりません" ]
 }
 
 @test "Git がタイムアウトしても Nix のチェックを実行する" {
@@ -121,6 +160,6 @@ SH
 
   run env PATH="$bin:$PATH" python3 -I "$STARTUP_CHECK" --check
   [ "$status" -eq 1 ]
-  [ "${lines[0]}" = "Git タイムアウト" ]
-  [ "${lines[1]}" = "Nix daemon 利用可" ]
+  [ "${lines[0]}" = "Git 参照 タイムアウト" ]
+  [ "${lines[1]}" = "Nix daemon 情報取得 成功" ]
 }

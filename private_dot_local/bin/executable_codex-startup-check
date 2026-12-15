@@ -25,7 +25,22 @@ def check(command):
         return False, "実行できません"
     if result.returncode:
         return False, f"失敗（終了コード {result.returncode}）"
-    return True, "利用可"
+    return True, "成功"
+
+
+def git_write_access():
+    try:
+        paths = subprocess.check_output(
+            ["git", "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"],
+            stdin=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=4,
+        ).splitlines()
+    except (OSError, subprocess.SubprocessError):
+        return "判定不能"
+    if len(paths) != 2 or not all(os.path.isabs(p) and os.path.isdir(p) for p in paths):
+        return "判定不能"
+    return "権限あり" if all(os.access(p, os.W_OK | os.X_OK) for p in paths) else "不可"
 
 
 def check_tools():
@@ -34,26 +49,21 @@ def check_tools():
     local_store = store_location in ("local", "local://") or Path(store_location).is_absolute()
     store_name = "Nix ローカルストア" if local_store else "Nix daemon"
     store = nix_store if local_store else "daemon"
-    commands = (
-        (
-            "Git",
-            [
-                "git", "--no-optional-locks", "-c", "core.fsmonitor=false",
-                "status", "--short", "--branch", "--untracked-files=no",
-            ],
-        ),
-        (store_name, ["nix", "store", "info", "--store", store, "--json"]),
-    )
-    all_passed = True
-    for name, command in commands:
-        passed, message = check(command)
-        print(f"{name} {message}")
-        all_passed = all_passed and passed
+    git_ok, git_message = check([
+        "git", "--no-optional-locks", "-c", "core.fsmonitor=false",
+        "status", "--short", "--branch", "--untracked-files=no",
+    ])
+    print(f"Git 参照 {git_message}")
+    nix_ok, nix_message = check(["nix", "store", "info", "--store", store, "--json"])
+    print(f"{store_name} 情報取得 {nix_message}")
     if local_store:
         print("Nix daemon 対象外（ローカルストアを使用）")
     else:
         print("Nix ローカルストア 未設定")
-    return 0 if all_passed else 1
+    access = git_write_access() if git_ok else "判定不能"
+    print(f"Git 管理領域の書き込み {access}")
+    print("コミット・保護付き検証・GitHub 公開は未確認（通常の隔離ではホストの GitHub 認証ファイルを参照不可）")
+    return 0 if git_ok and nix_ok else 1
 
 
 def session_start():
@@ -81,7 +91,7 @@ def session_start():
                 "このターンの最初に、セッションの作業ディレクトリで通常のシェルツールを使い、"
                 '`python3 -I "$HOME/.local/bin/codex-startup-check" --check` '
                 "を一度実行する。権限昇格を要求しない。"
-                f"承認モード（{mode}）と Git・Nix の検査結果を"
+                f"承認モード（{mode}）と Git 参照・Git 管理領域の書き込み・Nix 情報取得の結果、未確認の工程を"
                 "ユーザーに短く表示してから依頼を続ける。"
                 "Nix ローカルストアを指定していない場合は daemon の利用可否を表示する。"
                 "終了コードが非0でもすべての検査結果を読む。コマンドが起動しない場合は、そのエラーを伝える。"

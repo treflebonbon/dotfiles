@@ -105,6 +105,14 @@ Worktree Entry Point は、対象 task worktree を確認して作業を始め�
 
 依頼された工程に必要な実行環境を着手時に確かめる。
 
+Codex で実装に着手するときだけ、コミット・検証・公開のうち依頼された工程について、[既存の隔離入口](shell-environment.md#raw-codex-のプロジェクト開発環境)を使える条件を確認する。通常の権限は維持し、登録や起動は自動で行わない。
+
+- ホストで[起動前の条件](../docs/conventions.md#引継ぎからの再開)、対象 topic、index と HEAD の一致を確かめる。人間による repo の `trust` と、到達可能な履歴・公開入力の確認に基づく worktree ごとの `admit` が必要。検証には flake の参照先・hook・テストの入力も含める。
+- 公開を依頼された場合は、起動前に公開 repo の対象 topic に [GitHub policy](shell-environment.md#隔離内の管理-mcp-と-github) が登録されているか確認する。確認済みの `.github` を維持し、`git-push-topic` と許可された PR 操作を使う。
+- `codex-worktree` で新規起動した場合は、隔離内で両 Git dir の書き込み権限と、専用ストアでの保護付き Nix 評価の成否を個別に確認する。
+
+通常セッションを含む各工程の確認と引継ぎは次のとおり。
+
 - **変更・全 Bats** は上の手順で task worktree を照合し、全 Bats に使う前節の保護付き入口から最初の Nix 評価に進めるか確認する。Nix のストア情報を読めることと、評価の成功は別に記録する。
 - **PR 操作** は依頼に必要な GitHub 操作と認証の可否を確認する。**配備** は `chezmoi source-path` が指す live source に到達でき、受入済みの変更を取り込めることを [編集・配備ルール](../docs/architecture.md#architecture) で確かめる。**Agent Picker の受入** は実際に起動するホストで Orca ランタイムに到達できることを確認する。
 - このセッションで実行できない工程はホストの通常ターミナルに引き継ぐ。対象の物理 root・ブランチ・HEAD、完了済みの工程とログ、再開を妨げたエラーを記録し、最初の未完了工程を再開するコマンドを一つ添える。残りが全 Bats なら、例えば Linux では `cd <確認済みの物理root> && python3 scripts/verify-ai-tools.py "$PWD" --shell default --no-codex-build -- lefthook run test` で再開する。
