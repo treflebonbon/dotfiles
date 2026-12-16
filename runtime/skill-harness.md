@@ -419,4 +419,14 @@ marketplace の導入には `codex plugin marketplace add` による登録が必
 
 Ponytail を導入する際は `sync-codex-managed-config` が本体のコミットを取得し、Git 管理情報を含まない配布用ディレクトリを `~/.cache/codex-ponytail/<revision>` に作る。各 `codex_home` で `codex plugin marketplace add` と `codex plugin add` を実行し、ローカル marketplace から `ponytail@ponytail` を登録する。`config.toml.tmpl` の `[plugins."ponytail@ponytail"]` は導入済みのプラグインを有効化する。Codex CLI が未導入の場合や marketplace 登録に失敗した場合も Codex 設定の同期は完了する。テストは `PONYTAIL_MARKETPLACE_SOURCE` を空にして Ponytail の同期を省略できる。固定方法と初回移行時の承認は [ADR-0058](../docs/adr/0058-adopt-ponytail-plugin.md#codex-用プラグイン本体の固定) を参照する。
 
+### Orca で Ponytail の SessionStart が失敗したとき
+
+`plugin contents changed; hook approval required` が出たら、**再承認・再同期・再インストールの前に**次を確認する。キャッシュと元のスレッドは残しておく。
+
+1. Orca のエラー詳細から発生日時（タイムゾーン付き）、`threadId`、`turnId`、`run.sourcePath`、`run.entries` のエラー文を控える。`source` が `plugin` で、パスが `ponytail/ponytail/<version>/hooks/claude-codex-hooks.json` で終わることを確認する。
+2. 同じホスト・同じ worktree の Orca ターミナルで `codex --version` を記録し、通常の `codex` で `/hooks` → `SessionStart` → Ponytail を開く。登録元が手順 1 と同じか、有効か、信頼状態は何かを控える。表示がない場合やパスが違う場合は、CLI の `CODEX_HOME`（既定は `~/.codex`）とエラーのパスを照合する。
+3. `Trusted` なら設定を変えず、同じ worktree の Agent Picker から **新しい Codex スレッド**を開き、「OK とだけ返して」と送る。返信の有無と同じエラーの有無を別々に記録する。返信がありエラーが出なければ「新規スレッドで再現せず」と記録し、再承認は行わない。
+4. `Trusted` でも再発した場合は、新旧のスレッドで手順 1 の記録を比較する。`Modified` や `New hook` の場合も、直前の同期・更新の有無と、該当バージョンのキャッシュに `.git` や固定版の配布元と異なるファイルがないかを確認する。hook 定義が同じでもプラグイン内の別ファイルの変更で承認が必要になることがある。
+5. 承認待ちの場合は、ユーザーが変更内容と出所を確認し、信頼できる場合に限り [`/hooks` で承認](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks)して手順 3 を繰り返す。差分の理由が不明な場合は承認を保留する。調査結果を共有するときは設定全文・hook の引数・ハッシュ値を含めない。
+
 関連: [ai-runtimes](ai-runtimes.md) / [conventions](../docs/conventions.md)
