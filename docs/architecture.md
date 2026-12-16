@@ -20,7 +20,7 @@ chezmoi 管理の dotfiles。DevPod / VS Code Dev Containers で自動デプロ�
 - 変更対象の配備先を指定した `chezmoi verify <配備先パス>...` が成功している。
 - 変更内容に必要なキャッシュ更新・Codex 同期と、公開 skill plugin に関わる場合の両 verifier が成功している。
 - APMのmanifest・lock・payloadを変更した場合は、`runtime/skill-harness.md` の「live 配備後の APM 確認」で管理対象を照合し、管理外の配備先を保持して報告している。
-- `chezmoi status` に残る実行待ち script は、変更内容と実行条件から「今回必要」「対象外」「必要性が未確認」を理由付きで判定している。今回必要な処理が未実行、または必要性が未確認なら、配備全体を未完了とし、ファイル反映済みの範囲と残る処理を分けて報告する。
+- `chezmoi status` に残る実行待ち script は、[配備後の差分確認](#配備後の差分確認)に従い「今回必要」「対象外」「必要性が未確認」を理由付きで判定している。今回必要な処理が未実行、または必要性が未確認なら、配備全体を未完了とし、ファイル反映済みの範囲と残る処理を分けて報告する。
 
 hook は chezmoi 自動実行外で明示実行する場合も live source から取得する。以下は移行処理を手動で再現する手順であり、新しい CLI を追加しない。
 
@@ -51,6 +51,107 @@ Codex の managed 設定だけを変更する場合は、通常の設定同期�
 repo 内の旧 APM 配備物は、現行 lock の配備先と hash が一致する file だけを撤去する。未知・変更済み・読取不能の項目と symlink／mount は保持して理由を報告する。削除する file は親 directory 内の private な `.apm-retire.<ID>/payload` へ退避して再照合し、不一致なら元の path を上書きせずに戻す。競合や中断で退避が残った場合は、報告された path と元の path の内容を確認してから復旧し、退避を一括削除しない。
 
 HOME 内の廃止 skill 名や Codex native location の重複候補は、名前だけでは所有権を確かめられないため保持して path を報告する。APM の所有物は APM 自身の prune に委ねる。既知の旧 symlink と、固定 baseline・現行 plugin の検証を通過した移行対象11件だけを従来の撤去条件で扱う。
+
+## 配備後の差分確認
+
+対象限定配備の後に `MM` や ` R` が残ったら、配備したホストの通常のターミナルで確認する。配備時と同じ HOME・`CODEX_HOME`・`umask` を使う。`umask 077` を設定したまま `chezmoi verify` を実行すると、期待する権限が変わり差分と判定されることがある。表示を消すための全体 apply、再同期、実行記録の削除は行わない。
+
+```bash
+live_source=$(chezmoi source-path)
+git -C "$live_source" log -1 --oneline
+chezmoi status
+```
+
+### `MM .claude/settings.json`
+
+1列目は前回配備と実機、2列目は実機と現在の配備予定の差を示す。まず通常ファイルであることを確認し、`chezmoi verify` で権限を含む配備状態を調べる。`settings-diff.sh` はキー順・整形と、コマンドに `orca` を含む hook を除いて JSON の内容だけを比較する。
+
+```bash
+settings="$HOME/.claude/settings.json"
+if [[ -L $settings || ! -f $settings ]]; then
+  echo '通常ファイルを確認できないため比較を保留'
+else
+  verify_rc=0
+  content_rc=0
+  chezmoi verify "$settings" || verify_rc=$?
+  "$live_source/scripts/settings-diff.sh" "$settings" >/dev/null || content_rc=$?
+  printf '配備状態 %s、JSON 比較 %s\n' "$verify_rc" "$content_rc"
+fi
+```
+
+- 両方が `0` なら再配備は不要。
+- 配備状態が非ゼロで JSON 比較が `0` でも、権限差分は残り得る。`chezmoi diff "$settings" | grep -E '^(old|new) mode [0-7]{6}$'` で権限の変更行だけを確認する。`old mode 100666`（実機）と `new mode 100644`（配備予定）なら権限の修正が必要。出力が空でも一致とは断定せず、種類・権限が一致し、整形・キー順・Orca 管理の hook だけが違うと確認できた場合に限り、現状を維持する。
+- JSON 比較が `1` なら実機だけの設定を保全し、内容と権限の両方を確認する。`2` は描画・読み込み・正規化の失敗。検査に失敗した場合や差分を説明できない場合は判定を保留する。
+
+差分には設定値が含まれ得る。共有するのは判定、権限、変更したキー名や hook のイベント別件数に限り、設定値やコマンド全文は載せない。
+
+### 2列目の `R`
+
+[`R` は次回の全体 apply で実行される印](https://www.chezmoi.io/reference/commands/status/)。パス指定の apply や手動同期では script の実行記録が更新されないため、実行条件と配備先の状態を分けて確認する。
+
+| 表示名 | 実行条件と確認先 |
+| --- | --- |
+| `00-refresh-nix-devshell-cache.sh` | 毎回。Nix 環境を変更した場合は、更新処理の成功とキャッシュの状態を確認する。 |
+| `setup-gh.sh` | 毎回。gh が導入・認証済みなら `gh-poi` の固定版を確認する。 |
+| `remove-orphan-claude-skills.sh` | 展開結果が変わったとき。APM 台帳や旧スキルの整理処理を含む。下記で残存を確認する。 |
+| `apm-install.sh` | 展開結果が変わったとき。`apm.yml`、`apm.lock.yaml`、上記の整理スクリプトの変更も反映される。[live 配備後の APM 確認](../runtime/skill-harness.md#live-配備後の-apm-確認)で管理ファイルと管理外の項目を確認する。 |
+| `codex-managed-sync.sh` | 展開結果が変わったとき。Codex 設定、同期コマンド、公開 plugin の固定版などを含む。下記の照合と両 verifier を使う。 |
+
+`run_onchange_*` の前回記録を調べる例。ほかのテンプレートでは表示名と配備元のファイル名を対で置き換える。展開結果は実行しない。テンプレートではない `run_after_*` の内容を比較する場合は、配備元のファイルを直接 `sha256sum` に渡す。
+
+```bash
+(
+  set -euo pipefail
+  name=apm-install.sh
+  template="$live_source/run_onchange_after_apm-install.sh.tmpl"
+  previous=$(chezmoi state get --bucket entryState --key "$HOME/$name" | jq -er '.contentsSHA256')
+  current=$(chezmoi --source "$live_source" execute-template --file "$template" | sha256sum)
+  if [[ $previous == "${current%% *}" ]]; then echo 一致; else echo 変更あり; fi
+  chezmoi state get --bucket scriptState --key "$previous" | jq -er '.runAt'
+)
+```
+
+記録が取れない場合は未確認とする。前回版を特定するには、当時の候補コミットのテンプレートと参照ファイルを一緒に展開して照合する。Orca のランチャーなど実機依存の入力もあるため、日時だけで版を断定しない。
+
+配備先は次の順に照合する。終了コードを1行ずつ確認し、失敗したら原因を調べてから続ける。
+
+```bash
+chezmoi verify "$HOME"/{apm.yml,apm.lock.yaml,.config/nix-devshell/{lib/refresh-cache.sh,skills-plugin.json}}
+chezmoi verify "$HOME"/.config/codex/{config.toml,AGENTS.md,hooks.json,environments/environment.toml,rules/default.rules}
+chezmoi verify "$HOME"/.local/bin/{sync-codex-managed-config,sync-skills-plugin}
+sync-codex-managed-config --verify-only >/dev/null
+sync-skills-plugin --verify-only >/dev/null
+```
+
+各コマンドの成否を個別に記録する。ファイルの一致、Codex のキャッシュ権限、各 runtime の plugin の状態は別々の検査。タイムアウトや失敗を「差分なし」に含めない。
+
+### 旧スキルの削除候補
+
+調査中は before / after hook や `apm prune` を実行しない。次の範囲で、削除候補・保持・旧台帳の残存・未確認を分け、対象のパスと理由を記録する。
+
+1. **旧ローカルスキル**は [ADR-0082 の固定基準](adr/0082-extract-local-skills-to-public-repository.md#旧配備の撤去と再開)の11名を `~/.agents/skills`、`~/.claude/skills`、`~/.codex/skills` と、明示した別の `$CODEX_HOME/skills` で確認する。現行 APM 所有分を除き、親に symlink がない既存の実ディレクトリだけを次の例で照合する。存在しないパスでも helper は成功するので、先に有無を確認する。
+
+   ```bash
+   legacy="$live_source/.chezmoitemplates/local-skills-legacy"
+   name=rop
+   target="$HOME/.agents/skills/$name"
+   if [[ -L $target ]]; then
+     echo 保持
+   elif [[ -d $target ]]; then
+     python3 -I "$legacy.py" "$(cat "$legacy.json")" check-skill "$name" "$target" && echo 旧版一致
+   else
+     echo 不在または実ディレクトリを確認できず
+   fi
+   ```
+
+2. **旧リンクとマーカー**は [整理スクリプト](../run_onchange_before_remove-orphan-claude-skills.sh.tmpl)の `cleanup_symlinks` の対象（上記と `~/.copilot/skills`）で調べる。移行対象11名を除く APM 管理名・廃止名のうち、`/nix/store/` または `../../.agents/skills/` を指すリンク、リンク切れ、旧 `~/.agents/skills/.managed-by-ai-nix` を確認する。廃止名や重複名だけでは削除しない。
+3. **旧 APM 台帳**は更新前に保存した lock と現行 lock の全依存の `deployed_files` をパスで比較する。保存分がなければ、前回の整理スクリプトの展開結果と一致する版の lock を調査用に使える。新旧の各依存で、通常ファイルの hash が `deployed_file_hashes` にない場合は、そのパスを未確認として報告する。
+   - 旧版だけにある全パスについて、HOME から順に symlink を辿らずに存在と種類を確認する。親が symlink の場合や、存在・種類を確認できない場合は未確認とする。
+   - 残っているパスは種類を問わず残存として記録する。通常ファイルだけを記録のある旧 hash と照合し、[撤去前の所有権確認](../runtime/skill-harness.md#apm-dependency-削除時の-live-配備)に従う。symlink（リンク切れを含む）・ディレクトリ・特殊ファイルは保持し、種類とパスを報告する。
+   - 旧台帳が不明な場合や未確認のパスがある場合は、残存ゼロとは判定しない。
+4. **配備元の APM 残存物**は [整理処理の対象範囲](../.chezmoitemplates/apm-repo-cleanup.py)で、現行 lock のパスと内容が一致する通常ファイルだけを候補とする。HOME の現行 APM 配備物は除外する。
+
+候補の確認と撤去は別工程。変更済み、不明、読取不能の項目は保持し、撤去時には対象と承認を確認して改めて照合する。隔離環境から実機を参照できない場合は、通常のターミナルで判定と件数を表示し、一時ファイルが失われても結果を引き継げるようにする。
 
 ## 2 種類の flake devShell
 
