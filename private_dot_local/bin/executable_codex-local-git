@@ -1,9 +1,11 @@
 #!/usr/bin/env -S python3 -I
 """Orca の dotfiles 用。信頼済みの配備先から stdio でのみ起動する。"""
 
+import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -32,6 +34,20 @@ ENV = {
     "GIT_LITERAL_PATHSPECS": "1",
     "GIT_OPTIONAL_LOCKS": "0",
 }
+VERIFICATION_POLICY_FILES = (
+    "lefthook.yml",
+    "package.json",
+    "scripts/test.sh",
+    "scripts/test-docs.sh",
+    "scripts/scratch-tmpdir.sh",
+    "scripts/verify-ai-tools.py",
+    "scripts/verification_env.py",
+    "tests/setup_suite.bash",
+)
+VERIFICATION_CHECKS = (
+    "commit hooks when committing",
+    "documentation checks for Markdown-only changes or lefthook run test",
+)
 
 
 def require(condition, message):
@@ -50,6 +66,17 @@ def git(*args, env=ENV):
         check=True,
         text=True,
     ).stdout.rstrip("\n")
+
+
+def git_bytes(*args):
+    return subprocess.run(
+        ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", *args],
+        env=ENV,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=True,
+    ).stdout
 
 
 def identity():
@@ -234,20 +261,23 @@ test "$(git rev-parse HEAD)" = "$8"
 test "$(cat "$(git rev-parse --git-path checked-head)")" = "$8"
 """
 CHECK = """
-bun install --frozen-lockfile
+bun install --frozen-lockfile >/dev/null 2>&1
 if [ -n "$1" ]; then
-  lefthook install
-  GIT_AUTHOR_DATE="$3" GIT_COMMITTER_DATE="$3" git commit -qm "$1"
+  lefthook install >/dev/null 2>&1
+  GIT_AUTHOR_DATE="$3" GIT_COMMITTER_DATE="$3" git commit -qm "$1" >/dev/null 2>&1
 fi
 test "$(git rev-parse HEAD)" = "$2"
 if scripts/test-docs.sh --plan >/dev/null 2>&1; then
-  scripts/test-docs.sh
+  scripts/test-docs.sh >/dev/null 2>&1
+  check_mode=docs
 else
-  lefthook run test
+  lefthook run test >/dev/null 2>&1
+  check_mode=full
 fi
 test "$(git rev-parse HEAD)" = "$2"
 git diff --quiet HEAD --
 git rev-parse HEAD >"$(git rev-parse --git-path checked-head)"
+printf 'verification-check:%s\n' "$check_mode"
 """
 
 
@@ -269,6 +299,7 @@ def verify(directory, branch, head, tree, message):
         env[f"GIT_{role}_DATE"] = stamp
     # 固定した日時で同じ ID になることを確認し、隔離先からオブジェクトを逆輸入しない。
     expected = git("commit-tree", tree, "-p", head, "-m", message, env=env) if message else head
+    conditions = verification_conditions(expected)
     del env["GIT_DIR"]
     base = git("rev-parse", "refs/remotes/origin/main")
     shell = "wsl" if "microsoft" in os.uname().release.lower() else "default"
@@ -342,11 +373,208 @@ def verify(directory, branch, head, tree, message):
             check=False,
             env=env,
             stdin=pack,
-            stdout=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
+            text=True,
         )
     require(result.returncode == 0, "隔離した hook または検証に失敗しました")
-    return expected
+    modes = [
+        line.removeprefix("verification-check:")
+        for line in result.stdout.splitlines()
+        if line.startswith("verification-check:")
+    ]
+    require(
+        len(modes) == 1 and modes[0] in ("docs", "full"),
+        "実行した検証条件を確認できません",
+    )
+    current_conditions = verification_conditions(expected)
+    return expected, conditions if conditions == current_conditions else None, modes[0]
+
+
+def verification_conditions(head):
+    try:
+        main = git("rev-parse", "refs/remotes/origin/main")
+    except subprocess.CalledProcessError:
+        return None
+    files = {}
+    try:
+        for path in VERIFICATION_POLICY_FILES:
+            approved = git_bytes("show", f"{main}:{path}")
+            candidate = git_bytes("show", f"{head}:{path}")
+            if candidate != approved:
+                return None
+            files[path] = hashlib.sha256(approved).hexdigest()
+    except subprocess.CalledProcessError:
+        return None
+    policy = {
+        "main": main,
+        "delegate": hashlib.sha256(Path(__file__).resolve(strict=True).read_bytes()).hexdigest(),
+        "files": files,
+        "checks": list(VERIFICATION_CHECKS),
+    }
+    encoded = json.dumps(policy, sort_keys=True, separators=(",", ":")).encode()
+    return {"id": hashlib.sha256(encoded).hexdigest(), **policy}
+
+
+def verification_store(create=False):
+    parent = COMMON / "codex-local-git"
+    store = parent / "public-verifications"
+    for path in (parent, store):
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            if not create:
+                return None
+            try:
+                path.mkdir(mode=0o700)
+            except FileExistsError:
+                pass
+            info = path.lstat()
+        require(
+            stat.S_ISDIR(info.st_mode)
+            and info.st_uid == os.getuid()
+            and stat.S_IMODE(info.st_mode) & 0o077 == 0,
+            "公開用の検証記録領域が不正です",
+        )
+    return store
+
+
+def write_verification_record(head, tree, conditions, check_mode):
+    store = verification_store(create=True)
+    path = store / f"{head}.json"
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        pass
+    else:
+        require(
+            stat.S_ISREG(info.st_mode)
+            and info.st_uid == os.getuid()
+            and stat.S_IMODE(info.st_mode) & 0o077 == 0,
+            "公開用の検証記録が不正です",
+        )
+    record = {
+        "schema": 1,
+        "status": "passed",
+        "head": head,
+        "tree": tree,
+        "conditions": conditions,
+        "check_mode": check_mode,
+        "checks": list(VERIFICATION_CHECKS),
+        "verified_at": time.time_ns(),
+    }
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=store, prefix=".record-", delete=False
+        ) as output:
+            temporary = Path(output.name)
+            json.dump(record, output, sort_keys=True, separators=(",", ":"))
+            output.write("\n")
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, path)
+        directory = os.open(store, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def read_verification_record(head):
+    store = verification_store()
+    if store is None:
+        return None
+    path = store / f"{head}.json"
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return None
+    with os.fdopen(descriptor, encoding="utf-8") as source:
+        info = os.fstat(source.fileno())
+        require(
+            stat.S_ISREG(info.st_mode)
+            and info.st_uid == os.getuid()
+            and stat.S_IMODE(info.st_mode) & 0o077 == 0,
+            "公開用の検証記録が不正です",
+        )
+        record = json.load(source)
+    require(isinstance(record, dict), "公開用の検証記録が不正です")
+    return record
+
+
+def query_public_verification(head):
+    try:
+        tree = git("rev-parse", f"{head}^{{tree}}")
+        conditions = verification_conditions(head)
+    except ValueError:
+        return {"schema": 1, "status": "conditions_changed", "head": head}
+    except (OSError, subprocess.CalledProcessError):
+        return {"schema": 1, "status": "unavailable", "head": head}
+    if conditions is None:
+        return {"schema": 1, "status": "conditions_changed", "head": head}
+    try:
+        record = read_verification_record(head)
+    except (OSError, ValueError, json.JSONDecodeError):
+        return {
+            "schema": 1,
+            "status": "unavailable",
+            "head": head,
+            "main": conditions["main"],
+            "policy": conditions["id"],
+        }
+    if record is None:
+        return {
+            "schema": 1,
+            "status": "missing",
+            "head": head,
+            "main": conditions["main"],
+            "policy": conditions["id"],
+        }
+    if (
+        record.keys()
+        != {
+            "schema",
+            "status",
+            "head",
+            "tree",
+            "conditions",
+            "check_mode",
+            "checks",
+            "verified_at",
+        }
+        or type(record.get("schema")) is not int
+        or record.get("schema") != 1
+        or record.get("status") != "passed"
+        or record.get("head") != head
+        or record.get("tree") != tree
+        or record.get("conditions") != conditions
+        or record.get("checks") != list(VERIFICATION_CHECKS)
+        or record.get("check_mode") not in ("docs", "full")
+        or type(record.get("verified_at")) is not int
+        or record["verified_at"] < 1
+    ):
+        return {
+            "schema": 1,
+            "status": "conditions_changed",
+            "head": head,
+            "main": conditions["main"],
+            "policy": conditions["id"],
+        }
+    return {
+        "schema": 1,
+        "status": "passed",
+        "head": head,
+        "main": conditions["main"],
+        "tree": tree,
+        "policy": conditions["id"],
+        "check_mode": record["check_mode"],
+        "checks": record["checks"],
+        "verified_at": record["verified_at"],
+    }
 
 
 NEW_SOURCE = re.compile(
@@ -444,13 +672,24 @@ def execute(registration, name, args):
     with tempfile.TemporaryDirectory(dir=directory) as scratch:
         index = Path(scratch) / "index"
         tree = stage(index, paths) if paths else git("rev-parse", "HEAD^{tree}")
-        expected = verify(directory, branch, head, tree, args.get("message", ""))
+        expected, conditions, check_mode = verify(
+            directory, branch, head, tree, args.get("message", "")
+        )
         require(check_worktree(registration) == directory, "作業先が変わりました")
         check_state(directory, branch, head, paths)
         if paths:
             require(stage(index, paths) == tree, "検証中に作業内容が変わりました")
             commit(directory, branch, head, index, expected)
-    return f"検証成功 {branch} {expected}"
+            check_state(directory, branch, expected, [])
+    recorded = False
+    if conditions is not None:
+        try:
+            write_verification_record(expected, tree, conditions, check_mode)
+            recorded = True
+        except (OSError, ValueError):
+            pass
+    suffix = "" if recorded else "（公開用の検証記録なし）"
+    return f"検証成功 {branch} {expected}{suffix}"
 
 
 def respond(registration, method, params):
@@ -516,8 +755,8 @@ def serve(registration):
 
 
 def print_config():
+    require_installed_delegate()
     installed = Path.home() / ".local/bin/codex-local-git"
-    require(Path(__file__).resolve(strict=True) == installed, "配備済みの実行ファイルが必要です")
     check_worktree(identity())
     print("[mcp_servers.orca_local_git]")
     print("command =", json.dumps(sys.executable))
@@ -528,9 +767,59 @@ def print_config():
         print('approval_mode = "approve"')
 
 
+def require_installed_delegate():
+    installed = Path.home() / ".local/bin/codex-local-git"
+    require(
+        Path(__file__).resolve(strict=True) == installed
+        and stat.S_ISREG(installed.stat().st_mode)
+        and installed.stat().st_uid == os.getuid()
+        and stat.S_IMODE(installed.stat().st_mode) & 0o022 == 0,
+        "配備済みの実行ファイルが必要です",
+    )
+
+
+def query_cli(branch, head):
+    require_installed_delegate()
+    directory = check_worktree(identity())
+    check_state(directory, branch, head, [])
+    return query_public_verification(head)
+
+
+def verify_cli(branch, head):
+    require_installed_delegate()
+    execute(identity(), "verify", {"branch": branch, "head": head})
+    return {"schema": 1, "status": "verification_completed", "head": head}
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--print-config"]:
         print_config()
+        sys.exit(0)
+    if len(sys.argv) == 4 and sys.argv[1] == "--query-public-verification":
+        try:
+            response = query_cli(sys.argv[2], sys.argv[3])
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            print(
+                str(error)
+                if type(error) is ValueError
+                else "公開用の検証結果を照会できません",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        print(json.dumps(response, sort_keys=True))
+        sys.exit(0)
+    if len(sys.argv) == 4 and sys.argv[1] == "--verify-publication-candidate":
+        try:
+            response = verify_cli(sys.argv[2], sys.argv[3])
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            print(
+                str(error)
+                if type(error) is ValueError
+                else "公開候補の隔離検証に失敗しました",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        print(json.dumps(response, sort_keys=True))
         sys.exit(0)
     if len(sys.argv) != 3 or sys.argv[1] != "--serve":
         raise SystemExit("登録済みの stdio MCP として起動してください")
