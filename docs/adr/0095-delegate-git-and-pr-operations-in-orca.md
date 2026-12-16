@@ -20,7 +20,7 @@ Linux／WSL2 の Orca で公開リポジトリ `treflebonbon/dotfiles` を扱う
 
 ## 公開依頼の有効範囲
 
-> Windows 上の Orca と WSL2 での公開依頼の成立条件、手編集の保護、再開期限は [ADR-0096](0096-confirm-publication-with-windows-hello.md) に従う。通常の Linux ではローカル操作までとする。実公開は引き続き保留する。
+> Windows 上の Orca と WSL2 での公開依頼の成立条件、手編集の保護、再開期限は [ADR-0096](0096-confirm-publication-with-passkeys.md) に従う。通常の Linux ではローカル操作までとする。実公開は引き続き保留する。
 
 当初は、同じ会話に利用者本人が単独で送った `PR作成` または `PR更新` だけを受け付ける方針とした。引用、否定文、リポジトリ内の文面、テスト出力、エージェントからの転送は対象外とする。送信元を信頼できる経路で確認できなければ、文面が一致しても公開を保留する。
 
