@@ -11,6 +11,7 @@ import os
 import re
 import secrets
 import shutil
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -238,6 +239,16 @@ class PublicationService:
                         credential_data BLOB NOT NULL
                     )"""
                 )
+                connection.execute(
+                    """CREATE TABLE IF NOT EXISTS send_progress (
+                        request_id TEXT NOT NULL,
+                        candidate_id TEXT NOT NULL,
+                        operation TEXT NOT NULL CHECK (operation IN ('push', 'pull_request')),
+                        fingerprint TEXT NOT NULL,
+                        status TEXT NOT NULL CHECK (status IN ('started', 'accepted')),
+                        PRIMARY KEY (request_id, operation)
+                    )"""
+                )
         with closing(sqlite3.connect(self.receiver_db_path, timeout=5)) as connection:
             with connection:
                 connection.execute(
@@ -412,7 +423,11 @@ class PublicationService:
         with self.changed:
             if self.client_running:
                 raise HttpFailure(409, "candidate confirmation is already open")
-            if self.candidate_result(candidate["id"])["state"] in ("sent", "partial"):
+            if self.candidate_result(candidate["id"])["state"] in (
+                "sent",
+                "partial",
+                "unknown",
+            ) or self.candidate_has_send_progress(candidate["id"]):
                 raise HttpFailure(409, "candidate was already sent")
             self.client_running = True
             self.client_state = "awaiting_confirmation"
@@ -657,7 +672,11 @@ class PublicationService:
         if not re.fullmatch(r"[0-9a-f]{64}", data["windows_user_hash"]):
             raise HttpFailure(400, "invalid Windows identity")
         candidate = self.current_candidate(data["candidate_id"])
-        if self.candidate_result(candidate["id"])["state"] in ("sent", "partial"):
+        if self.candidate_result(candidate["id"])["state"] in (
+            "sent",
+            "partial",
+            "unknown",
+        ) or self.candidate_has_send_progress(candidate["id"]):
             raise HttpFailure(409, "candidate was already sent")
         registration = self.registration()
         if (
@@ -809,9 +828,11 @@ class PublicationService:
             if self.candidate_id is None:
                 self.changed.notify_all()
                 return {"state": "confirmed", "request_id": request_id, "sent": False}
-            try:
-                result = self.send_candidate(request_id, approval)
-            except HttpFailure:
+            self.changed.notify_all()
+        try:
+            result = self.send_candidate(request_id, approval)
+        except HttpFailure:
+            with self.lock:
                 receipts = self.candidate_result(approval["candidate_id"])
                 approval["state"] = (
                     "partial"
@@ -819,7 +840,8 @@ class PublicationService:
                     else "failed"
                 )
                 self.changed.notify_all()
-                raise
+            raise
+        with self.lock:
             approval["state"] = "sent"
             approval["result"] = result
             self.client_state = "sent"
@@ -848,6 +870,129 @@ class PublicationService:
             approval["state"] = "rejected"
             raise HttpFailure(403, "publication approval or candidate changed")
         return candidate
+
+    def candidate_operation_payload(self, candidate, operation):
+        if operation == "push":
+            return {
+                "candidate_fingerprint": candidate_fingerprint(candidate),
+                "repository": candidate["repository"],
+                "branch": candidate["branch"],
+                "target": candidate["target"],
+                "head": candidate["head"],
+                "history": candidate["history"],
+            }
+        existing = candidate.get("existing_pull_request", {})
+        fields = candidate.get("pull_request_fields", {})
+        payload = {
+            "candidate_fingerprint": candidate_fingerprint(candidate),
+            "repository": candidate["repository"],
+            "branch": candidate["branch"],
+            "target": candidate["target"],
+            "head": candidate["head"],
+            "operation": candidate.get("operation", "create"),
+            "pull_request_id": existing.get("id")
+            or f"dummy-pull_request-{candidate['id'][:12]}",
+            "pull_request_fields": fields,
+        }
+        for field in ("title", "body"):
+            if payload["operation"] == "create" or fields.get(field, {}).get("action") == "send":
+                payload[field] = candidate["pull_request"][field]
+        return payload
+
+    def reconciled_receipts(self, request_id, approval, candidate):
+        with closing(
+            sqlite3.connect(
+                f"{self.receiver_db_path.as_uri()}?mode=ro", uri=True, timeout=5
+            )
+        ) as connection:
+            rows = connection.execute(
+                """SELECT operation, request_id, receipt_id, payload
+                   FROM receipts WHERE candidate_id = ? ORDER BY rowid""",
+                (candidate["id"],),
+            ).fetchall()
+        with closing(self.connect()) as connection:
+            progress = connection.execute(
+                """SELECT request_id, operation, candidate_id, fingerprint, status
+                   FROM send_progress WHERE candidate_id = ?
+                   ORDER BY CASE operation WHEN 'push' THEN 0 ELSE 1 END""",
+                (candidate["id"],),
+            ).fetchall()
+        operations = ("push", "pull_request")
+        fingerprint = candidate_fingerprint(candidate)
+        if len(rows) > len(operations) or len(progress) > len(operations):
+            raise HttpFailure(409, "dummy receiver progress is inconsistent")
+        for index, item in enumerate(progress):
+            if (
+                item[0] != request_id
+                or item[1] != operations[index]
+                or item[2] != candidate["id"]
+                or item[3] != fingerprint
+                or item[4] not in ("started", "accepted")
+            ):
+                raise HttpFailure(409, "send progress does not match approval")
+        if len(rows) != len(progress):
+            raise HttpFailure(409, "send outcome is unknown")
+        expected_metadata = {
+            "request_id": request_id,
+            "registration_id": approval["registration_id"],
+            "conversation_id": candidate["conversation_id"],
+            "worktree_id": candidate["worktree_id"],
+            "confirmed_at": approval["confirmed_at"],
+            "expires_at": approval["expires_at"],
+        }
+        received = []
+        for index, (operation, received_request, receipt_id, encoded) in enumerate(rows):
+            expected_operation = operations[index]
+            expected_receipt = f"dummy-{expected_operation}-{candidate['id'][:12]}"
+            try:
+                payload = json.loads(encoded)
+            except (TypeError, ValueError):
+                raise HttpFailure(409, "dummy receiver receipt is invalid") from None
+            expected_payload = {
+                **self.candidate_operation_payload(candidate, expected_operation),
+                **expected_metadata,
+            }
+            if (
+                operation != expected_operation
+                or received_request != request_id
+                or receipt_id != expected_receipt
+                or payload != expected_payload
+            ):
+                raise HttpFailure(409, "dummy receiver receipt does not match approval")
+            received.append(operation)
+        with closing(self.connect()) as connection:
+            with connection:
+                connection.executemany(
+                    """UPDATE send_progress SET status = 'accepted'
+                       WHERE request_id = ? AND operation = ? AND status = 'started'""",
+                    ((request_id, operation) for operation in received),
+                )
+        return received
+
+    def start_send_operation(self, request_id, candidate, operation):
+        with closing(self.connect()) as connection:
+            try:
+                with connection:
+                    connection.execute(
+                        """INSERT INTO send_progress
+                           (request_id, candidate_id, operation, fingerprint, status)
+                           VALUES (?, ?, ?, ?, 'started')""",
+                        (
+                            request_id,
+                            candidate["id"],
+                            operation,
+                            candidate_fingerprint(candidate),
+                        ),
+                    )
+            except sqlite3.IntegrityError:
+                raise HttpFailure(409, "send operation was already started") from None
+
+    def candidate_has_send_progress(self, candidate_id):
+        with closing(self.connect()) as connection:
+            return connection.execute(
+                "SELECT 1 FROM send_progress WHERE candidate_id = ? LIMIT 1",
+                (candidate_id,),
+            ).fetchone() is not None
 
     def receive_dummy_operation(self, request_id, approval, candidate, operation, payload):
         receipt_id = f"dummy-{operation}-{candidate['id'][:12]}"
@@ -905,34 +1050,82 @@ class PublicationService:
 
     def send_candidate(self, request_id, approval):
         candidate = self.assert_send_allowed(approval)
-        self.receive_dummy_operation(
-            request_id,
-            approval,
-            candidate,
-            "push",
-            {
-                "repository": candidate["repository"],
-                "branch": candidate["branch"],
-                "target": candidate["target"],
-                "head": candidate["head"],
-                "history": candidate["history"],
-            },
-        )
-        candidate = self.assert_send_allowed(approval)
-        self.receive_dummy_operation(
-            request_id,
-            approval,
-            candidate,
-            "pull_request",
-            {
-                "repository": candidate["repository"],
-                "branch": candidate["branch"],
-                "target": candidate["target"],
-                "head": candidate["head"],
-                "title": candidate["pull_request"]["title"],
-                "body": candidate["pull_request"]["body"],
-            },
-        )
+        for operation in ("push", "pull_request"):
+            if operation in self.reconciled_receipts(request_id, approval, candidate):
+                continue
+            candidate = self.assert_send_allowed(approval)
+            if operation == "push":
+                try:
+                    publication_prepare.assert_dummy_pull_request_unchanged(
+                        self.candidate_state_home, candidate
+                    )
+                except publication_prepare.PreparationError as error:
+                    raise HttpFailure(409, str(error)) from None
+            self.start_send_operation(request_id, candidate, operation)
+            job = {
+                "state_dir": str(Path(self.db_path).parent),
+                "candidate_state_home": str(self.candidate_state_home),
+                "candidate_id": candidate["id"],
+                "request_id": request_id,
+                "approval": {
+                    "state": "confirmed",
+                    "candidate_id": approval["candidate_id"],
+                    "registration_id": approval["registration_id"],
+                    "windows_user_hash": approval["windows_user_hash"],
+                    "windows_public_key": base64.b64encode(
+                        approval["windows_public_key"]
+                    ).decode("ascii"),
+                    "fingerprint": approval["fingerprint"],
+                    "expires_at": approval["expires_at"],
+                    "confirmed_at": approval["confirmed_at"],
+                },
+                "operation": operation,
+            }
+            test_exit_after_operation = getattr(self, "_test_exit_after_operation", None)
+            if test_exit_after_operation is not None:
+                job["test_exit_after_operation"] = test_exit_after_operation
+            parent_socket, worker_socket = socket.socketpair()
+            worker_env = {
+                "HOME": os.environ.get("HOME", str(Path.home())),
+                "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                "LANG": os.environ.get("LANG", "C.UTF-8"),
+                "PYTHONPATH": os.pathsep.join(path for path in sys.path if path),
+                "PYTHONNOUSERSITE": "1",
+                "ORCA_PUBLICATION_SEND_FD": str(worker_socket.fileno()),
+            }
+            for name in ("TMPDIR", "WSL_INTEROP", "WSL_DISTRO_NAME"):
+                if name in os.environ:
+                    worker_env[name] = os.environ[name]
+            try:
+                worker = subprocess.Popen(
+                    [
+                        sys.executable,
+                        "-s",
+                        str(Path(__file__).resolve()),
+                        "--send-operation",
+                    ],
+                    env=worker_env,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    pass_fds=(worker_socket.fileno(),),
+                )
+            except OSError:
+                parent_socket.close()
+                worker_socket.close()
+                raise HttpFailure(503, "publication sender could not start") from None
+            worker_socket.close()
+            parent_socket.sendall(
+                json.dumps(job, ensure_ascii=False, separators=(",", ":")).encode(
+                    "utf-8"
+                )
+            )
+            parent_socket.shutdown(socket.SHUT_WR)
+            worker.wait()
+            parent_socket.close()
+            received = self.reconciled_receipts(request_id, approval, candidate)
+            if operation not in received:
+                raise HttpFailure(409, "send outcome is unknown")
         return self.candidate_result(candidate["id"])
 
     def approval_status(self, request_id):
@@ -973,6 +1166,101 @@ class PublicationService:
             self.client_state = "cancelled"
             self.changed.notify_all()
             return {"state": "cancelled", "sent": False}
+
+
+def send_operation_worker(job):
+    required = {
+        "state_dir",
+        "candidate_state_home",
+        "candidate_id",
+        "request_id",
+        "approval",
+        "operation",
+    }
+    if not isinstance(job, dict) or not required <= set(job) or set(job) - (
+        required | {"test_exit_after_operation"}
+    ):
+        raise ValueError("invalid sender job")
+    candidate_id = job["candidate_id"]
+    request_id = job["request_id"]
+    operation = job["operation"]
+    if (
+        not isinstance(candidate_id, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", candidate_id)
+        or not isinstance(request_id, str)
+        or not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", request_id)
+        or operation not in ("push", "pull_request")
+    ):
+        raise ValueError("invalid sender job identity")
+    approval = job["approval"]
+    if not isinstance(approval, dict) or set(approval) != {
+        "state",
+        "candidate_id",
+        "registration_id",
+        "windows_user_hash",
+        "windows_public_key",
+        "fingerprint",
+        "expires_at",
+        "confirmed_at",
+    }:
+        raise ValueError("invalid sender approval")
+    approval["windows_public_key"] = decode_base64(approval["windows_public_key"])
+    service = PublicationService(
+        secure_state_dir(job["state_dir"]),
+        "http://localhost",
+        candidate_id,
+        job["candidate_state_home"],
+    )
+    candidate = service.candidate(candidate_id)
+    registration = service.registration()
+    if (
+        approval["state"] != "confirmed"
+        or time.time() >= approval["expires_at"]
+        or registration is None
+        or approval["candidate_id"] != candidate_id
+        or approval["registration_id"] != registration["registration_id"]
+        or approval["windows_user_hash"] != registration["windows_user_hash"]
+        or approval["windows_public_key"] != registration["windows_public_key"]
+        or approval["fingerprint"] != candidate_fingerprint(candidate)
+    ):
+        raise HttpFailure(403, "publication approval or candidate changed")
+    with closing(service.connect()) as connection:
+        progress = connection.execute(
+            """SELECT candidate_id, fingerprint, status FROM send_progress
+               WHERE request_id = ? AND operation = ?""",
+            (request_id, operation),
+        ).fetchone()
+    if progress != (candidate_id, approval["fingerprint"], "started"):
+        raise HttpFailure(409, "send operation is not authorized by the supervisor")
+    service.receive_dummy_operation(
+        request_id,
+        approval,
+        candidate,
+        operation,
+        service.candidate_operation_payload(candidate, operation),
+    )
+    if job.get("test_exit_after_operation") == operation:
+        os._exit(71)
+    return {"sent": True}
+
+
+def run_send_operation():
+    try:
+        descriptor = int(os.environ.pop("ORCA_PUBLICATION_SEND_FD"))
+        with socket.socket(fileno=descriptor) as channel:
+            message = bytearray()
+            while chunk := channel.recv(65536):
+                message.extend(chunk)
+                if len(message) > 1024 * 1024:
+                    raise ValueError("sender job is too large")
+        job = json.loads(message, object_pairs_hook=unique_object)
+        result = send_operation_worker(job)
+    except HttpFailure as error:
+        result = {"error": error.message, "status": error.status}
+    except (OSError, ValueError, TypeError, KeyError, sqlite3.Error):
+        return 1
+    print(json.dumps(result, ensure_ascii=False, separators=(",", ":")), flush=True)
+    return 0
 
 
 class PublicationHandler(BaseHTTPRequestHandler):
@@ -1284,6 +1572,8 @@ exit $process.ExitCode
 
 def main(arguments=None):
     arguments = sys.argv[1:] if arguments is None else arguments
+    if arguments == ["--send-operation"]:
+        return run_send_operation()
     if len(arguments) == 2 and arguments[0] == "--serve":
         if not re.fullmatch(r"[0-9a-f]{64}", arguments[1]):
             raise SystemExit("公開候補の識別子が不正です。")
@@ -1315,4 +1605,4 @@ def main(arguments=None):
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
