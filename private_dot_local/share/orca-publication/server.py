@@ -340,6 +340,7 @@ class PublicationService:
                 },
                 registration,
                 self.candidate_state_home,
+                candidate["requested_operation"],
             )
         except HttpFailure:
             raise
@@ -357,12 +358,52 @@ class PublicationService:
             )
         ) as connection:
             rows = connection.execute(
-                """SELECT operation, receipt_id
+                """SELECT operation, receipt_id, payload
                    FROM receipts WHERE candidate_id = ? ORDER BY operation""",
                 (candidate["id"],),
             ).fetchall()
         receipts = {row[0]: row[1] for row in rows}
-        if set(receipts) == {"push", "pull_request"}:
+        payloads = {}
+        unknown = bool(rows) and not self.candidate_has_send_progress(candidate["id"])
+        with closing(self.connect()) as connection:
+            progress = connection.execute(
+                """SELECT request_id FROM send_progress
+                   WHERE candidate_id = ? ORDER BY request_id""",
+                (candidate["id"],),
+            ).fetchall()
+        if progress:
+            request_ids = {row[0] for row in progress}
+            if len(request_ids) != 1:
+                unknown = True
+            else:
+                request_id = next(iter(request_ids))
+                approval = self.approvals.get(request_id)
+                if approval is None:
+                    unknown = True
+                else:
+                    try:
+                        self.reconciled_receipts(request_id, approval, candidate)
+                    except HttpFailure:
+                        unknown = True
+        for operation, _receipt_id, encoded in rows:
+            try:
+                payloads[operation] = json.loads(encoded)
+            except (TypeError, ValueError):
+                unknown = True
+        fields = payloads.get("pull_request", {}).get(
+            "pull_request_fields", candidate.get("pull_request_fields", {})
+        )
+        excluded_fields = [
+            {
+                "field": "タイトル" if name == "title" else "本文",
+                "reason": "手編集済み" if value["reason"] == "manually_edited" else "前回値不明",
+            }
+            for name, value in fields.items()
+            if value.get("action") == "keep"
+        ]
+        if unknown:
+            state = "unknown"
+        elif set(receipts) == {"push", "pull_request"}:
             state = "sent"
         elif receipts:
             state = "partial"
@@ -400,7 +441,15 @@ class PublicationService:
             "pull_request_count": len(
                 [row for row in rows if row[0] == "pull_request"]
             ),
-            "pull_request_id": receipts.get("pull_request"),
+            "pull_request_id": payloads.get("pull_request", {}).get(
+                "pull_request_id", receipts.get("pull_request")
+            ),
+            "requested_operation": candidate.get(
+                "requested_operation", candidate.get("operation", "create")
+            ),
+            "operation": candidate.get("operation", "create"),
+            "pull_request_fields": fields,
+            "excluded_pull_request_fields": excluded_fields,
         }
 
     def wait_for_result(self, candidate_id, conversation_id, timeout):
@@ -411,7 +460,14 @@ class PublicationService:
         with self.changed:
             while True:
                 result = self.candidate_result(candidate_id)
-                if result["state"] in ("sent", "partial", "cancelled", "expired", "failed"):
+                if result["state"] in (
+                    "sent",
+                    "partial",
+                    "unknown",
+                    "cancelled",
+                    "expired",
+                    "failed",
+                ):
                     return result
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
@@ -1009,25 +1065,17 @@ class PublicationService:
             record, ensure_ascii=False, sort_keys=True, separators=(",", ":")
         )
         if operation == "pull_request":
-            with publication_prepare.dummy_pull_request_transaction(
-                self.candidate_state_home
-            ) as pull_requests:
-                if any(
-                    item["branch"] == candidate["branch"]
-                    and item["target"] == candidate["target"]
-                    for item in pull_requests
-                ):
-                    raise HttpFailure(409, "dummy pull request already exists")
-                pull_requests.append(
-                    {
-                        "id": receipt_id,
-                        "branch": candidate["branch"],
-                        "target": candidate["target"],
-                        "state": "open",
-                        "head": candidate["head"],
-                        "pull_request": candidate["pull_request"],
-                    }
+            try:
+                pull_request = publication_prepare.apply_dummy_pull_request(
+                    self.candidate_state_home, candidate, receipt_id
                 )
+            except publication_prepare.PreparationError as error:
+                raise HttpFailure(409, str(error)) from None
+            record["pull_request_id"] = pull_request["id"]
+            record["pull_request_fields"] = candidate["pull_request_fields"]
+            encoded = json.dumps(
+                record, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            )
 
         with closing(sqlite3.connect(self.receiver_db_path, timeout=5)) as connection:
             try:

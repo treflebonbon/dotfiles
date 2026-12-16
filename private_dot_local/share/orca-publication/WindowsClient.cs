@@ -193,7 +193,8 @@ namespace OrcaPublication
                 var candidateFields = candidate as Dictionary<string, object>;
                 sendEnabled = candidateFields != null
                     && candidateFields.ContainsKey("operation")
-                    && ObjectString(candidateFields, "operation") == "create";
+                    && (ObjectString(candidateFields, "operation") == "create"
+                        || ObjectString(candidateFields, "operation") == "update");
                 approveButton.Text = sendEnabled
                     ? "候補を確認してダミー送信"
                     : "候補を確認して本人確認";

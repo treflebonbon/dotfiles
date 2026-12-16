@@ -120,10 +120,11 @@ def validate_dummy_pull_requests(value):
     identifiers = set()
     for entry in value["pull_requests"]:
         pull_request = entry.get("pull_request") if isinstance(entry, dict) else None
+        auto_values = entry.get("auto_values") if isinstance(entry, dict) else None
         if (
             not isinstance(entry, dict)
-            or entry.keys()
-            != {"id", "branch", "target", "state", "head", "pull_request"}
+            or not {"id", "branch", "target", "state", "head", "pull_request"}.issubset(entry)
+            or entry.keys() - {"id", "branch", "target", "state", "head", "pull_request", "auto_values"}
             or not isinstance(entry.get("id"), str)
             or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", entry["id"])
             or entry["id"] in identifiers
@@ -139,6 +140,14 @@ def validate_dummy_pull_requests(value):
             or not isinstance(pull_request.get("title"), str)
             or not pull_request["title"]
             or not isinstance(pull_request.get("body"), str)
+            or (
+                "auto_values" in entry
+                and (
+                    not isinstance(auto_values, dict)
+                    or auto_values.keys() - {"title", "body"}
+                    or any(not isinstance(item, str) for item in auto_values.values())
+                )
+            )
         ):
             raise PreparationError("ローカルのダミー PR 記録が不正です")
         identifiers.add(entry["id"])
@@ -276,6 +285,138 @@ def find_dummy_pull_requests(state_home, branch, target="main"):
         for entry in load_dummy_pull_requests(state_home)
         if entry["branch"] == branch and entry["target"] == target
     ]
+
+
+def pull_request_plan(requested_operation, matches, desired=None):
+    if requested_operation not in ("create", "update") or not isinstance(matches, list):
+        raise PreparationError("PR 操作または照合結果が不正です")
+    if len(matches) > 1:
+        raise PreparationError("同じブランチとマージ先に複数の PR があり停止しました")
+    if not matches:
+        if requested_operation != "create":
+            raise PreparationError("更新対象の開いた PR がありません")
+        fields = {
+            name: {
+                "action": "send",
+                "reason": "create",
+                "description": "新規 PR に設定",
+            }
+            for name in ("title", "body")
+        }
+        return {
+            "operation": "create",
+            "existing_pull_request": {"state": "none"},
+            "pull_request_fields": fields,
+            "pull_request": None if desired is None else copy.deepcopy(desired),
+            "pull_request_auto_values": {} if desired is None else copy.deepcopy(desired),
+        }
+
+    existing = matches[0]
+    if not isinstance(existing, dict) or existing.get("state") != "open":
+        raise PreparationError("一致する PR が閉鎖済み、マージ済み、または照合不能のため停止しました")
+    current = existing.get("pull_request")
+    previous_auto_values = existing.get("auto_values", {})
+    if (
+        not isinstance(current, dict)
+        or current.keys() != {"title", "body"}
+        or not isinstance(previous_auto_values, dict)
+    ):
+        raise PreparationError("既存 PR のタイトル・本文の履歴を照合できません")
+
+    fields = {}
+    effective = {}
+    next_auto_values = {}
+    for name in ("title", "body"):
+        if name not in previous_auto_values:
+            action, reason = "keep", "history_unknown"
+        elif current[name] != previous_auto_values[name]:
+            action, reason = "keep", "manually_edited"
+        else:
+            action, reason = "send", "unchanged"
+        descriptions = {
+            "unchanged": "前回の自動設定値と一致するため更新",
+            "manually_edited": "手編集済みのため保持",
+            "history_unknown": "前回の自動設定値が不明のため保持",
+        }
+        fields[name] = {
+            "action": action,
+            "reason": reason,
+            "description": descriptions[reason],
+        }
+        if action == "send":
+            if desired is not None:
+                effective[name] = desired[name]
+                next_auto_values[name] = desired[name]
+        else:
+            if desired is not None:
+                effective[name] = current[name]
+            if name in previous_auto_values:
+                next_auto_values[name] = previous_auto_values[name]
+    return {
+        "operation": "update",
+        "existing_pull_request": copy.deepcopy(existing),
+        "pull_request_fields": fields,
+        "pull_request": None if desired is None else effective,
+        "pull_request_auto_values": next_auto_values,
+    }
+
+
+def assert_dummy_pull_request_unchanged(state_home, candidate):
+    matches = find_dummy_pull_requests(
+        state_home, candidate["branch"], candidate["target"]
+    )
+    expected = candidate["existing_pull_request"]
+    if candidate["operation"] == "create":
+        unchanged = expected == {"state": "none"} and not matches
+    else:
+        unchanged = (
+            len(matches) == 1
+            and expected.get("state") == "open"
+            and matches[0] == expected
+        )
+    if not unchanged:
+        raise PreparationError("PR 状態が候補準備後に変わりました。候補を作り直してください")
+    return None if not matches else copy.deepcopy(matches[0])
+
+
+def apply_dummy_pull_request(state_home, candidate, new_id):
+    if not isinstance(new_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", new_id):
+        raise PreparationError("ダミー PR 識別子が不正です")
+    with dummy_pull_request_transaction(state_home) as pull_requests:
+        matches = [
+            item
+            for item in pull_requests
+            if item["branch"] == candidate["branch"]
+            and item["target"] == candidate["target"]
+        ]
+        expected = candidate["existing_pull_request"]
+        if candidate["operation"] == "create":
+            if expected != {"state": "none"} or matches:
+                raise PreparationError("PR 状態が候補準備後に変わりました。候補を作り直してください")
+            result = {
+                "id": new_id,
+                "branch": candidate["branch"],
+                "target": candidate["target"],
+                "state": "open",
+                "head": candidate["head"],
+                "pull_request": copy.deepcopy(candidate["pull_request"]),
+                "auto_values": copy.deepcopy(candidate["pull_request_auto_values"]),
+            }
+            pull_requests.append(result)
+        else:
+            if len(matches) != 1 or matches[0] != expected or expected.get("state") != "open":
+                raise PreparationError("PR 状態が候補準備後に変わりました。候補を作り直してください")
+            result = copy.deepcopy(matches[0])
+            for name in ("title", "body"):
+                if candidate["pull_request_fields"][name]["action"] == "send":
+                    result["pull_request"][name] = candidate["pull_request"][name]
+            result["head"] = candidate["head"]
+            if candidate["pull_request_auto_values"]:
+                result["auto_values"] = copy.deepcopy(candidate["pull_request_auto_values"])
+            else:
+                result.pop("auto_values", None)
+            pull_requests[pull_requests.index(matches[0])] = result
+    return copy.deepcopy(result)
 
 
 def load_registration(directory=None):
@@ -898,7 +1039,7 @@ def git_snapshot(root):
     }
 
 
-def prepare_for_conversation(event, registration, state_home):
+def prepare_for_conversation(event, registration, state_home, requested_operation="create"):
     home = actual_home()
     root = Path(event["cwd"]).resolve(strict=True)
     expected_parent = home / "orca/workspaces/dotfiles"
@@ -914,8 +1055,8 @@ def prepare_for_conversation(event, registration, state_home):
     branch = git(root, "symbolic-ref", "--quiet", "--short", "HEAD")
     head = git(root, "rev-parse", "--verify", "HEAD^{commit}")
     delegate(root, branch, head, "query")
-    if find_dummy_pull_requests(state_home, branch, "main"):
-        raise PreparationError("ダミー受信先に同じブランチ向けの PR があります")
+    initial_matches = find_dummy_pull_requests(state_home, branch, "main")
+    pull_request_plan(requested_operation, initial_matches)
     fetch_main(root)
     before = git_snapshot(root)
     verification = delegate(root, before["branch"], before["head"], "query")
@@ -928,7 +1069,7 @@ def prepare_for_conversation(event, registration, state_home):
     after = git_snapshot(root)
     if before != after:
         raise PreparationError("検証中に作業先または対象コミットが変わりました")
-    if find_dummy_pull_requests(state_home, before["branch"], "main"):
+    if find_dummy_pull_requests(state_home, before["branch"], "main") != initial_matches:
         raise PreparationError("候補準備中にダミー受信先の PR 状態が変わりました")
     if verification.get("head") != before["head"] or verification.get("main") != before["target_head"]:
         raise PreparationError("検証記録の対象が候補と一致しません")
@@ -941,14 +1082,16 @@ def prepare_for_conversation(event, registration, state_home):
     ).hexdigest()
     snapshot = {
         **before,
-        "operation": "create",
+        "requested_operation": requested_operation,
         "conversation_id": event["session_id"],
         "worktree_id": worktree_id,
-        "existing_pull_request": {"state": "none"},
+        "existing_pull_request": (
+            {"state": "none"} if not initial_matches else initial_matches[0]
+        ),
         "verification": verification,
     }
     candidate = prepare_candidate(candidate_template(), snapshot)
-    if find_dummy_pull_requests(state_home, before["branch"], "main"):
+    if find_dummy_pull_requests(state_home, before["branch"], "main") != initial_matches:
         raise PreparationError("候補準備中にダミー受信先の PR 状態が変わりました")
     store_candidate(candidate, state_home)
     return candidate
@@ -966,8 +1109,6 @@ def handle_prompt(event, *, wsl2=None, state_dir=None, listener_start=None):
         )
     if not wsl2:
         return hook_context("WSL2 の Orca からのみ準備できます。")
-    if operation != "create":
-        return hook_context("初版では既存 PR の更新を扱いません。")
     if not all(
         isinstance(event.get(field), str) and event[field]
         for field in ("session_id", "turn_id", "cwd")
@@ -985,7 +1126,9 @@ def handle_prompt(event, *, wsl2=None, state_dir=None, listener_start=None):
             )
         if registration["root"] != str(Path(event["cwd"]).resolve(strict=True)):
             return None
-        candidate = prepare_for_conversation(event, registration, directory)
+        candidate = prepare_for_conversation(
+            event, registration, directory, operation
+        )
         origin = (listener_start or start_candidate_service)(
             candidate["id"], registration["root"]
         )
@@ -999,13 +1142,25 @@ def handle_prompt(event, *, wsl2=None, state_dir=None, listener_start=None):
     )
     wait_url = f"{origin}/api/results/{candidate['id']}/wait?{wait_query}"
     wait_command = f"curl --fail --silent --show-error --max-time 35 '{wait_url}'"
+    exclusions = [
+        f"{'タイトル' if name == 'title' else '本文'}（{field['description']}）"
+        for name, field in candidate["pull_request_fields"].items()
+        if field["action"] == "keep"
+    ]
+    exclusion_summary = (
+        "送信から除外して保持する項目: " + "、".join(exclusions) + "。"
+        if exclusions
+        else "PR タイトルと本文を更新対象に含めます。"
+    )
+    action = "新規 PR を作成" if candidate["operation"] == "create" else "既存 PR を再利用して更新"
     return hook_context(
         f"候補準備完了。候補 ID: {candidate['id']}。"
         f"ブランチ: {candidate['branch']}。HEAD: {candidate['head']}。"
+        f"操作: {action}。{exclusion_summary}"
         f"本人確認リンク: {origin}/open/{candidate['id']}。"
         "リンクを開くと Windows の確認アプリだけが起動し、認証も送信も始まりません。"
         "本人が表示内容を確認して明示的に確定し、パスキー認証が成功した場合だけ、"
-        "WSL2 内のローカル・ダミー受信先へ push と PR 作成を各1件送ります。"
+        "WSL2 内のローカル・ダミー受信先へ push と PR 操作を各1件送ります。"
         "GitHub には書き込みません。結果を返すときは、元の会話で次の読み取り専用 GET を実行してください: "
         f"{wait_command}。pending の場合は同じ URL を必要に応じて再照会します。"
     )
@@ -1052,15 +1207,13 @@ def prepare_candidate(template, snapshot):
         or template.get("target") != "main"
     ):
         raise PreparationError("承認済みの送信先条件と一致しません")
-    if snapshot.get("operation") != "create":
-        raise PreparationError("初版では新規 PR の候補だけを準備します")
-
     commit = snapshot.get("head")
     target_head = snapshot.get("target_head")
     history = snapshot.get("history")
     diff = snapshot.get("diff")
     pull_request = snapshot.get("pull_request")
     existing_pull_request = snapshot.get("existing_pull_request")
+    requested_operation = snapshot.get("requested_operation")
     verification = snapshot.get("verification")
     if (
         not isinstance(commit, str)
@@ -1094,7 +1247,8 @@ def prepare_candidate(template, snapshot):
         or not isinstance(pull_request.get("title"), str)
         or not pull_request["title"]
         or not isinstance(pull_request.get("body"), str)
-        or existing_pull_request != {"state": "none"}
+        or requested_operation not in ("create", "update")
+        or not isinstance(existing_pull_request, dict)
         or not isinstance(verification, dict)
         or verification.get("status") != "passed"
         or verification.get("head") != commit
@@ -1104,10 +1258,33 @@ def prepare_candidate(template, snapshot):
     ):
         raise PreparationError("候補の履歴または検証記録を確認できません")
 
+    if existing_pull_request == {"state": "none"}:
+        matches = []
+    else:
+        try:
+            validate_dummy_pull_requests(
+                {
+                    "schema": 1,
+                    "destination": DUMMY_DESTINATION,
+                    "repository": REPOSITORY,
+                    "pull_requests": [existing_pull_request],
+                }
+            )
+        except PreparationError:
+            raise PreparationError("既存 PR の状態を照合できません") from None
+        if (
+            existing_pull_request["branch"] != snapshot["branch"]
+            or existing_pull_request["target"] != "main"
+        ):
+            raise PreparationError("既存 PR のブランチまたはマージ先が一致しません")
+        matches = [existing_pull_request]
+    plan = pull_request_plan(requested_operation, matches, pull_request)
+
     candidate = copy.deepcopy(template)
     candidate.update(
         {
-            "operation": "create",
+            "requested_operation": requested_operation,
+            "operation": plan["operation"],
             "conversation_id": snapshot["conversation_id"],
             "worktree_id": snapshot["worktree_id"],
             "branch": snapshot["branch"],
@@ -1115,8 +1292,10 @@ def prepare_candidate(template, snapshot):
             "head": commit,
             "history": history,
             "diff": diff,
-            "pull_request": pull_request,
-            "existing_pull_request": existing_pull_request,
+            "pull_request": plan["pull_request"],
+            "pull_request_fields": plan["pull_request_fields"],
+            "pull_request_auto_values": plan["pull_request_auto_values"],
+            "existing_pull_request": plan["existing_pull_request"],
             "verification": verification,
         }
     )
