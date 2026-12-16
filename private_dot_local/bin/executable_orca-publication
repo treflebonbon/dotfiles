@@ -6,6 +6,32 @@ if [[ -z "${WSL_INTEROP:-}" ]] || [[ "$(uname -r | tr '[:upper:]' '[:lower:]')" 
   exit 2
 fi
 
+if [[ "${1:-}" == "--register-worktree" ]]; then
+  if [[ "$#" -ne 1 ]]; then
+    printf '%s\n' '使用方法: orca-publication --register-worktree' >&2
+    exit 2
+  fi
+  exec /usr/bin/env -i \
+    HOME="$HOME" \
+    PATH=/usr/bin:/bin \
+    LANG=C.UTF-8 \
+    WSL_INTEROP="$WSL_INTEROP" \
+    /usr/bin/python3 -I "$HOME/.local/share/orca-publication/prepare.py" --register-worktree
+fi
+
+if [[ "${1:-}" == "--hook" ]]; then
+  if [[ "$#" -ne 1 ]]; then
+    printf '%s\n' '使用方法: orca-publication --hook' >&2
+    exit 2
+  fi
+  exec /usr/bin/env -i \
+    HOME="$HOME" \
+    PATH=/usr/bin:/bin \
+    LANG=C.UTF-8 \
+    WSL_INTEROP="$WSL_INTEROP" \
+    /usr/bin/python3 -I "$HOME/.local/share/orca-publication/prepare.py" --hook
+fi
+
 exec env -i \
   HOME="$HOME" \
   PATH="$PATH" \
