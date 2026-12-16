@@ -202,20 +202,18 @@ def invoke_windows_cleanup(session_name, database_hash=None):
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
             env=environment,
             capture_output=True,
-            text=True,
             check=False,
         )
     except OSError:
         raise RuntimeError("Windows test key cleanup could not start") from None
     if result.returncode != 0:
         raise RuntimeError("Windows test key cleanup failed")
-    status = next(
-        (line.strip() for line in result.stdout.splitlines() if line.strip() in {"TEST_KEY_REMOVED", "TEST_KEY_ABSENT"}),
-        None,
+    status = re.fullmatch(
+        rb"(TEST_KEY_REMOVED|TEST_KEY_ABSENT)(?:\r?\n)?", result.stdout
     )
     if status is None:
         raise RuntimeError("Windows test key cleanup did not return a recognized result")
-    return status
+    return status.group(1).decode("ascii")
 
 
 def validate_empty_test_database(db_path):

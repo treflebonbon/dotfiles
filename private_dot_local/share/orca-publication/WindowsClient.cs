@@ -17,6 +17,29 @@ using System.Web.Script.Serialization;
 
 namespace OrcaPublication
 {
+    internal enum RegistrationFailureStage
+    {
+        KeyCreation,
+        KeyValidation,
+        FingerprintSave,
+        RegistrationRequest,
+        SignatureCreation,
+        ProofSubmission,
+        BrowserLaunch,
+        RegistrationWait,
+    }
+
+    internal enum TrialKeyCleanupOutcome
+    {
+        NotStarted,
+        NotCreated,
+        KeyRemoved,
+        Removed,
+        Registered,
+        NotRemoved,
+        Unknown,
+    }
+
     internal static class TestFingerprintRecord
     {
         private const string FileNamePrefix = "OrcaPublicationTest714717724.";
@@ -186,6 +209,7 @@ namespace OrcaPublication
 
     public sealed class PublicationForm : Form
     {
+        internal const string ExpiredState = "expired";
         private const string KeyName = "OrcaPublicationTest714717724";
         private const string KeyUserHashPrefix = "orca-publication-user-v1|";
         private static readonly CngProvider PlatformProvider = new CngProvider("Microsoft Platform Crypto Provider");
@@ -225,6 +249,8 @@ namespace OrcaPublication
         private bool preflightAccessSeen;
         private bool preflightConfirmed;
         private bool testKeyCreationAttempted;
+        private TrialKeyCleanupOutcome trialKeyCleanupOutcome = TrialKeyCleanupOutcome.NotStarted;
+        private RegistrationFailureStage registrationFailureStage;
         private object[] remainingOperations = new object[0];
         private byte[] windowsKeyAuthorization;
         private byte[] registeredPublicBlob;
@@ -375,6 +401,7 @@ namespace OrcaPublication
                 return false;
             preflightConfirmed = true;
             testKeyCreationAttempted = true;
+            trialKeyCleanupOutcome = TrialKeyCleanupOutcome.NotStarted;
             RefreshButtons();
             return true;
         }
@@ -673,6 +700,7 @@ namespace OrcaPublication
             busy = true;
             registrationAttempt = null;
             createdKeyForRegistration = false;
+            registrationFailureStage = RegistrationFailureStage.KeyCreation;
             RefreshButtons();
             SetStatus("登録要求を準備しています。ブラウザーの登録操作は別途ボタンを押すまで始まりません。");
             string failureStage = "登録要求の準備";
@@ -695,13 +723,17 @@ namespace OrcaPublication
                     var setup = await OnWorker(() => BeginRegistration(reuseExistingKey));
                     registrationAttempt = setup.Item1;
                     createdKeyForRegistration = setup.Item2;
+                    if (fixedDemoTest && createdKeyForRegistration)
+                        trialKeyCleanupOutcome = TrialKeyCleanupOutcome.NotRemoved;
                     registrationKeyHash = setup.Item4;
                     windowsKeyAuthorization = setup.Item5;
                     registeredPublicBlob = setup.Item6;
+                    registrationFailureStage = RegistrationFailureStage.BrowserLaunch;
                     failureStage = "ブラウザー起動";
                     (browserLauncher ?? new Action<string>(OpenBrowser))(
                         new Uri(Api((string)setup.Item3["registration_url"])).AbsoluteUri);
                     SetStatus("ブラウザーで「パスキー登録を開始」を押してください。スマートフォンを優先して選べます。");
+                    registrationFailureStage = RegistrationFailureStage.RegistrationWait;
                     var state = await WaitForRegistrationAsync(registrationAttempt);
                     if (state == "registered")
                     {
@@ -714,13 +746,20 @@ namespace OrcaPublication
                             && userHash == ObjectString(status, "windows_user_hash")
                             && registrationKeyHash == registeredKeyHash;
                         canReuseRegisteredKey = windowsKeyReady;
+                        if (fixedDemoTest)
+                            trialKeyCleanupOutcome = TrialKeyCleanupOutcome.Registered;
                         SetStatus("登録が完了しました。候補の送信は行っていません。");
                     }
                     else
                     {
                         await CleanupNewKeyAsync();
                         if (!registered)
-                            SetStatus("登録は完了していません（" + DisplayState(state) + "）。確認できた場合は新規の未登録 Windows key を削除しました。");
+                        {
+                            SetStatus(fixedDemoTest
+                                ? "登録は完了していません（" + DisplayState(state) + "）。"
+                                    + TrialKeyCleanupMessage(trialKeyCleanupOutcome)
+                                : "登録は完了していません（" + DisplayState(state) + "）。確認できた場合は新規の未登録 Windows key を削除しました。");
+                        }
                     }
                 }
                 catch (Exception error) { failure = error; }
@@ -732,7 +771,10 @@ namespace OrcaPublication
                         catch { }
                     }
                     await CleanupNewKeyAsync();
-                    if (registered)
+                    if (fixedDemoTest)
+                        SetStatus(FormatRegistrationFailure(
+                            registrationFailureStage, failure, trialKeyCleanupOutcome));
+                    else if (registered)
                         SetStatus("登録済みの Windows key を保持しました。WSL2 の状態を確認してください。");
                     else if (canReuseRegisteredKey)
                         SetStatus("登録を完了できませんでした。既存 Windows key は保持しています。同じアプリ内で再試行できます。");
@@ -775,13 +817,18 @@ namespace OrcaPublication
 
         private Tuple<string, bool, Dictionary<string, object>, string, byte[], byte[]> BeginRegistration(bool reuseExistingKey)
         {
+            registrationFailureStage = RegistrationFailureStage.KeyCreation;
             if (fixedDemoTest && !CanBeginTestRegistration())
                 throw new InvalidOperationException("ブラウザー接続確認を完了していません。");
             if (fixedDemoTest && reuseExistingKey)
                 throw new InvalidOperationException("固定 demo の試験では既存 key を再利用しません。");
             bool created = !reuseExistingKey;
             if (fixedDemoTest && created)
+            {
+                registrationFailureStage = RegistrationFailureStage.FingerprintSave;
                 TestFingerprintRecord.EnsureCurrentAbsent(testSessionName);
+            }
+            registrationFailureStage = RegistrationFailureStage.KeyCreation;
             if (!reuseExistingKey && CngKey.Exists(KeyName, PlatformProvider))
                 throw new InvalidOperationException("専用試験 key が既にあります。既存 key は開かずに停止しました。");
             var authorization = reuseExistingKey ? windowsKeyAuthorization : new byte[20];
@@ -793,82 +840,122 @@ namespace OrcaPublication
             CngKey key;
             try
             {
+                registrationFailureStage = RegistrationFailureStage.KeyCreation;
                 key = reuseExistingKey
                     ? OpenRegisteredKey(authorization)
                     : CreateWindowsKey(authorization);
             }
             catch
             {
-                if (created) Array.Clear(authorization, 0, authorization.Length);
+                if (created)
+                {
+                    try
+                    {
+                        trialKeyCleanupOutcome = CngKey.Exists(KeyName, PlatformProvider)
+                            ? TrialKeyCleanupOutcome.Unknown
+                            : TrialKeyCleanupOutcome.NotCreated;
+                    }
+                    catch { trialKeyCleanupOutcome = TrialKeyCleanupOutcome.Unknown; }
+                    Array.Clear(authorization, 0, authorization.Length);
+                }
                 throw;
             }
+            if (fixedDemoTest) trialKeyCleanupOutcome = TrialKeyCleanupOutcome.NotRemoved;
             string attempt = null;
             string keyHash = null;
+            bool cleanupAttempted = false;
             try
             {
                 using (key)
                 {
-                    var publicBlob = key.Export(CngKeyBlobFormat.EccPublicBlob);
-                    keyHash = Hex(SHA256.Create().ComputeHash(publicBlob));
-                    if (fixedDemoTest)
+                    byte[] publicBlob = null;
+                    registrationFailureStage = RegistrationFailureStage.KeyValidation;
+                    try
                     {
-                        try
+                        publicBlob = key.Export(CngKeyBlobFormat.EccPublicBlob);
+                        using (var digest = SHA256.Create())
+                            keyHash = Hex(digest.ComputeHash(publicBlob));
+                        if (fixedDemoTest) ValidateTrialKey(key);
+                        if (reuseExistingKey
+                            && !String.Equals(keyHash, registrationKeyHash, StringComparison.Ordinal))
+                            throw new InvalidOperationException("既存 Windows key の fingerprint が一致しません。");
+                        if (fixedDemoTest)
                         {
-                            ValidateTrialKey(key);
+                            registrationFailureStage = RegistrationFailureStage.FingerprintSave;
                             TestFingerprintRecord.CreateNew(
                                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                 testSessionName, keyHash);
                         }
-                        catch
+                    }
+                    catch
+                    {
+                        if (fixedDemoTest && created)
                         {
-                            DeleteCreatedWindowsKey(key, keyHash);
+                            cleanupAttempted = true;
+                            try
+                            {
+                                DeleteCreatedWindowsKey(key, keyHash);
+                                trialKeyCleanupOutcome = TrialKeyCleanupOutcome.KeyRemoved;
+                            }
+                            catch { trialKeyCleanupOutcome = TrialKeyCleanupOutcome.Unknown; }
                             throw;
                         }
                     }
+                    registrationFailureStage = RegistrationFailureStage.SignatureCreation;
                     using (var signer = new ECDsaCng(key))
                     {
                         signer.HashAlgorithm = CngAlgorithm.Sha256;
-                    if (reuseExistingKey && !String.Equals(keyHash, registrationKeyHash, StringComparison.Ordinal))
-                        throw new InvalidOperationException("既存 Windows key の fingerprint が一致しません。");
-                    var start = PostJson("/api/registration/start", new
-                    {
-                        key_name = KeyName,
-                        windows_user_hash = userHash,
-                        windows_public_key = Convert.ToBase64String(publicBlob),
-                    });
-                    attempt = (string)start["attempt_id"];
-                    var signature = signer.SignData(Encoding.ASCII.GetBytes((string)start["signature_message"]));
-                    var result = PostJson("/api/registration/" + attempt + "/proof", new
-                    {
-                        signature = Convert.ToBase64String(signature),
-                    });
-                    return Tuple.Create(attempt, created, result, keyHash, authorization, publicBlob);
+                        registrationFailureStage = RegistrationFailureStage.RegistrationRequest;
+                        var start = PostJson("/api/registration/start", new
+                        {
+                            key_name = KeyName,
+                            windows_user_hash = userHash,
+                            windows_public_key = Convert.ToBase64String(publicBlob),
+                        });
+                        attempt = ObjectString(start, "attempt_id");
+                        var signatureMessage = ObjectString(start, "signature_message");
+                        registrationFailureStage = RegistrationFailureStage.SignatureCreation;
+                        var signature = signer.SignData(Encoding.ASCII.GetBytes(signatureMessage));
+                        registrationFailureStage = RegistrationFailureStage.ProofSubmission;
+                        var result = PostJson("/api/registration/" + attempt + "/proof", new
+                        {
+                            signature = Convert.ToBase64String(signature),
+                        });
+                        return Tuple.Create(attempt, created, result, keyHash, authorization, publicBlob);
                     }
                 }
             }
-            catch
+            catch (Exception)
             {
                 if (attempt != null)
                 {
                     try { PostJson("/api/registration/" + attempt + "/cancel", new { }); }
                     catch { }
                 }
-                try
+                if (created && keyHash != null && !cleanupAttempted)
                 {
-                    if (created && keyHash != null)
+                    try
                     {
-                        try
+                        var status = GetJson("/api/registration/status");
+                        if (ObjectBoolean(status, "registered"))
                         {
-                            var status = GetJson("/api/registration/status");
-                            if (!ObjectBoolean(status, "registered")) DeleteWindowsKey(keyHash);
+                            trialKeyCleanupOutcome = String.Equals(
+                                ObjectString(status, "windows_public_key_hash"),
+                                keyHash, StringComparison.Ordinal)
+                                ? TrialKeyCleanupOutcome.Registered
+                                : TrialKeyCleanupOutcome.NotRemoved;
                         }
-                        catch { }
+                        else
+                        {
+                            DeleteWindowsKey(keyHash);
+                            trialKeyCleanupOutcome = TrialKeyCleanupOutcome.Removed;
+                        }
                     }
+                    catch { trialKeyCleanupOutcome = TrialKeyCleanupOutcome.Unknown; }
                 }
-                finally
-                {
-                    if (created) Array.Clear(authorization, 0, authorization.Length);
-                }
+                else if (created && keyHash == null && !cleanupAttempted)
+                    trialKeyCleanupOutcome = TrialKeyCleanupOutcome.Unknown;
+                if (created) Array.Clear(authorization, 0, authorization.Length);
                 throw;
             }
         }
@@ -889,7 +976,7 @@ namespace OrcaPublication
             }
             try { await OnWorker(() => PostJson("/api/registration/" + attempt + "/cancel", new { })); }
             catch { }
-            return "期限切れ";
+            return ExpiredState;
         }
 
         private async Task ApproveAsync()
@@ -1166,7 +1253,7 @@ namespace OrcaPublication
             }
             try { await OnWorker(() => PostJson("/api/approvals/" + requestId + "/cancel", new { })); }
             catch { }
-            return "期限切れ";
+            return ExpiredState;
         }
 
         private async Task CancelAsync()
@@ -1207,11 +1294,13 @@ namespace OrcaPublication
                         windowsKeyReady = windowsKeyAuthorization != null
                             && userHash == ObjectString(status, "windows_user_hash")
                             && registrationKeyHash == registeredKeyHash;
+                        trialKeyCleanupOutcome = TrialKeyCleanupOutcome.Registered;
                         createdKeyForRegistration = false;
                         SetStatus("登録済みの Windows key を保持しました。ブラウザー状態を確認してください。");
                         return;
                     }
                     registered = true;
+                    trialKeyCleanupOutcome = TrialKeyCleanupOutcome.NotRemoved;
                     windowsKeyReady = false;
                     registeredId = ObjectString(status, "registration_id");
                     registeredKeyHash = ObjectString(status, "windows_public_key_hash");
@@ -1224,6 +1313,7 @@ namespace OrcaPublication
                     return;
                 }
                 await OnWorker(() => { DeleteWindowsKey(registrationKeyHash); return true; });
+                trialKeyCleanupOutcome = TrialKeyCleanupOutcome.Removed;
                 createdKeyForRegistration = false;
                 if (windowsKeyAuthorization != null)
                     Array.Clear(windowsKeyAuthorization, 0, windowsKeyAuthorization.Length);
@@ -1232,7 +1322,8 @@ namespace OrcaPublication
             }
             catch (Exception)
             {
-                SetStatus("登録状態を確認できないため、Windows key を保持しました。");
+                trialKeyCleanupOutcome = TrialKeyCleanupOutcome.Unknown;
+                SetStatus("登録状態と key 後処理の結果は未確認です。key の保持・削除は断定できません。");
             }
         }
 
@@ -1409,12 +1500,103 @@ namespace OrcaPublication
         {
             if (state == "cancelled") return "中止";
             if (state == "rejected") return "拒否";
-            if (state == "expired") return "期限切れ";
+            if (state == ExpiredState) return "期限切れ";
             if (state == "registered") return "登録済み";
             if (state == "failed") return "失敗";
             if (state == "partial") return "一部送信済み。再送せず状態を照会してください";
             if (state == "sent") return "ダミー送信済み";
             return "確認中";
+        }
+
+        internal static string FormatRegistrationFailure(
+            RegistrationFailureStage stage, Exception error,
+            TrialKeyCleanupOutcome cleanup)
+        {
+            string category = RegistrationFailureCategory(error);
+            return "登録に失敗しました（" + RegistrationFailureStageName(stage) + " / "
+                + category + "）。" + TrialKeyCleanupMessage(cleanup)
+                + "同じ試験鍵を自動で再作成しません。";
+        }
+
+        private static string RegistrationFailureStageName(RegistrationFailureStage stage)
+        {
+            switch (stage)
+            {
+                case RegistrationFailureStage.KeyCreation: return "鍵作成";
+                case RegistrationFailureStage.KeyValidation: return "属性チェック";
+                case RegistrationFailureStage.FingerprintSave: return "指紋保存";
+                case RegistrationFailureStage.RegistrationRequest: return "要求送信";
+                case RegistrationFailureStage.SignatureCreation: return "署名";
+                case RegistrationFailureStage.ProofSubmission: return "証明送信";
+                case RegistrationFailureStage.BrowserLaunch: return "ブラウザー起動";
+                case RegistrationFailureStage.RegistrationWait: return "登録状態照会";
+                default: return "登録処理";
+            }
+        }
+
+        private static string TrialKeyCleanupMessage(TrialKeyCleanupOutcome cleanup)
+        {
+            switch (cleanup)
+            {
+                case TrialKeyCleanupOutcome.NotStarted: return "試験鍵の後処理は未開始です。";
+                case TrialKeyCleanupOutcome.NotCreated: return "専用試験鍵がないことを確認しました。";
+                case TrialKeyCleanupOutcome.KeyRemoved: return "今回作成した試験鍵の削除を確認しました。指紋記録の状態は未確認です。";
+                case TrialKeyCleanupOutcome.Removed: return "今回の試験鍵と指紋記録の削除を確認しました。";
+                case TrialKeyCleanupOutcome.Registered: return "登録済みを確認したため試験鍵を保持しています。";
+                case TrialKeyCleanupOutcome.NotRemoved: return "試験鍵の削除は行っていません。";
+                default: return "試験鍵と指紋記録の状態は未確認です。";
+            }
+        }
+
+        private static string RegistrationFailureCategory(Exception error)
+        {
+            var webError = error as WebException;
+            if (webError != null)
+            {
+                if (webError.Status == WebExceptionStatus.Timeout) return "通信タイムアウト";
+                if (webError.Status == WebExceptionStatus.ConnectFailure
+                    || webError.Status == WebExceptionStatus.NameResolutionFailure)
+                    return "接続失敗";
+                if (webError.Status == WebExceptionStatus.ProtocolError)
+                {
+                    var response = webError.Response as HttpWebResponse;
+                    if (response != null)
+                    {
+                        if (response.StatusCode == HttpStatusCode.BadRequest) return "HTTP 400";
+                        if (response.StatusCode == HttpStatusCode.Forbidden) return "HTTP 403";
+                        if (response.StatusCode == HttpStatusCode.Conflict) return "HTTP 409";
+                    }
+                    return "HTTP 応答拒否";
+                }
+                return "通信失敗";
+            }
+            var cryptoError = error as CryptographicException;
+            if (cryptoError != null)
+                return "CNG 暗号処理エラー" + SafeCryptographicHresult(cryptoError.HResult);
+            if (error is UnauthorizedAccessException) return "アクセス拒否";
+            if (error is IOException) return "保存先エラー";
+            if (error is FormatException) return "応答形式エラー";
+            if (error is InvalidOperationException) return "検査拒否";
+            if (error is ArgumentException) return "要求形式エラー";
+            if (error is System.ComponentModel.Win32Exception) return "Windows 操作エラー";
+            return "予期しない失敗";
+        }
+
+        private static string SafeCryptographicHresult(int hresult)
+        {
+            switch (hresult)
+            {
+                case unchecked((int)0x8009000B):
+                case unchecked((int)0x80090010):
+                case unchecked((int)0x80090016):
+                case unchecked((int)0x80090029):
+                case unchecked((int)0x80090030):
+                case unchecked((int)0x80090035):
+                case unchecked((int)0x80290407):
+                    return " (0x" + hresult.ToString("X8") + ")";
+                default:
+                    return "";
+            }
         }
 
         private void OpenBrowser(string address)

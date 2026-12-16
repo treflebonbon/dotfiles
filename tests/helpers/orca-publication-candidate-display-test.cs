@@ -208,6 +208,95 @@ namespace OrcaPublication
             }
         }
 
+        private static bool RegistrationFailureDetailsAreSafe()
+        {
+            const BindingFlags staticMethod = BindingFlags.Static | BindingFlags.NonPublic;
+            var stageType = typeof(PublicationForm).Assembly.GetType(
+                "OrcaPublication.RegistrationFailureStage");
+            var cleanupType = typeof(PublicationForm).Assembly.GetType(
+                "OrcaPublication.TrialKeyCleanupOutcome");
+            var format = typeof(PublicationForm).GetMethod(
+                "FormatRegistrationFailure", staticMethod);
+            var displayState = typeof(PublicationForm).GetMethod("DisplayState", staticMethod);
+            if (stageType == null || cleanupType == null || format == null || displayState == null)
+                return false;
+
+            var cleanupUnknown = Enum.Parse(cleanupType, "Unknown");
+            var error = new CryptographicException("synthetic-private-detail");
+            var cases = new Dictionary<string, string>
+            {
+                { "KeyCreation", "鍵作成" },
+                { "KeyValidation", "属性チェック" },
+                { "FingerprintSave", "指紋保存" },
+                { "RegistrationRequest", "要求送信" },
+                { "SignatureCreation", "署名" },
+                { "ProofSubmission", "証明送信" },
+                { "BrowserLaunch", "ブラウザー起動" },
+                { "RegistrationWait", "登録状態照会" },
+            };
+            foreach (var item in cases)
+            {
+                var stage = Enum.Parse(stageType, item.Key);
+                var message = (string)format.Invoke(null, new[] { stage, error, cleanupUnknown });
+                if (!message.Contains(item.Value)
+                    || !message.Contains("CNG 暗号処理エラー")
+                    || !message.Contains("状態は未確認")
+                    || message.Contains("保持しています")
+                    || message.Contains("synthetic-private-detail"))
+                    return false;
+            }
+            var timeoutMessage = (string)format.Invoke(null, new object[]
+            {
+                Enum.Parse(stageType, "RegistrationRequest"),
+                new System.Net.WebException(
+                    "synthetic-private-detail", System.Net.WebExceptionStatus.Timeout),
+                cleanupUnknown,
+            });
+            var protocolMessage = (string)format.Invoke(null, new object[]
+            {
+                Enum.Parse(stageType, "ProofSubmission"),
+                new System.Net.WebException(
+                    "synthetic-private-detail", null,
+                    System.Net.WebExceptionStatus.ProtocolError, null),
+                cleanupUnknown,
+            });
+            var removedMessage = (string)format.Invoke(null, new object[]
+            {
+                Enum.Parse(stageType, "KeyValidation"), error,
+                Enum.Parse(cleanupType, "KeyRemoved"),
+            });
+            var confirmedRemovedMessage = (string)format.Invoke(null, new object[]
+            {
+                Enum.Parse(stageType, "FingerprintSave"), error,
+                Enum.Parse(cleanupType, "Removed"),
+            });
+            var knownCryptoMessage = (string)format.Invoke(null, new object[]
+            {
+                Enum.Parse(stageType, "KeyCreation"),
+                new CryptographicException(unchecked((int)0x80090016)), cleanupUnknown,
+            });
+            var unknownCryptoMessage = (string)format.Invoke(null, new object[]
+            {
+                Enum.Parse(stageType, "KeyCreation"),
+                new CryptographicException(unchecked((int)0x81234567)), cleanupUnknown,
+            });
+            return timeoutMessage.Contains("通信タイムアウト")
+                && protocolMessage.Contains("HTTP 応答拒否")
+                && removedMessage.Contains("試験鍵の削除を確認")
+                && removedMessage.Contains("指紋記録の状態は未確認")
+                && confirmedRemovedMessage.Contains("試験鍵と指紋記録の削除を確認")
+                && knownCryptoMessage.Contains("0x80090016")
+                && !unknownCryptoMessage.Contains("0x81234567")
+                && !timeoutMessage.Contains("synthetic-private-detail")
+                && !protocolMessage.Contains("synthetic-private-detail")
+                && !knownCryptoMessage.Contains("NTE_BAD_KEYSET")
+                && PublicationForm.ExpiredState == "expired"
+                && (string)displayState.Invoke(
+                    null, new object[] { PublicationForm.ExpiredState }) == "期限切れ"
+                && (string)displayState.Invoke(
+                    null, new object[] { "期限切れ" }) == "確認中";
+        }
+
         private static bool CandidateLoadFailureClearsDisplay(
             string candidateId, string canonical, string fingerprint,
             JavaScriptSerializer serializer)
@@ -331,11 +420,18 @@ namespace OrcaPublication
                     return 7;
                 }
 
+                if (!RegistrationFailureDetailsAreSafe())
+                {
+                    Console.Error.WriteLine("WINDOWS_REGISTRATION_DIAGNOSTICS_REJECTED");
+                    return 9;
+                }
+
                 Console.WriteLine("WINDOWS_API_REQUEST_BOUNDARY_OK");
                 Console.WriteLine("WINDOWS_CANDIDATE_DISPLAY_OK");
                 Console.WriteLine("WINDOWS_CANDIDATE_LOAD_FAILURE_STATE_OK");
                 Console.WriteLine("WINDOWS_PREFLIGHT_GATE_OK");
                 Console.WriteLine("WINDOWS_TEST_RECORD_CREATE_NEW_OK");
+                Console.WriteLine("WINDOWS_REGISTRATION_DIAGNOSTICS_OK");
                 return 0;
             }
             catch (TargetInvocationException error)

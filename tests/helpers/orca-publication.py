@@ -567,7 +567,7 @@ class PublicationHttpTests(unittest.TestCase):
                     [("pull_request", 1), ("push", 1)],
                 )
 
-            cleanup_result = subprocess.CompletedProcess([], 0, "TEST_KEY_REMOVED\n", "")
+            cleanup_result = subprocess.CompletedProcess([], 0, b"TEST_KEY_REMOVED\n", b"")
             with (
                 patch.object(cleanup, "TEST_SESSION_ROOT", root),
                 patch.object(cleanup.subprocess, "run", return_value=cleanup_result) as cleanup_run,
@@ -646,7 +646,7 @@ class PublicationHttpTests(unittest.TestCase):
                 )
             connection.close()
             db_path.chmod(0o600)
-            result = subprocess.CompletedProcess([], 0, "TEST_KEY_REMOVED\n", "")
+            result = subprocess.CompletedProcess([], 0, b"TEST_KEY_REMOVED\n", b"")
             with (
                 patch.object(cleanup, "TEST_SESSION_ROOT", root),
                 patch.object(cleanup.subprocess, "run", return_value=result) as run_windows,
@@ -665,7 +665,7 @@ class PublicationHttpTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
             missing_session = root / "orca-publication-test.A1b2C3"
-            result = subprocess.CompletedProcess([], 0, "TEST_KEY_REMOVED\n", "")
+            result = subprocess.CompletedProcess([], 0, b"TEST_KEY_REMOVED\n", b"")
             with (
                 patch.object(cleanup, "TEST_SESSION_ROOT", root),
                 patch.object(cleanup.subprocess, "run", return_value=result) as run_windows,
@@ -693,12 +693,49 @@ class PublicationHttpTests(unittest.TestCase):
 
     def test_windows_cleanup_failure_does_not_expose_encoded_script_or_fingerprint(self):
         fingerprint = "0123456789abcdef" * 4
-        result = subprocess.CompletedProcess([], 65, "", fingerprint)
+        result = subprocess.CompletedProcess([], 65, b"", fingerprint.encode("ascii"))
         with patch.object(cleanup.subprocess, "run", return_value=result) as run_windows:
             with self.assertRaisesRegex(RuntimeError, "cleanup failed") as error:
                 cleanup.invoke_windows_cleanup("orca-publication-test.A1b2C3", fingerprint)
         self.assertNotIn(fingerprint, str(error.exception))
         self.assertNotIn(run_windows.call_args.args[0][-1], str(error.exception))
+
+    def test_windows_cleanup_accepts_ascii_status_with_non_utf8_stderr(self):
+        result = subprocess.CompletedProcess(
+            [], 0, b"TEST_KEY_ABSENT\r\n", b"\xff\xfe"
+        )
+        with patch.object(cleanup.subprocess, "run", return_value=result) as run_windows:
+            self.assertEqual(
+                cleanup.invoke_windows_cleanup("orca-publication-test.A1b2C3"),
+                "TEST_KEY_ABSENT",
+            )
+        self.assertTrue(run_windows.call_args.kwargs["capture_output"])
+        self.assertFalse(run_windows.call_args.kwargs.get("text", False))
+        self.assertNotIn("encoding", run_windows.call_args.kwargs)
+
+    def test_windows_cleanup_rejects_success_status_when_process_fails(self):
+        result = subprocess.CompletedProcess(
+            [], 1, b"TEST_KEY_ABSENT\n", b"\xff"
+        )
+        with patch.object(cleanup.subprocess, "run", return_value=result):
+            with self.assertRaisesRegex(RuntimeError, "cleanup failed"):
+                cleanup.invoke_windows_cleanup("orca-publication-test.A1b2C3")
+
+    def test_windows_cleanup_rejects_spoofed_or_ambiguous_status_output(self):
+        outputs = (
+            b"prefix TEST_KEY_ABSENT\n",
+            b"TEST_KEY_ABSENT extra\n",
+            b"noise\nTEST_KEY_ABSENT\n",
+            b"TEST_KEY_ABSENT\n\n",
+            b"TEST_KEY_ABSENT \n",
+            b"\xffTEST_KEY_ABSENT\n",
+        )
+        for stdout in outputs:
+            with self.subTest(stdout=stdout):
+                result = subprocess.CompletedProcess([], 0, stdout, b"\xff")
+                with patch.object(cleanup.subprocess, "run", return_value=result):
+                    with self.assertRaisesRegex(RuntimeError, "recognized result"):
+                        cleanup.invoke_windows_cleanup("orca-publication-test.A1b2C3")
 
     def test_empty_registration_table_has_no_database_fingerprint(self):
         with tempfile.TemporaryDirectory() as scratch:
@@ -740,7 +777,7 @@ class PublicationHttpTests(unittest.TestCase):
                     "CREATE TABLE receipts (candidate_id TEXT NOT NULL, operation TEXT NOT NULL, request_id TEXT NOT NULL, receipt_id TEXT NOT NULL UNIQUE, payload TEXT NOT NULL, received_at INTEGER NOT NULL, PRIMARY KEY (candidate_id, operation))"
                 )
             receiver_path.chmod(0o600)
-            result = subprocess.CompletedProcess([], 0, "TEST_KEY_ABSENT\n", "")
+            result = subprocess.CompletedProcess([], 0, b"TEST_KEY_ABSENT\n", b"")
             with (
                 patch.object(cleanup, "TEST_SESSION_ROOT", root),
                 patch.object(cleanup.subprocess, "run", return_value=result) as run_windows,
@@ -786,7 +823,7 @@ class PublicationHttpTests(unittest.TestCase):
             existing_session = root / "orca-publication-test.A1b2C3"
             existing_session.mkdir(mode=0o700)
             outside = Path(scratch) / "elsewhere"
-            result = subprocess.CompletedProcess([], 0, "TEST_KEY_REMOVED\n", "")
+            result = subprocess.CompletedProcess([], 0, b"TEST_KEY_REMOVED\n", b"")
             with (
                 patch.object(cleanup, "TEST_SESSION_ROOT", root),
                 patch.object(cleanup.subprocess, "run", return_value=result) as run_windows,
@@ -822,7 +859,7 @@ class PublicationHttpTests(unittest.TestCase):
                         state_dir.rename(original)
                         state_dir.mkdir(mode=0o700)
                         (state_dir / "keep.txt").write_text("replacement", encoding="utf-8")
-                    return subprocess.CompletedProcess([], 0, "TEST_KEY_REMOVED\n", "")
+                    return subprocess.CompletedProcess([], 0, b"TEST_KEY_REMOVED\n", b"")
 
                 with (
                     patch.object(cleanup, "TEST_SESSION_ROOT", root),
