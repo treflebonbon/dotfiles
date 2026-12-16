@@ -40,6 +40,7 @@ from fido2.webauthn import (
 
 CNG_BLOB_HEADER = b"ECS1\x20\x00\x00\x00"
 KEY_NAME = "OrcaPublicationTest714717724"
+REVOKED_REGISTRATION_PREFIX = "revoked:"
 TEST_SESSION_ROOT = Path("/tmp/codex")
 TEST_SESSION_NAME = re.compile(r"orca-publication-test\.[A-Za-z0-9]{6}\Z")
 REGISTRATION_TTL = 180
@@ -94,9 +95,7 @@ def candidate_fingerprint(candidate=None):
 def canonical_candidate(candidate=None):
     if candidate is None:
         candidate = CANDIDATE
-    return json.dumps(
-        candidate, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-    ).encode("utf-8")
+    return publication_prepare.canonical_candidate(candidate)
 
 
 def secure_state_dir(path):
@@ -293,7 +292,7 @@ class PublicationService:
                               windows_public_key, credential_data
                        FROM registration WHERE singleton = 1"""
                 ).fetchone()
-        if row is None:
+        if row is None or row[0].startswith(REVOKED_REGISTRATION_PREFIX):
             return None
         return {
             "registration_id": row[0],
@@ -325,11 +324,24 @@ class PublicationService:
             ).hexdigest(),
         }
 
+    def registration_generation(self, connection=None):
+        if connection is not None:
+            return connection.execute("PRAGMA user_version").fetchone()[0]
+        with closing(self.connect()) as connection:
+            return self.registration_generation(connection)
+
+    @staticmethod
+    def registration_revoke_message(registration_id, windows_user_hash, public_key_hash):
+        return (
+            f"orca-registration-revoke-v1|{registration_id}|"
+            f"{windows_user_hash}|{public_key_hash}"
+        )
+
     def candidate(self, candidate_id=None):
         candidate_id = self.candidate_id if candidate_id is None else candidate_id
         if self.candidate_id is None:
-            return CANDIDATE
-        if candidate_id != self.candidate_id:
+            if candidate_id in (None, CANDIDATE["id"]):
+                return CANDIDATE
             raise HttpFailure(404, "candidate not found")
         try:
             candidate = publication_prepare.load_candidate(
@@ -491,7 +503,7 @@ class PublicationService:
                 self.changed.wait(remaining)
 
     def open_candidate(self, candidate_id):
-        candidate = self.candidate(candidate_id)
+        candidate = self.current_candidate(candidate_id)
         with self.changed:
             if self.client_running:
                 raise HttpFailure(409, "candidate confirmation is already open")
@@ -527,7 +539,7 @@ class PublicationService:
     def get(self, path):
         match = re.fullmatch(r"/api/candidates/([0-9a-f]{64})", path)
         if match or (self.candidate_id is None and path == f"/api/candidates/{CANDIDATE['id']}"):
-            candidate = self.candidate(match[1] if match else None)
+            candidate = self.current_candidate(match[1] if match else None)
             return {
                 "candidate": candidate,
                 "canonical_candidate": canonical_candidate(candidate).decode("utf-8"),
@@ -561,6 +573,8 @@ class PublicationService:
             raise HttpFailure(400, "JSON object required")
         if path == "/api/registration/start":
             return self.registration_start(data)
+        if path == "/api/registration/revoke":
+            return self.registration_revoke(data)
         match = re.fullmatch(r"/api/registration/([A-Za-z0-9_-]{16,64})/proof", path)
         if match:
             return self.registration_proof(match[1], data)
@@ -602,6 +616,7 @@ class PublicationService:
             raise HttpFailure(409, "a Windows registration already exists")
 
         attempt_id = secrets.token_urlsafe(24)
+        generation = self.registration_generation()
         issued_at = int(time.time())
         expires_at = issued_at + REGISTRATION_TTL
         public_key_hash = hashlib.sha256(public_blob).hexdigest()
@@ -618,8 +633,93 @@ class PublicationService:
                 "windows_public_key": public_blob,
                 "signature_message": message,
                 "expires_at": expires_at,
+                "generation": generation,
             }
         return {"attempt_id": attempt_id, "signature_message": message}
+
+    def registration_revoke(self, data):
+        expected = {
+            "registration_id",
+            "windows_user_hash",
+            "windows_public_key_hash",
+            "signature",
+        }
+        if (
+            set(data) != expected
+            or not isinstance(data["registration_id"], str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", data["registration_id"])
+            or not isinstance(data["windows_user_hash"], str)
+            or not re.fullmatch(r"[0-9a-f]{64}", data["windows_user_hash"])
+            or not isinstance(data["windows_public_key_hash"], str)
+            or not re.fullmatch(r"[0-9a-f]{64}", data["windows_public_key_hash"])
+        ):
+            raise HttpFailure(400, "invalid registration revocation")
+
+        registration_id = data["registration_id"]
+        with self.lock, closing(self.connect()) as connection:
+            try:
+                connection.execute("BEGIN IMMEDIATE")
+                row = connection.execute(
+                    """SELECT registration_id, windows_user_hash, windows_public_key
+                       FROM registration WHERE singleton = 1"""
+                ).fetchone()
+                if row is None or row[0] != registration_id:
+                    raise HttpFailure(409, "Windows registration changed")
+                public_key = bytes(row[2])
+                public_key_hash = hashlib.sha256(public_key).hexdigest()
+                if (
+                    row[1] != data["windows_user_hash"]
+                    or public_key_hash != data["windows_public_key_hash"]
+                ):
+                    raise HttpFailure(403, "Windows registration does not match")
+                message = self.registration_revoke_message(
+                    registration_id, row[1], public_key_hash
+                )
+                try:
+                    verify_windows_signature(
+                        public_key, decode_base64(data["signature"], 64), message
+                    )
+                except (InvalidSignature, TypeError, ValueError):
+                    raise HttpFailure(403, "Windows registration proof rejected") from None
+                generation = self.registration_generation(connection)
+                if type(generation) is not int or not 0 <= generation < 0xFFFFFFFF:
+                    raise HttpFailure(503, "registration generation is unavailable")
+                connection.execute(f"PRAGMA user_version = {generation + 1}")
+                connection.execute(
+                    """UPDATE registration
+                       SET registration_id = ?, credential_data = ?
+                       WHERE singleton = 1 AND registration_id = ?""",
+                    (
+                        REVOKED_REGISTRATION_PREFIX + registration_id,
+                        b"",
+                        registration_id,
+                    ),
+                )
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
+
+            for approval in self.approvals.values():
+                if (
+                    approval["registration_id"] == registration_id
+                    and approval["state"]
+                    not in ("sent", "partial", "failed", "expired", "cancelled", "rejected")
+                ):
+                    approval["state"] = "rejected"
+                    approval["options"] = None
+                    approval["fido_state"] = None
+                    approval["confirmation_message"] = None
+            for attempt in self.registrations.values():
+                if attempt.get("generation", generation) < generation and attempt["state"] in (
+                    "awaiting_pc_proof",
+                    "awaiting_passkey",
+                ):
+                    attempt["state"] = "cancelled"
+                    attempt["options"] = None
+                    attempt["fido_state"] = None
+            self.changed.notify_all()
+        return {"registered": False}
 
     def registration_proof(self, attempt_id, data):
         if set(data) != {"signature"}:
@@ -631,6 +731,11 @@ class PublicationService:
             if time.time() >= attempt["expires_at"]:
                 attempt["state"] = "expired"
                 raise HttpFailure(410, "registration request expired")
+            if self.registration_generation() != attempt["generation"]:
+                attempt["state"] = "cancelled"
+                attempt["options"] = None
+                attempt["fido_state"] = None
+                raise HttpFailure(409, "registration request was invalidated")
             try:
                 verify_windows_signature(
                     attempt["windows_public_key"],
@@ -667,6 +772,11 @@ class PublicationService:
             if time.time() >= attempt["expires_at"]:
                 attempt["state"] = "expired"
                 raise HttpFailure(410, "registration request expired")
+            if self.registration_generation() != attempt["generation"]:
+                attempt["state"] = "cancelled"
+                attempt["options"] = None
+                attempt["fido_state"] = None
+                raise HttpFailure(409, "registration request was invalidated")
             return attempt["options"]
 
     def registration_complete(self, attempt_id, data):
@@ -677,6 +787,11 @@ class PublicationService:
             if time.time() >= attempt["expires_at"]:
                 attempt["state"] = "expired"
                 raise HttpFailure(410, "registration request expired")
+            if self.registration_generation() != attempt["generation"]:
+                attempt["state"] = "cancelled"
+                attempt["options"] = None
+                attempt["fido_state"] = None
+                raise HttpFailure(409, "registration request was invalidated")
             try:
                 response = RegistrationResponse.from_dict(data)
                 result = attempt["verifier"].register_complete(
@@ -694,24 +809,44 @@ class PublicationService:
                 with closing(self.connect()) as connection:
                     with connection:
                         connection.execute("BEGIN IMMEDIATE")
-                        exists = connection.execute(
-                            "SELECT 1 FROM registration WHERE singleton = 1"
+                        if self.registration_generation(connection) != attempt["generation"]:
+                            attempt["state"] = "cancelled"
+                            attempt["options"] = None
+                            attempt["fido_state"] = None
+                            raise HttpFailure(409, "registration request was invalidated")
+                        existing = connection.execute(
+                            "SELECT registration_id FROM registration WHERE singleton = 1"
                         ).fetchone()
-                        if exists:
+                        if existing and not existing[0].startswith(REVOKED_REGISTRATION_PREFIX):
                             raise HttpFailure(409, "a Windows registration already exists")
-                        connection.execute(
-                            """INSERT INTO registration
-                               (singleton, registration_id, key_name, windows_user_hash,
-                                windows_public_key, credential_data)
-                               VALUES (1, ?, ?, ?, ?, ?)""",
-                            (
-                                registration_id,
-                                attempt["key_name"],
-                                attempt["windows_user_hash"],
-                                attempt["windows_public_key"],
-                                bytes(credential),
-                            ),
-                        )
+                        if existing:
+                            connection.execute(
+                                """UPDATE registration SET
+                                   registration_id = ?, key_name = ?, windows_user_hash = ?,
+                                   windows_public_key = ?, credential_data = ?
+                                   WHERE singleton = 1""",
+                                (
+                                    registration_id,
+                                    attempt["key_name"],
+                                    attempt["windows_user_hash"],
+                                    attempt["windows_public_key"],
+                                    bytes(credential),
+                                ),
+                            )
+                        else:
+                            connection.execute(
+                                """INSERT INTO registration
+                                   (singleton, registration_id, key_name, windows_user_hash,
+                                    windows_public_key, credential_data)
+                                   VALUES (1, ?, ?, ?, ?, ?)""",
+                                (
+                                    registration_id,
+                                    attempt["key_name"],
+                                    attempt["windows_user_hash"],
+                                    attempt["windows_public_key"],
+                                    bytes(credential),
+                                ),
+                            )
             except sqlite3.Error:
                 attempt["state"] = "rejected"
                 raise HttpFailure(500, "registration could not be stored") from None
@@ -755,8 +890,13 @@ class PublicationService:
             "windows_user_hash",
             "windows_public_key_hash",
         }
-        expected_candidate_id = self.candidate_id or CANDIDATE["id"]
-        if set(data) != expected or data["candidate_id"] != expected_candidate_id:
+        valid_candidate_id = (
+            data.get("candidate_id") == CANDIDATE["id"]
+            if self.candidate_id is None
+            else isinstance(data.get("candidate_id"), str)
+            and re.fullmatch(r"[0-9a-f]{64}", data["candidate_id"]) is not None
+        )
+        if set(data) != expected or not valid_candidate_id:
             raise HttpFailure(400, "invalid candidate request")
         if not re.fullmatch(r"[0-9a-f]{64}", data["windows_user_hash"]):
             raise HttpFailure(400, "invalid Windows identity")

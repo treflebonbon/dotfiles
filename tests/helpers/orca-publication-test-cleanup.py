@@ -5,8 +5,8 @@ import base64
 import hashlib
 import os
 import re
-import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
 from contextlib import closing
@@ -105,10 +105,87 @@ def validate_dummy_receiver(state_dir):
         raise ValueError("専用試験 receiver database に想定外の table があります")
 
 
+def directory_identity(metadata):
+    return (
+        metadata.st_dev,
+        metadata.st_ino,
+        metadata.st_uid,
+        stat.S_IFMT(metadata.st_mode),
+        stat.S_IMODE(metadata.st_mode),
+    )
+
+
+def file_identity(metadata):
+    return directory_identity(metadata) + (
+        metadata.st_size,
+        metadata.st_mtime_ns,
+        metadata.st_ctime_ns,
+    )
+
+
+def open_session_snapshot(state_dir):
+    flags = os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
+    root_fd = os.open(TEST_SESSION_ROOT, flags)
+    try:
+        state_fd = os.open(state_dir.name, flags, dir_fd=root_fd)
+        try:
+            identity = directory_identity(os.fstat(state_fd))
+            entries = {
+                name: file_identity(os.stat(name, dir_fd=state_fd, follow_symlinks=False))
+                for name in os.listdir(state_fd)
+            }
+            return root_fd, state_fd, identity, entries
+        except BaseException:
+            os.close(state_fd)
+            raise
+    except BaseException:
+        os.close(root_fd)
+        raise
+
+
+def verify_session_snapshot(root_fd, state_fd, state_dir, identity, entries):
+    try:
+        path_identity = directory_identity(
+            os.stat(state_dir.name, dir_fd=root_fd, follow_symlinks=False)
+        )
+        descriptor_identity = directory_identity(os.fstat(state_fd))
+        current_entries = {
+            name: file_identity(os.stat(name, dir_fd=state_fd, follow_symlinks=False))
+            for name in os.listdir(state_fd)
+        }
+    except OSError as error:
+        raise ValueError("専用試験 directory が削除中に変更されました") from error
+    if (
+        path_identity != identity
+        or descriptor_identity != identity
+        or current_entries != entries
+    ):
+        raise ValueError("専用試験 directory が削除中に変更されました")
+
+
+def remove_session_files(root_fd, state_fd, state_dir, identity, entries):
+    remaining = dict(entries)
+    names = sorted(remaining, key=lambda name: name == "publication.sqlite3")
+    for name in names:
+        verify_session_snapshot(root_fd, state_fd, state_dir, identity, remaining)
+        os.unlink(name, dir_fd=state_fd)
+        del remaining[name]
+    verify_session_snapshot(root_fd, state_fd, state_dir, identity, remaining)
+    os.rmdir(state_dir.name, dir_fd=root_fd)
+
+
 def remove_test_session(path):
     state_dir, db_path = validate_session_dir(path)
-    public_key_hash = registered_key_hash(db_path)
-    validate_dummy_receiver(state_dir)
+    root_fd, state_fd, identity, entries = open_session_snapshot(state_dir)
+    try:
+        verify_session_snapshot(root_fd, state_fd, state_dir, identity, entries)
+        public_key_hash = registered_key_hash(db_path)
+        validate_dummy_receiver(state_dir)
+        verify_session_snapshot(root_fd, state_fd, state_dir, identity, entries)
+    except Exception:
+        os.close(state_fd)
+        os.close(root_fd)
+        raise
     script = f"""
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -137,21 +214,26 @@ if ([Security.Cryptography.CngKey]::Exists($keyName, $provider)) {{
         for key in ("PATH", "WSL_INTEROP", "WSL_DISTRO_NAME", "LANG")
         if key in os.environ
     }
-    result = subprocess.run(
-        ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
-        env=environment,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    status = next(
-        (line.strip() for line in result.stdout.splitlines() if line.strip() in {"TEST_KEY_REMOVED", "TEST_KEY_ABSENT"}),
-        None,
-    )
-    if status is None:
-        raise RuntimeError("Windows test key cleanup did not return a recognized result")
-    shutil.rmtree(state_dir)
-    return status
+    try:
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        status = next(
+            (line.strip() for line in result.stdout.splitlines() if line.strip() in {"TEST_KEY_REMOVED", "TEST_KEY_ABSENT"}),
+            None,
+        )
+        if status is None:
+            raise RuntimeError("Windows test key cleanup did not return a recognized result")
+        verify_session_snapshot(root_fd, state_fd, state_dir, identity, entries)
+        remove_session_files(root_fd, state_fd, state_dir, identity, entries)
+        return status
+    finally:
+        os.close(state_fd)
+        os.close(root_fd)
 
 
 def main(arguments=None):

@@ -50,6 +50,8 @@ Standards 軸の判断基準（機械的な check にできないもの）は [c
 
 削除・権限判定の変更では、承認された要件に照らし、検査不能な状態を接続コードから最終操作まで追う。読取り失敗・一部しか見えない状態・検査中の対象消失をどう扱うか、許可条件と拒否条件の両方をレビュー担当が確認する。
 
+外部プロセスを挟む cleanup は、処理前に専用 directory と許可した entry の同一性を記録し、戻った後と各 unlink・最終 rmdir の直前に path と開いた directory descriptor の同一性、entry の種類・集合・同一性を照合する。追加・差替・照合不能は拒否し、再帰削除を使わず確認済み entry だけを個別に削除する。Windows の名前付き鍵は登録 fingerprint を開いた鍵 handle から再照合してから削除する。
+
 公開 skill plugin からの旧配備移行では、[ADR-0082](adr/0082-extract-local-skills-to-public-repository.md) の完全な現行状態照合を撤去直前に行い、既知の旧 baseline と一致しない項目は理由と path を残して保持する。receipt の過去成功や public payload との類似は撤去許可にならない。
 
 sandbox・権限・秘密値の境界を守る入力検査（起動引数、設定の上書き、受け付ける path など）は、通すものを列挙する許可リストで書く。拒否リストは、まだ知らない設定キーや入力の形（改行で区切った別の設定など）で境界を外から広げられる。レビュー担当は、許可した値ごとに境界を広げないことを確認する（[ADR-0080](adr/0080-grant-reviewer-codex-read-only-git-metadata.md) の `-c` 検査が実例）。

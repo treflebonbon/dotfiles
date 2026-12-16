@@ -600,6 +600,45 @@ class PublicationHttpTests(unittest.TestCase):
             self.assertFalse(state_dir.exists())
             self.assertEqual(keep.read_text(encoding="utf-8"), "keep")
 
+    def test_test_cleanup_refuses_a_state_directory_changed_while_deleting_the_windows_key(self):
+        for mutation in ("added file", "replaced directory"):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as scratch:
+                root = Path(scratch)
+                state_dir = root / "orca-publication-test.A1b2C3"
+                state_dir.mkdir(mode=0o700)
+                db_path = state_dir / "publication.sqlite3"
+                with closing(sqlite3.connect(db_path)) as connection, connection:
+                    connection.execute(
+                        "CREATE TABLE registration (singleton INTEGER PRIMARY KEY, key_name TEXT, windows_public_key BLOB)"
+                    )
+                    connection.execute(
+                        "INSERT INTO registration VALUES (1, ?, ?)",
+                        (service.KEY_NAME, cng_public_blob(ec.generate_private_key(ec.SECP256R1()))),
+                    )
+                db_path.chmod(0o600)
+
+                def change_state_during_key_deletion(*_args, **_kwargs):
+                    if mutation == "added file":
+                        (state_dir / "keep.txt").write_text("keep", encoding="utf-8")
+                    else:
+                        original = root / "original-session"
+                        state_dir.rename(original)
+                        state_dir.mkdir(mode=0o700)
+                        (state_dir / "keep.txt").write_text("replacement", encoding="utf-8")
+                    return subprocess.CompletedProcess([], 0, "TEST_KEY_REMOVED\n", "")
+
+                with (
+                    patch.object(cleanup, "TEST_SESSION_ROOT", root),
+                    patch.object(cleanup.subprocess, "run", side_effect=change_state_during_key_deletion),
+                ):
+                    with self.assertRaisesRegex(ValueError, "変更"):
+                        cleanup.remove_test_session(state_dir)
+
+                self.assertEqual((state_dir / "keep.txt").read_text(encoding="utf-8"), "keep" if mutation == "added file" else "replacement")
+                self.assertTrue(state_dir.is_dir())
+                if mutation == "replaced directory":
+                    self.assertTrue((root / "original-session/publication.sqlite3").is_file())
+
     def test_test_cleanup_refuses_unrelated_state_directory(self):
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
@@ -777,12 +816,205 @@ class PublicationHttpTests(unittest.TestCase):
         self.assertFalse(registration["registered"])
         self.assertNotIn("options", registration)
 
+    def test_fixed_demo_does_not_load_dynamic_candidates(self):
+        self.get_expect_error("/api/candidates/" + "a" * 64, 404)
+
     def test_candidate_fingerprint_covers_future_fields(self):
         candidate = dict(service.CANDIDATE)
         candidate["future_candidate_field"] = {"nested": ["bound", 1]}
         extended = service.canonical_candidate(candidate)
+        self.assertEqual(extended, prepare.canonical_candidate(candidate))
         self.assertEqual(hashlib.sha256(extended).hexdigest(), service.candidate_fingerprint(candidate))
         self.assertNotEqual(service.candidate_fingerprint(candidate), service.candidate_fingerprint())
+
+    def test_same_service_loads_another_fresh_candidate_by_id(self):
+        scratch = os.environ.get("BATS_TEST_TMPDIR", "/tmp/codex")
+        with tempfile.TemporaryDirectory(prefix="publication-candidates.", dir=scratch) as candidate_dir:
+            candidate_state_home = Path(candidate_dir)
+            prepare.initialize_dummy_pull_requests(candidate_state_home)
+            first = make_candidate("conversation-716-first")
+            second = make_candidate("conversation-716-second")
+            prepare.store_candidate(first, candidate_state_home)
+            prepare.store_candidate(second, candidate_state_home)
+            self.server.app.candidate_id = first["id"]
+            self.server.app.candidate_state_home = candidate_state_home
+            registration = {"root": "/tmp/orca-publication-worktree"}
+
+            with (
+                patch.object(prepare, "load_registration", return_value=registration),
+                patch.object(
+                    prepare,
+                    "prepare_for_conversation",
+                    side_effect=lambda event, *_args: second
+                    if event["session_id"] == second["conversation_id"]
+                    else first,
+                ),
+            ):
+                response = self.get_json(f"/api/candidates/{second['id']}")
+                self.assertEqual(response["candidate"], second)
+                self.post_expect_error(
+                    "/api/approvals/start",
+                    {
+                        "candidate_id": second["id"],
+                        "key_name": service.KEY_NAME,
+                        "windows_user_hash": "a" * 64,
+                        "windows_public_key_hash": "b" * 64,
+                    },
+                    403,
+                )
+                changed = dict(second, head="e" * 40)
+                changed["id"] = prepare.candidate_id(changed)
+                with patch.object(prepare, "prepare_for_conversation", return_value=changed):
+                    self.get_expect_error(f"/api/candidates/{second['id']}", 409)
+
+    def test_registration_can_be_explicitly_revoked_and_replaced_without_a_new_windows_key(self):
+        pc_key, public_blob, user_hash, key_name, _authenticator = self.register_test_device()
+        status = self.get_json("/api/registration/status")
+        public_key_hash = hashlib.sha256(public_blob).hexdigest()
+        revoke_message = (
+            f"orca-registration-revoke-v1|{status['registration_id']}|"
+            f"{user_hash}|{public_key_hash}"
+        )
+        wrong_key = ec.generate_private_key(ec.SECP256R1())
+        self.post_expect_error(
+            "/api/registration/revoke",
+            {
+                "registration_id": status["registration_id"],
+                "windows_user_hash": user_hash,
+                "windows_public_key_hash": public_key_hash,
+                "signature": base64.b64encode(p1363_signature(wrong_key, revoke_message)).decode(),
+            },
+            403,
+        )
+        self.assertTrue(self.get_json("/api/registration/status")["registered"])
+
+        approval, _authorization = self.start_approval(
+            pc_key, public_blob, user_hash, key_name
+        )
+        self.get_json(f"/api/approvals/{approval['request_id']}/options")
+        with closing(sqlite3.connect(self.server.app.db_path)) as connection, connection:
+            connection.execute(
+                "INSERT INTO publication_requests VALUES (?, ?, ?, ?, ?)",
+                ("request-preserved", self.candidate_id, status["registration_id"], 1, 2),
+            )
+        revoked = self.post_json(
+            "/api/registration/revoke",
+            {
+                "registration_id": status["registration_id"],
+                "windows_user_hash": user_hash,
+                "windows_public_key_hash": public_key_hash,
+                "signature": base64.b64encode(p1363_signature(pc_key, revoke_message)).decode(),
+            },
+        )
+        self.assertFalse(revoked["registered"])
+        self.assertFalse(self.get_json("/api/registration/status")["registered"])
+        self.assertEqual(
+            cleanup.registered_key_hash(self.server.app.db_path), public_key_hash
+        )
+        self.get_expect_error(f"/api/approvals/{approval['request_id']}/options", 409)
+        self.assertEqual(
+            self.get_json(f"/api/approvals/{approval['request_id']}")["state"],
+            "rejected",
+        )
+
+        authenticator = VirtualAuthenticator()
+        registration = self.post_json(
+            "/api/registration/start",
+            {
+                "key_name": key_name,
+                "windows_user_hash": user_hash,
+                "windows_public_key": base64.b64encode(public_blob).decode(),
+            },
+        )
+        self.post_json(
+            f"/api/registration/{registration['attempt_id']}/proof",
+            {
+                "signature": base64.b64encode(
+                    p1363_signature(pc_key, registration["signature_message"])
+                ).decode()
+            },
+        )
+        # An interrupted replacement attempt must leave the cleanup proof intact.
+        self.assertEqual(
+            cleanup.registered_key_hash(self.server.app.db_path), public_key_hash
+        )
+        options = self.get_json(
+            f"/api/registration/{registration['attempt_id']}/options"
+        )
+        self.post_json(
+            f"/api/registration/{registration['attempt_id']}/complete",
+            authenticator.register(options, self.base_url),
+        )
+        new_status = self.get_json("/api/registration/status")
+        self.assertTrue(new_status["registered"])
+        self.assertNotEqual(new_status["registration_id"], status["registration_id"])
+        self.get_expect_error(f"/api/approvals/{approval['request_id']}/options", 409)
+        with closing(sqlite3.connect(self.server.app.db_path)) as connection:
+            self.assertEqual(
+                connection.execute(
+                    "SELECT registration_id FROM publication_requests WHERE request_id = ?",
+                    ("request-preserved",),
+                ).fetchone()[0],
+                status["registration_id"],
+            )
+
+    def test_registration_revocation_invalidates_challenges_across_service_instances(self):
+        stale_key = ec.generate_private_key(ec.SECP256R1())
+        stale_blob = cng_public_blob(stale_key)
+        stale_user_hash = hashlib.sha256(b"stale-registration").hexdigest()
+        stale_attempt = self.post_json(
+            "/api/registration/start",
+            {
+                "key_name": service.KEY_NAME,
+                "windows_user_hash": stale_user_hash,
+                "windows_public_key": base64.b64encode(stale_blob).decode(),
+            },
+        )
+        self.post_json(
+            f"/api/registration/{stale_attempt['attempt_id']}/proof",
+            {
+                "signature": base64.b64encode(
+                    p1363_signature(stale_key, stale_attempt["signature_message"])
+                ).decode()
+            },
+        )
+        self.get_json(f"/api/registration/{stale_attempt['attempt_id']}/options")
+
+        pc_key, public_blob, user_hash, key_name, _authenticator = self.register_test_device()
+        approval, _authorization = self.start_approval(
+            pc_key, public_blob, user_hash, key_name
+        )
+        status = self.server.app.registration_status()
+        public_key_hash = hashlib.sha256(public_blob).hexdigest()
+        message = (
+            f"orca-registration-revoke-v1|{status['registration_id']}|"
+            f"{user_hash}|{public_key_hash}"
+        )
+        other_service = service.PublicationService(
+            self.server.app.db_path,
+            self.base_url,
+            self.candidate_id,
+            self.server.app.candidate_state_home,
+        )
+        self.assertFalse(
+            other_service.post(
+                "/api/registration/revoke",
+                {
+                    "registration_id": status["registration_id"],
+                    "windows_user_hash": user_hash,
+                    "windows_public_key_hash": public_key_hash,
+                    "signature": base64.b64encode(p1363_signature(pc_key, message)).decode(),
+                },
+            )["registered"]
+        )
+
+        self.assertEqual(
+            self.get_json(f"/api/approvals/{approval['request_id']}")["state"],
+            "rejected",
+        )
+        self.get_expect_error(
+            f"/api/registration/{stale_attempt['attempt_id']}/options", 409
+        )
 
     def test_saved_candidate_is_loaded_by_its_identifier(self):
         candidate = {
@@ -840,7 +1072,11 @@ class PublicationHttpTests(unittest.TestCase):
             thread.start()
             try:
                 base_url = f"http://localhost:{server.server_port}"
-                with urlopen(base_url + f"/api/candidates/{candidate['id']}", timeout=5) as response:
+                with (
+                    patch.object(prepare, "load_registration", return_value={"root": "/tmp/worktree"}),
+                    patch.object(prepare, "prepare_for_conversation", return_value=candidate),
+                    urlopen(base_url + f"/api/candidates/{candidate['id']}", timeout=5) as response,
+                ):
                     result = json.load(response)
                 self.assertEqual(result["candidate"], candidate)
                 self.assertEqual(
