@@ -102,13 +102,18 @@ PY
 }
 
 prepare_checks() {
-  mkdir -p scripts
+  mkdir -p scripts tests
   cat >scripts/verify-ai-tools.py <<'PY'
 import os, sys
 assert sys.argv[1] == os.getcwd()
 assert sys.argv[2] == "--shell" and sys.argv[4:6] == ["--no-codex-build","--"]
 os.execvp(sys.argv[6], sys.argv[6:])
 PY
+  for path in scripts/test.sh scripts/scratch-tmpdir.sh scripts/verification_env.py tests/setup_suite.bash; do
+    printf '# fixture %s\n' "$path" >"$path"
+  done
+  printf '#!/bin/sh\nexit 1\n' >scripts/test-docs.sh
+  chmod +x scripts/test-docs.sh
   echo '{"name":"fixture","private":true}' >package.json
   cat >lefthook.yml <<'YAML'
 pre-commit:
@@ -130,9 +135,10 @@ test "$(id -gn)" = worker
 test "$(cat file)" = updated
 SH
   printf 'test ! -e %q && test ! -e %q\n' "$HOME/.config/gh/hosts.yml" "$primary/.git" >>check.sh
-  git add scripts package.json lefthook.yml check.sh
+  git add scripts tests package.json lefthook.yml check.sh
   git commit -qm "test: checking hooks"
   base=$(git rev-parse HEAD)
+  git update-ref refs/remotes/origin/main "$base"
   echo ignored >.env
   echo .env >>"$primary/.git/info/exclude"
   echo updated >file
@@ -320,4 +326,108 @@ except ValueError:
 else:
     raise AssertionError("参照先の変更が検出されていない")
 PY
+}
+
+@test "公開準備は信頼済み CLI が直接照会した成功検証記録だけを使える" {
+  prepare_checks
+  touch hook-ran
+  git add file
+  git add hook-ran
+  git commit -qm "test: clean fixture" -- file hook-ran
+  base=$(git rev-parse HEAD)
+  git update-ref refs/remotes/origin/main "$base"
+  local head
+  head=$(git rev-parse HEAD)
+  run call_tool verify "{\"head\":\"$head\",\"branch\":\"topic\"}"
+  [ "$status" -eq 0 ]
+
+  mkdir -p "$HOME/.local/bin"
+  install -m 755 "$server" "$HOME/.local/bin/codex-local-git"
+  run python3 -I "$HOME/.local/bin/codex-local-git" --query-public-verification topic "$head"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.status' <<<"$output")" = passed ]
+  [ "$(jq -r '.head' <<<"$output")" = "$head" ]
+  [ "$(jq -r '.check_mode' <<<"$output")" = full ]
+  local next_main tree
+  tree=$(git rev-parse "$head^{tree}")
+  next_main=$(git commit-tree "$tree" -p "$head" -m "test: advance main")
+  git update-ref refs/remotes/origin/main "$next_main"
+  run python3 -I "$HOME/.local/bin/codex-local-git" --query-public-verification topic "$head"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.status' <<<"$output")" = conditions_changed ]
+  run python3 -I "$HOME/.local/bin/codex-local-git" --verify-publication-candidate topic "$head"
+  [ "$status" -eq 0 ]
+  run python3 -I "$HOME/.local/bin/codex-local-git" --query-public-verification topic "$head"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.status' <<<"$output")" = passed ]
+  run python3 -I "$HOME/.local/bin/codex-local-git" --query-public-verification topic "0000000000000000000000000000000000000000"
+  [ "$status" -eq 1 ]
+  run python3 -I "$server" --query-public-verification topic "$head"
+  [ "$status" -eq 1 ]
+}
+
+@test "公開記録の不足は信頼済み CLI から隔離再検証して照会できる" {
+  prepare_checks
+  touch hook-ran
+  git add file hook-ran
+  git commit -qm "test: clean fixture" -- file hook-ran
+  base=$(git rev-parse HEAD)
+  git update-ref refs/remotes/origin/main "$base"
+  local head
+  head=$(git rev-parse HEAD)
+  mkdir -p "$HOME/.local/bin"
+  install -m 755 "$server" "$HOME/.local/bin/codex-local-git"
+
+  run python3 -I "$HOME/.local/bin/codex-local-git" --query-public-verification topic "$head"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.status' <<<"$output")" = missing ]
+  run python3 -I "$HOME/.local/bin/codex-local-git" --verify-publication-candidate topic "$head"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.status' <<<"$output")" = verification_completed ]
+  run python3 -I "$HOME/.local/bin/codex-local-git" --query-public-verification topic "$head"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.status' <<<"$output")" = passed ]
+}
+
+@test "検証条件が変更されてもローカル commit は通し、公開照会では拒否する" {
+  prepare_checks
+  printf 'pre-commit:\n  jobs:\n    - run: bash check.sh && touch hook-ran\ntest:\n  jobs:\n    - run: "true"\n' >lefthook.yml
+  git add lefthook.yml
+  git commit -qm "test: disable verification checks" -- lefthook.yml
+  local head
+  head=$(git rev-parse HEAD)
+  args=$(jq --arg head "$head" '.head=$head' <<<"$args")
+  run call_tool commit "$args"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"検証成功"* ]]
+  [[ "$output" == *"公開用の検証記録なし"* ]]
+  [ "$(git rev-parse HEAD)" != "$head" ]
+
+  mkdir -p "$HOME/.local/bin"
+  install -m 755 "$server" "$HOME/.local/bin/codex-local-git"
+  head=$(git rev-parse HEAD)
+  run python3 -I "$HOME/.local/bin/codex-local-git" --query-public-verification topic "$head"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.status' <<<"$output")" = conditions_changed ]
+}
+
+@test "空の lefthook.yml は検査を省けても公開記録にできない" {
+  prepare_checks
+  touch hook-ran
+  git add file hook-ran
+  git commit -qm "test: clean fixture" -- file hook-ran
+  base=$(git rev-parse HEAD)
+  git update-ref refs/remotes/origin/main "$base"
+  : >lefthook.yml
+  git add lefthook.yml
+  git commit -qm "test: remove checks" -- lefthook.yml
+  local head
+  head=$(git rev-parse HEAD)
+  run call_tool verify "{\"head\":\"$head\",\"branch\":\"topic\"}"
+
+  mkdir -p "$HOME/.local/bin"
+  install -m 755 "$server" "$HOME/.local/bin/codex-local-git"
+  run python3 -I "$HOME/.local/bin/codex-local-git" --query-public-verification topic "$head"
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.status' <<<"$output")" = conditions_changed ]
 }

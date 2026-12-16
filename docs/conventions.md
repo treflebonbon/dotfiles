@@ -29,7 +29,20 @@ Linux／WSL2 の公開 `treflebonbon/dotfiles` 専用。通常の `dotfiles` プ
 
 - 新規作業では編集前に `start` に新しい `topic` を渡す。公開 main の匿名 fetch と切り替えをまとめて行う。前の作業がマージ済みで、競合や別作業がないことを確認する。継続中の作業ではブランチを切り替えない。
 - `commit` に依頼対象の全ファイルの相対パス `paths` と英語の Conventional Commits 形式の1行 `message` を渡す。事前に stage しない。隔離先で hook と検証を通し、HEAD と作業内容を再照合してからローカルに反映する。整形で内容が変わった場合は作業側で整えて再検証する。
-- 確定した HEAD を単独で検証する場合は `verify` を使う。検証は `verify-ai-tools.py` から文書のみなら `scripts/test-docs.sh`、それ以外は `lefthook run test` を実行する。失敗や競合時は停止し、権限の拡大や別作業の取り込みはしない。この結果を公開許可や公開用の検証記録に流用しない。
+- 確定した HEAD を単独で検証する場合は `verify` を使う。検証は `verify-ai-tools.py` から文書のみなら `scripts/test-docs.sh`、それ以外は `lefthook run test` を実行する。失敗や競合時は停止し、権限の拡大や別作業の取り込みはしない。MCP の成功文字列自体は公開の根拠にしない。
+
+`commit` / `verify` は、隔離検証が成功し、検証条件が現在の `origin/main` と一致する場合だけ、対象 HEAD・tree・検証条件・実際に実行した検査経路（`docs` / `full`）を結ぶ委譲先管理の記録を残す。条件には main の先端、委譲先の版、検証入口と設定の fingerprint を含む。条件が変わった状態でも既存のローカル作業は続けられるが、公開用記録は作らない。
+
+公開専用サービスは配備済みの委譲先へ直接照会する。照会前に `origin/main` を最新化し、main の先端が変わっていれば古い記録を再利用しない。照会・不足分の隔離再検証は CLI の入口で行い、MCP の操作は `start`・`commit`・`verify` の3つを保つ。workspace 内の実行ファイルをこの API として使わない。
+
+```bash
+python3 -I "$HOME/.local/bin/codex-local-git" --query-public-verification "$branch" "$head"
+# status が missing の場合だけ隔離検証し、必ずもう一度照会する。
+python3 -I "$HOME/.local/bin/codex-local-git" --verify-publication-candidate "$branch" "$head"
+python3 -I "$HOME/.local/bin/codex-local-git" --query-public-verification "$branch" "$head"
+```
+
+照会結果の `status` が `passed` の場合だけ一致する成功記録として扱う。`policy` は承認済み条件の fingerprint、`main` は記録と照合した先端で、条件を読める結果に含まれる。`missing` は不足、`conditions_changed` は承認基準か main の先端が変わった状態、`unavailable` は照合不能を表す。再検証後も `passed` にならない場合はローカル作業までとする。
 
 ## レビュー
 
