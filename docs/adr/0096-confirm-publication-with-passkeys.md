@@ -181,7 +181,7 @@ WSL2 内の別スレッドにパイプで架空の操作と候補を送り、受
 source_root="$PWD"
 test_state="$(mktemp -d /tmp/codex/orca-publication-test.XXXXXX)"
 python3 scripts/verification_env.py "$source_root" -- \
-  bash -ec 'export UV_CACHE_DIR="$XDG_CACHE_HOME/uv"; exec uv run --script "$1" -- "$2" "$3"' _ \
+  bash -ec 'export UV_CACHE_DIR="$XDG_CACHE_HOME/uv"; exec uv run --script "$1" "$2" "$3"' _ \
   "$source_root/private_dot_local/share/orca-publication/server.py" \
   --test-session "$test_state"
 ```

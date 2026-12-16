@@ -19,3 +19,34 @@ load 'test_helper'
   assert_success
   assert_output --partial 'WINDOWS_CLIENT_BUILD_OK'
 }
+
+@test 'Orca publication wrapper forwards script arguments to uv without an extra separator' {
+  local test_home fake_bin
+  test_home="$BATS_TEST_TMPDIR/orca-publication-home"
+  fake_bin="$BATS_TEST_TMPDIR/orca-publication-bin"
+  mkdir -p "$test_home/.local/share/orca-publication" "$test_home/.cache" "$fake_bin"
+  cp "$BATS_TEST_DIRNAME/../private_dot_local/share/orca-publication/server.py" \
+    "$BATS_TEST_DIRNAME/../private_dot_local/share/orca-publication/prepare.py" \
+    "$test_home/.local/share/orca-publication/"
+  if [[ -n "${UV_CACHE_DIR:-}" && -d "$UV_CACHE_DIR" ]]; then
+    ln -s "$UV_CACHE_DIR" "$test_home/.cache/uv"
+  fi
+  cat > "$fake_bin/uname" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${1:-}" == '-r' ]]; then
+  printf '%s\n' '6.18.0-microsoft-standard-WSL2'
+else
+  exec /usr/bin/uname "$@"
+fi
+EOF
+  chmod 700 "$fake_bin/uname"
+
+  run env HOME="$test_home" PATH="$fake_bin:$PATH" LANG=C.UTF-8 WSL_INTEROP=guard-only \
+    "$BATS_TEST_DIRNAME/../private_dot_local/bin/executable_orca-publication" \
+    --serve invalid-candidate-id
+
+  [ "$status" -eq 1 ]
+  assert_output --partial '公開候補の識別子が不正です。'
+  [[ "$output" != *'使用方法:'* ]]
+  [ ! -e "$test_home/.local/share/orca-publication/publication.sqlite3" ]
+}

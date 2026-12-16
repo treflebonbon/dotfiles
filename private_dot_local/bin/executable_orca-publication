@@ -38,4 +38,4 @@ exec env -i \
   LANG="${LANG:-C.UTF-8}" \
   WSL_INTEROP="$WSL_INTEROP" \
   WSL_DISTRO_NAME="${WSL_DISTRO_NAME:-}" \
-  uv run --script "$HOME/.local/share/orca-publication/server.py" -- "$@"
+  uv run --script "$HOME/.local/share/orca-publication/server.py" "$@"
