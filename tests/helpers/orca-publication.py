@@ -4,22 +4,26 @@
 # ///
 """Public HTTP acceptance checks for the fixed Orca publication candidate."""
 
-import importlib.util
 import base64
 import hashlib
+import importlib.util
 import json
 import os
-from pathlib import Path
 import secrets
 import sqlite3
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
+import time
 import unittest
+from contextlib import closing
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.error import HTTPError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from cryptography.hazmat.primitives import hashes
@@ -33,8 +37,11 @@ from fido2.webauthn import (
     AuthenticatorData,
 )
 
-
 ROOT = Path(__file__).resolve().parents[2]
+APP_DIR = ROOT / "private_dot_local/share/orca-publication"
+sys.path.insert(0, str(APP_DIR))
+import prepare
+
 SERVER_PATH = ROOT / "private_dot_local/share/orca-publication/server.py"
 SPEC = importlib.util.spec_from_file_location("orca_publication", SERVER_PATH)
 if SPEC is None or SPEC.loader is None:
@@ -137,6 +144,42 @@ class VirtualAuthenticator:
         }
 
 
+def make_candidate(conversation_id="conversation-720"):
+    candidate = {
+        "id": "",
+        "destination": service.CANDIDATE["destination"],
+        "repository": "treflebonbon/dotfiles",
+        "operation": "create",
+        "conversation_id": conversation_id,
+        "worktree_id": "a" * 64,
+        "branch": "feat/orca-publication-720",
+        "target": "main",
+        "target_head": "b" * 40,
+        "head": "c" * 40,
+        "history": [
+            {
+                "commit": "c" * 40,
+                "title": "feat: verify dynamic publication candidates",
+                "diff": "diff --git a/example b/example\n+approved content\n",
+            }
+        ],
+        "diff": "diff --git a/example b/example\n+approved content\n",
+        "pull_request": {
+            "title": "feat: verify dynamic publication candidates",
+            "body": "A candidate loaded from the trusted saved state.",
+        },
+        "existing_pull_request": {"state": "none"},
+        "verification": {
+            "status": "passed",
+            "head": "c" * 40,
+            "main": "b" * 40,
+            "policy": "d" * 64,
+        },
+    }
+    candidate["id"] = prepare.candidate_id(candidate)
+    return candidate
+
+
 class PublicationHttpTests(unittest.TestCase):
     def setUp(self):
         scratch = os.environ.get("BATS_TEST_TMPDIR", "/tmp/codex")
@@ -145,6 +188,7 @@ class PublicationHttpTests(unittest.TestCase):
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.base_url = f"http://localhost:{self.server.server_port}"
+        self.candidate_id = service.CANDIDATE["id"]
 
     def tearDown(self):
         self.server.shutdown()
@@ -221,7 +265,7 @@ class PublicationHttpTests(unittest.TestCase):
         approval = self.post_json(
             "/api/approvals/start",
             {
-                "candidate_id": "demo-0096",
+                "candidate_id": self.candidate_id,
                 "key_name": key_name,
                 "windows_user_hash": user_hash,
                 "windows_public_key_hash": hashlib.sha256(public_blob).hexdigest(),
@@ -493,6 +537,185 @@ class PublicationHttpTests(unittest.TestCase):
         extended = service.canonical_candidate(candidate)
         self.assertEqual(hashlib.sha256(extended).hexdigest(), service.candidate_fingerprint(candidate))
         self.assertNotEqual(service.candidate_fingerprint(candidate), service.candidate_fingerprint())
+
+    def test_saved_candidate_is_loaded_by_its_identifier(self):
+        candidate = {
+            "id": "",
+            "destination": service.CANDIDATE["destination"],
+            "repository": "treflebonbon/dotfiles",
+            "operation": "create",
+            "conversation_id": "conversation-720",
+            "worktree_id": "a" * 64,
+            "branch": "feat/orca-publication-720",
+            "target": "main",
+            "target_head": "b" * 40,
+            "head": "c" * 40,
+            "history": [
+                {
+                    "commit": "c" * 40,
+                    "title": "feat: verify dynamic publication candidates",
+                    "diff": "diff --git a/example b/example\n+approved content\n",
+                }
+            ],
+            "diff": "diff --git a/example b/example\n+approved content\n",
+            "pull_request": {
+                "title": "feat: verify dynamic publication candidates",
+                "body": "A candidate loaded from the trusted saved state.",
+            },
+            "existing_pull_request": {"state": "none"},
+            "verification": {
+                "status": "passed",
+                "head": "c" * 40,
+                "main": "b" * 40,
+                "policy": "d" * 64,
+            },
+        }
+        candidate["id"] = prepare.candidate_id(candidate)
+
+        scratch = os.environ.get("BATS_TEST_TMPDIR", "/tmp/codex")
+        with (
+            tempfile.TemporaryDirectory(prefix="publication-test.", dir=scratch) as state_dir,
+            tempfile.TemporaryDirectory(prefix="publication-candidates.", dir=scratch) as candidate_dir,
+        ):
+            prepare.store_candidate(candidate, Path(candidate_dir))
+            server = service.create_server(
+                Path(state_dir), candidate["id"], Path(candidate_dir)
+            )
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                base_url = f"http://localhost:{server.server_port}"
+                with urlopen(base_url + f"/api/candidates/{candidate['id']}", timeout=5) as response:
+                    result = json.load(response)
+                self.assertEqual(result["candidate"], candidate)
+                self.assertEqual(
+                    result["fingerprint"],
+                    hashlib.sha256(prepare.canonical_candidate(candidate)).hexdigest(),
+                )
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=5)
+
+    def configure_dynamic_candidate(self, candidate, candidate_state_home):
+        prepare.initialize_dummy_pull_requests(candidate_state_home)
+        prepare.store_candidate(candidate, candidate_state_home)
+        self.candidate_id = candidate["id"]
+        self.server.app.candidate_id = candidate["id"]
+        self.server.app.candidate_state_home = candidate_state_home
+        registration = {
+            "root": "/home/ubuntu/orca/workspaces/dotfiles/orca-publication-720"
+        }
+        return (
+            patch.object(prepare, "load_registration", return_value=registration),
+            patch.object(prepare, "prepare_for_conversation", return_value=candidate),
+        )
+
+    def test_link_approval_and_same_conversation_wait_receives_dummy_push_and_pr(self):
+        scratch = os.environ.get("BATS_TEST_TMPDIR", "/tmp/codex")
+        with tempfile.TemporaryDirectory(prefix="publication-candidate.", dir=scratch) as candidate_dir:
+            candidate_state_home = Path(candidate_dir)
+            candidate = make_candidate()
+            registration_check, candidate_refresh = self.configure_dynamic_candidate(
+                candidate, candidate_state_home
+            )
+            opened = threading.Event()
+
+            def record_launch(_origin, _candidate_id):
+                opened.set()
+
+            with registration_check, candidate_refresh, patch.object(
+                service, "launch_windows_app", side_effect=record_launch
+            ) as launch:
+                page = self.get_text(f"/open/{candidate['id']}")
+                self.assertIn("認証も送信も始まりません", page)
+                self.assertTrue(opened.wait(timeout=5))
+                launch.assert_called_once_with(self.server.origin, candidate["id"])
+                self.assertEqual(self.server.app.approvals, {})
+
+                pc_key, public_blob, user_hash, key_name, authenticator = self.register_test_device()
+                approval, _ = self.start_approval(pc_key, public_blob, user_hash, key_name)
+                options = self.get_json(f"/api/approvals/{approval['request_id']}/options")
+                sent = self.post_json(
+                    f"/api/approvals/{approval['request_id']}/complete",
+                    authenticator.authenticate(options, self.base_url),
+                )
+
+                self.assertEqual(sent["state"], "sent")
+                self.assertEqual(sent["result"]["push_count"], 1)
+                self.assertEqual(sent["result"]["pull_request_count"], 1)
+                query = urlencode(
+                    {"conversation_id": candidate["conversation_id"], "timeout": "0"}
+                )
+                waited = self.get_json(f"/api/results/{candidate['id']}/wait?{query}")
+                self.assertEqual(waited["state"], "sent")
+                self.assertEqual(waited["conversation_id"], candidate["conversation_id"])
+                self.assertTrue(waited["pull_request_id"].startswith("dummy-pull_request-"))
+                with closing(sqlite3.connect(self.server.app.receiver_db_path)) as connection:
+                    received = connection.execute(
+                        "SELECT operation, request_id, payload FROM receipts "
+                        "WHERE candidate_id = ? ORDER BY operation",
+                        (candidate["id"],),
+                    ).fetchall()
+                self.assertEqual(
+                    [row[0] for row in received], ["pull_request", "push"]
+                )
+                self.assertTrue(all(row[1] == approval["request_id"] for row in received))
+                received_payloads = {row[0]: json.loads(row[2]) for row in received}
+                self.assertEqual(received_payloads["push"]["history"], candidate["history"])
+                self.assertEqual(
+                    received_payloads["pull_request"]["body"],
+                    candidate["pull_request"]["body"],
+                )
+                self.assertEqual(
+                    received_payloads["pull_request"]["conversation_id"],
+                    candidate["conversation_id"],
+                )
+                dummy_pull_requests = prepare.load_dummy_pull_requests(
+                    candidate_state_home
+                )
+                self.assertEqual(len(dummy_pull_requests), 1)
+                self.assertEqual(dummy_pull_requests[0]["branch"], candidate["branch"])
+
+                other_conversation = urlencode(
+                    {"conversation_id": "other-conversation", "timeout": "0"}
+                )
+                try:
+                    self.get_json(
+                        f"/api/results/{candidate['id']}/wait?{other_conversation}"
+                    )
+                except HTTPError as error:
+                    try:
+                        self.assertEqual(error.code, 404)
+                    finally:
+                        error.close()
+                else:
+                    self.fail("result wait was available to a different conversation")
+
+    def test_same_conversation_wait_returns_cancelled_and_expired_states(self):
+        scratch = os.environ.get("BATS_TEST_TMPDIR", "/tmp/codex")
+        with tempfile.TemporaryDirectory(prefix="publication-candidate.", dir=scratch) as candidate_dir:
+            candidate_state_home = Path(candidate_dir)
+            candidate = make_candidate("conversation-720-cancel")
+            registration_check, candidate_refresh = self.configure_dynamic_candidate(
+                candidate, candidate_state_home
+            )
+            with registration_check, candidate_refresh:
+                pc_key, public_blob, user_hash, key_name, _ = self.register_test_device()
+                approval, _ = self.start_approval(pc_key, public_blob, user_hash, key_name)
+                self.post_json(f"/api/approvals/{approval['request_id']}/cancel", {})
+                query = urlencode(
+                    {"conversation_id": candidate["conversation_id"], "timeout": "0"}
+                )
+                cancelled = self.get_json(f"/api/results/{candidate['id']}/wait?{query}")
+                self.assertEqual(cancelled["state"], "cancelled")
+
+                approval, _ = self.start_approval(pc_key, public_blob, user_hash, key_name)
+                self.server.app.approvals[approval["request_id"]]["expires_at"] = (
+                    time.time() - 1
+                )
+                expired = self.get_json(f"/api/results/{candidate['id']}/wait?{query}")
+                self.assertEqual(expired["state"], "expired")
 
 
 if __name__ == "__main__":

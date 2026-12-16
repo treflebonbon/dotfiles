@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
-"""Prepare a fixed, non-sending Orca publication candidate from a chat request."""
+"""Prepare a verified Orca publication candidate for explicit local confirmation."""
 
 import ast
 import copy
-from contextlib import contextmanager
 import fcntl
 import hashlib
 import json
 import os
 import pwd
 import re
+import selectors
 import shutil
+import signal
 import stat
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
-
+from urllib.parse import quote
 
 REPOSITORY = "treflebonbon/dotfiles"
 ORIGIN = "https://github.com/treflebonbon/dotfiles.git"
@@ -348,6 +350,66 @@ def command_environment(home=None, *, git_home=False):
         "GIT_OPTIONAL_LOCKS": "0",
         "NIX_REMOTE": "daemon",
     }
+
+
+def start_candidate_service(candidate_id, root):
+    executable = shutil.which("uv", path=trusted_path())
+    if executable is None:
+        raise PreparationError("信頼済み uv を起動できません")
+    environment = command_environment()
+    for name in ("WSL_INTEROP", "WSL_DISTRO_NAME"):
+        if name in os.environ:
+            environment[name] = os.environ[name]
+    try:
+        process = subprocess.Popen(
+            [
+                executable,
+                "run",
+                "--script",
+                str(Path(__file__).with_name("server.py")),
+                "--",
+                "--serve",
+                candidate_id,
+            ],
+            cwd=root,
+            env=environment,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            start_new_session=True,
+        )
+    except OSError as error:
+        raise PreparationError("候補確認サービスを起動できません") from error
+
+    started = False
+    try:
+        with selectors.DefaultSelector() as selector:
+            selector.register(process.stdout, selectors.EVENT_READ)
+            if not selector.select(timeout=45):
+                raise PreparationError("候補確認サービスの起動が時間切れです")
+            line = process.stdout.readline()
+        response = json.loads(line)
+        origin = response.get("origin") if isinstance(response, dict) else None
+        if (
+            response.get("candidate_id") != candidate_id
+            or not isinstance(origin, str)
+            or not re.fullmatch(r"http://localhost:[1-9][0-9]{0,4}", origin)
+            or process.poll() is not None
+        ):
+            raise PreparationError("候補確認サービスの起動結果が不正です")
+        started = True
+        return origin
+    except (OSError, ValueError, json.JSONDecodeError, AttributeError) as error:
+        raise PreparationError("候補確認サービスの起動結果を読めません") from error
+    finally:
+        process.stdout.close()
+        if not started and process.poll() is None:
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+                process.wait(timeout=5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
 
 
 def git(root, *arguments):
@@ -871,7 +933,7 @@ def prepare_for_conversation(event, registration, state_home):
     return candidate
 
 
-def handle_prompt(event, *, wsl2=None, state_dir=None):
+def handle_prompt(event, *, wsl2=None, state_dir=None, listener_start=None):
     if not isinstance(event, dict) or event.get("hook_event_name") != "UserPromptSubmit":
         return None
     operation = request_operation(event.get("prompt"))
@@ -903,14 +965,28 @@ def handle_prompt(event, *, wsl2=None, state_dir=None):
         if registration["root"] != str(Path(event["cwd"]).resolve(strict=True)):
             return None
         candidate = prepare_for_conversation(event, registration, directory)
+        origin = (listener_start or start_candidate_service)(
+            candidate["id"], registration["root"]
+        )
     except PreparationError as error:
         return hook_context(f"候補準備を停止しました。理由: {error}")
     except (OSError, subprocess.SubprocessError, ValueError, KeyError):
         return hook_context("候補準備中に状態を確認できず停止しました。")
+    wait_query = (
+        f"conversation_id={quote(candidate['conversation_id'], safe='')}"
+        "&timeout=30"
+    )
+    wait_url = f"{origin}/api/results/{candidate['id']}/wait?{wait_query}"
+    wait_command = f"curl --fail --silent --show-error --max-time 35 '{wait_url}'"
     return hook_context(
         f"候補準備完了。候補 ID: {candidate['id']}。"
         f"ブランチ: {candidate['branch']}。HEAD: {candidate['head']}。"
-        "ダミー候補を保存しました。認証・送信は実行していません。"
+        f"本人確認リンク: {origin}/open/{candidate['id']}。"
+        "リンクを開くと Windows の確認アプリだけが起動し、認証も送信も始まりません。"
+        "本人が表示内容を確認して明示的に確定し、パスキー認証が成功した場合だけ、"
+        "WSL2 内のローカル・ダミー受信先へ push と PR 作成を各1件送ります。"
+        "GitHub には書き込みません。結果を返すときは、元の会話で次の読み取り専用 GET を実行してください: "
+        f"{wait_command}。pending の場合は同じ URL を必要に応じて再照会します。"
     )
 
 

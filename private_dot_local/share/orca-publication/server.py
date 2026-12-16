@@ -2,15 +2,12 @@
 # requires-python = ">=3.11"
 # dependencies = ["fido2==2.3.0", "cryptography>=40,<50"]
 # ///
-"""WSL2 localhost service for the fixed, non-sending publication candidate."""
+"""WSL2 localhost service for candidate confirmation and dummy delivery."""
 
 import base64
 import hashlib
-from contextlib import closing
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
-from pathlib import Path
 import re
 import secrets
 import shutil
@@ -19,8 +16,12 @@ import subprocess
 import sys
 import threading
 import time
-from urllib.parse import urlsplit
+from contextlib import closing
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
+import prepare as publication_prepare
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -35,7 +36,6 @@ from fido2.webauthn import (
     ResidentKeyRequirement,
     UserVerificationRequirement,
 )
-
 
 CNG_BLOB_HEADER = b"ECS1\x20\x00\x00\x00"
 KEY_NAME = "OrcaPublicationTest714717724"
@@ -115,6 +115,12 @@ def secure_state_dir(path):
         raise ValueError("publication state directory must be private and user-owned")
 
     db_path = path / "publication.sqlite3"
+    for database in (db_path, path / "dummy-receiver.sqlite3"):
+        secure_database_file(database)
+    return db_path
+
+
+def secure_database_file(db_path):
     flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0)
     try:
         descriptor = os.open(db_path, flags, 0o600)
@@ -129,7 +135,6 @@ def secure_state_dir(path):
             raise ValueError("publication state file must be private and user-owned")
     else:
         os.close(descriptor)
-    return db_path
 
 
 def test_session_dir(path):
@@ -158,6 +163,10 @@ def test_session_dir(path):
         "publication.sqlite3-journal",
         "publication.sqlite3-shm",
         "publication.sqlite3-wal",
+        "dummy-receiver.sqlite3",
+        "dummy-receiver.sqlite3-journal",
+        "dummy-receiver.sqlite3-shm",
+        "dummy-receiver.sqlite3-wal",
     }
     for entry in path.iterdir():
         metadata = entry.lstat()
@@ -200,12 +209,22 @@ def verify_windows_signature(public_blob, signature, message):
 
 
 class PublicationService:
-    def __init__(self, db_path, origin):
+    def __init__(self, db_path, origin, candidate_id=None, candidate_state_home=None):
         self.db_path = db_path
         self.origin = origin
+        self.candidate_id = candidate_id
+        self.candidate_state_home = (
+            Path(candidate_state_home)
+            if candidate_state_home is not None
+            else publication_prepare.state_home()
+        )
+        self.receiver_db_path = Path(db_path).with_name("dummy-receiver.sqlite3")
         self.lock = threading.RLock()
         self.registrations = {}
         self.approvals = {}
+        self.client_running = False
+        self.client_state = "not_opened"
+        self.changed = threading.Condition(self.lock)
         with closing(self.connect()) as connection:
             with connection:
                 connection.execute("PRAGMA journal_mode=DELETE")
@@ -217,6 +236,19 @@ class PublicationService:
                         windows_user_hash TEXT NOT NULL,
                         windows_public_key BLOB NOT NULL,
                         credential_data BLOB NOT NULL
+                    )"""
+                )
+        with closing(sqlite3.connect(self.receiver_db_path, timeout=5)) as connection:
+            with connection:
+                connection.execute(
+                    """CREATE TABLE IF NOT EXISTS receipts (
+                        candidate_id TEXT NOT NULL,
+                        operation TEXT NOT NULL,
+                        request_id TEXT NOT NULL,
+                        receipt_id TEXT NOT NULL UNIQUE,
+                        payload TEXT NOT NULL,
+                        received_at INTEGER NOT NULL,
+                        PRIMARY KEY (candidate_id, operation)
                     )"""
                 )
 
@@ -264,13 +296,159 @@ class PublicationService:
             ).hexdigest(),
         }
 
+    def candidate(self, candidate_id=None):
+        candidate_id = self.candidate_id if candidate_id is None else candidate_id
+        if self.candidate_id is None:
+            return CANDIDATE
+        if candidate_id != self.candidate_id:
+            raise HttpFailure(404, "candidate not found")
+        try:
+            candidate = publication_prepare.load_candidate(
+                candidate_id, self.candidate_state_home
+            )
+        except (OSError, publication_prepare.PreparationError):
+            raise HttpFailure(404, "candidate not found") from None
+        if candidate is None:
+            raise HttpFailure(404, "candidate not found")
+        return candidate
+
+    def current_candidate(self, candidate_id=None):
+        candidate = self.candidate(candidate_id)
+        if self.candidate_id is None:
+            return candidate
+        try:
+            registration = publication_prepare.load_registration(
+                self.candidate_state_home
+            )
+            if registration is None:
+                raise HttpFailure(409, "worktree registration is missing")
+            current = publication_prepare.prepare_for_conversation(
+                {
+                    "cwd": registration["root"],
+                    "session_id": candidate["conversation_id"],
+                },
+                registration,
+                self.candidate_state_home,
+            )
+        except HttpFailure:
+            raise
+        except (OSError, KeyError, ValueError, publication_prepare.PreparationError):
+            raise HttpFailure(409, "current candidate could not be verified") from None
+        if current["id"] != candidate["id"]:
+            raise HttpFailure(409, "candidate changed; prepare a new candidate")
+        return current
+
+    def candidate_result(self, candidate_id=None):
+        candidate = self.candidate(candidate_id)
+        with closing(
+            sqlite3.connect(
+                f"{self.receiver_db_path.as_uri()}?mode=ro", uri=True, timeout=5
+            )
+        ) as connection:
+            rows = connection.execute(
+                """SELECT operation, receipt_id
+                   FROM receipts WHERE candidate_id = ? ORDER BY operation""",
+                (candidate["id"],),
+            ).fetchall()
+        receipts = {row[0]: row[1] for row in rows}
+        if set(receipts) == {"push", "pull_request"}:
+            state = "sent"
+        elif receipts:
+            state = "partial"
+        else:
+            state = self.client_state
+            with self.lock:
+                candidate_approvals = [
+                    approval
+                    for approval in self.approvals.values()
+                    if approval["candidate_id"] == candidate["id"]
+                ]
+                if candidate_approvals:
+                    latest = candidate_approvals[-1]
+                    latest_state = latest["state"]
+                    if (
+                        latest_state in ("awaiting_pc_proof", "awaiting_passkey", "confirmed")
+                        and time.time() >= latest["expires_at"]
+                    ):
+                        latest_state = "expired"
+                    state = {
+                        "awaiting_pc_proof": "awaiting_windows_proof",
+                        "awaiting_passkey": "awaiting_passkey",
+                        "confirmed": "confirmed",
+                        "cancelled": "cancelled",
+                        "expired": "expired",
+                        "rejected": "failed",
+                        "failed": "failed",
+                    }.get(latest_state, state)
+        return {
+            "state": state,
+            "candidate_id": candidate["id"],
+            "conversation_id": candidate.get("conversation_id"),
+            "destination": candidate["destination"],
+            "push_count": len([row for row in rows if row[0] == "push"]),
+            "pull_request_count": len(
+                [row for row in rows if row[0] == "pull_request"]
+            ),
+            "pull_request_id": receipts.get("pull_request"),
+        }
+
+    def wait_for_result(self, candidate_id, conversation_id, timeout):
+        candidate = self.candidate(candidate_id)
+        if conversation_id != candidate["conversation_id"]:
+            raise HttpFailure(404, "result not found")
+        deadline = time.monotonic() + timeout
+        with self.changed:
+            while True:
+                result = self.candidate_result(candidate_id)
+                if result["state"] in ("sent", "partial", "cancelled", "expired", "failed"):
+                    return result
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return {**result, "state": "pending"}
+                self.changed.wait(remaining)
+
+    def open_candidate(self, candidate_id):
+        candidate = self.candidate(candidate_id)
+        with self.changed:
+            if self.client_running:
+                raise HttpFailure(409, "candidate confirmation is already open")
+            if self.candidate_result(candidate["id"])["state"] in ("sent", "partial"):
+                raise HttpFailure(409, "candidate was already sent")
+            self.client_running = True
+            self.client_state = "awaiting_confirmation"
+            self.changed.notify_all()
+
+        def run_client():
+            try:
+                launch_windows_app(self.origin, candidate["id"])
+            except (OSError, subprocess.SubprocessError, RuntimeError):
+                with self.changed:
+                    if self.client_state == "awaiting_confirmation":
+                        self.client_state = "failed"
+                    self.client_running = False
+                    self.changed.notify_all()
+                return
+            with self.changed:
+                if self.client_state == "awaiting_confirmation":
+                    self.client_state = "cancelled"
+                self.client_running = False
+                self.changed.notify_all()
+
+        threading.Thread(target=run_client, daemon=True).start()
+        return {"state": "opened", "candidate_id": candidate["id"]}
+
     def get(self, path):
-        if path == f"/api/candidates/{CANDIDATE['id']}":
+        match = re.fullmatch(r"/api/candidates/([0-9a-f]{64})", path)
+        if match or (self.candidate_id is None and path == f"/api/candidates/{CANDIDATE['id']}"):
+            candidate = self.candidate(match[1] if match else None)
             return {
-                "candidate": CANDIDATE,
-                "canonical_candidate": canonical_candidate().decode("utf-8"),
-                "fingerprint": candidate_fingerprint(),
+                "candidate": candidate,
+                "canonical_candidate": canonical_candidate(candidate).decode("utf-8"),
+                "fingerprint": candidate_fingerprint(candidate),
             }
+        match = re.fullmatch(r"/api/results/([0-9a-f]{64})", path)
+        if match or (self.candidate_id is None and path == f"/api/results/{CANDIDATE['id']}"):
+            return self.candidate_result(match[1] if match else None)
         if path == "/api/registration/status":
             return self.registration_status()
         match = re.fullmatch(r"/api/registration/([A-Za-z0-9_-]{16,64})", path)
@@ -473,10 +651,14 @@ class PublicationService:
             "windows_user_hash",
             "windows_public_key_hash",
         }
-        if set(data) != expected or data["candidate_id"] != CANDIDATE["id"]:
+        expected_candidate_id = self.candidate_id or CANDIDATE["id"]
+        if set(data) != expected or data["candidate_id"] != expected_candidate_id:
             raise HttpFailure(400, "invalid candidate request")
         if not re.fullmatch(r"[0-9a-f]{64}", data["windows_user_hash"]):
             raise HttpFailure(400, "invalid Windows identity")
+        candidate = self.current_candidate(data["candidate_id"])
+        if self.candidate_result(candidate["id"])["state"] in ("sent", "partial"):
+            raise HttpFailure(409, "candidate was already sent")
         registration = self.registration()
         if (
             registration is None
@@ -490,7 +672,7 @@ class PublicationService:
         request_id = secrets.token_urlsafe(24)
         issued_at = int(time.time())
         expires_at = issued_at + APPROVAL_TTL
-        fingerprint = candidate_fingerprint()
+        fingerprint = candidate_fingerprint(candidate)
         verifier = self.fido_server()
         options, fido_state = verifier.authenticate_begin(
             [registration["credential"]],
@@ -500,14 +682,18 @@ class PublicationService:
         challenge = fido_state["challenge"]
         pc_id = hashlib.sha256(registration["windows_public_key"]).hexdigest()
         nonce = secrets.token_hex(32)
+        conversation_id = candidate.get("conversation_id", "demo-chat-0096")
+        worktree_id = candidate.get("worktree_id", "demo-task-0096")
         message = (
-            f"orca-approval-v1|{request_id}|{CANDIDATE['id']}|{fingerprint}|"
+            f"orca-approval-v1|{request_id}|{candidate['id']}|{fingerprint}|"
             f"{registration['registration_id']}|{registration['windows_user_hash']}|"
-            f"{pc_id}|demo-chat-0096|demo-task-0096|{issued_at}|{expires_at}|"
+            f"{pc_id}|{conversation_id}|{worktree_id}|"
+            f"{issued_at}|{expires_at}|"
             f"{challenge}|{nonce}"
         )
         with self.lock:
             self.approvals[request_id] = {
+                "candidate_id": candidate["id"],
                 "state": "awaiting_pc_proof",
                 "registration_id": registration["registration_id"],
                 "windows_user_hash": registration["windows_user_hash"],
@@ -522,6 +708,7 @@ class PublicationService:
                 "fido_state": fido_state,
                 "options": dict(options),
             }
+            self.changed.notify_all()
         return {
             "request_id": request_id,
             "signature_message": message,
@@ -540,12 +727,17 @@ class PublicationService:
                 approval["state"] = "expired"
                 raise HttpFailure(410, "approval expired")
             current = self.registration()
+            try:
+                candidate = self.current_candidate(approval["candidate_id"])
+            except HttpFailure:
+                approval["state"] = "rejected"
+                raise
             if (
                 current is None
                 or current["registration_id"] != approval["registration_id"]
                 or current["windows_user_hash"] != approval["windows_user_hash"]
                 or current["windows_public_key"] != approval["windows_public_key"]
-                or candidate_fingerprint() != approval["fingerprint"]
+                or candidate_fingerprint(candidate) != approval["fingerprint"]
             ):
                 approval["state"] = "rejected"
                 raise HttpFailure(403, "approval registration or candidate changed")
@@ -561,6 +753,7 @@ class PublicationService:
                 raise HttpFailure(403, "Windows key proof rejected") from None
             approval["windows_signature"] = signature
             approval["state"] = "awaiting_passkey"
+            self.changed.notify_all()
         return {"authorization_url": f"/authorize/{request_id}"}
 
     def approval_options(self, request_id):
@@ -582,12 +775,17 @@ class PublicationService:
                 approval["state"] = "expired"
                 raise HttpFailure(410, "approval expired")
             current = self.registration()
+            try:
+                candidate = self.current_candidate(approval["candidate_id"])
+            except HttpFailure:
+                approval["state"] = "rejected"
+                raise
             if (
                 current is None
                 or current["registration_id"] != approval["registration_id"]
                 or current["windows_user_hash"] != approval["windows_user_hash"]
                 or current["windows_public_key"] != approval["windows_public_key"]
-                or candidate_fingerprint() != approval["fingerprint"]
+                or candidate_fingerprint(candidate) != approval["fingerprint"]
             ):
                 approval["state"] = "rejected"
                 raise HttpFailure(403, "approval registration or candidate changed")
@@ -606,19 +804,158 @@ class PublicationService:
             except (InvalidSignature, TypeError, ValueError, KeyError):
                 approval["state"] = "rejected"
                 raise HttpFailure(403, "Windows or passkey verification rejected") from None
-            approval["state"] = "confirmed"
             approval["confirmed_at"] = int(time.time())
-        return {"state": "confirmed", "request_id": request_id, "sent": False}
+            approval["state"] = "confirmed"
+            if self.candidate_id is None:
+                self.changed.notify_all()
+                return {"state": "confirmed", "request_id": request_id, "sent": False}
+            try:
+                result = self.send_candidate(request_id, approval)
+            except HttpFailure:
+                receipts = self.candidate_result(approval["candidate_id"])
+                approval["state"] = (
+                    "partial"
+                    if receipts["push_count"] or receipts["pull_request_count"]
+                    else "failed"
+                )
+                self.changed.notify_all()
+                raise
+            approval["state"] = "sent"
+            approval["result"] = result
+            self.client_state = "sent"
+            self.changed.notify_all()
+        return {"state": "sent", "request_id": request_id, "sent": True, "result": result}
+
+    def assert_send_allowed(self, approval):
+        if approval["state"] != "confirmed":
+            raise HttpFailure(409, "publication approval is not confirmed")
+        if time.time() >= approval["expires_at"]:
+            approval["state"] = "expired"
+            raise HttpFailure(410, "publication approval expired")
+        registration = self.registration()
+        try:
+            candidate = self.current_candidate(approval["candidate_id"])
+        except HttpFailure:
+            approval["state"] = "rejected"
+            raise
+        if (
+            registration is None
+            or registration["registration_id"] != approval["registration_id"]
+            or registration["windows_user_hash"] != approval["windows_user_hash"]
+            or registration["windows_public_key"] != approval["windows_public_key"]
+            or candidate_fingerprint(candidate) != approval["fingerprint"]
+        ):
+            approval["state"] = "rejected"
+            raise HttpFailure(403, "publication approval or candidate changed")
+        return candidate
+
+    def receive_dummy_operation(self, request_id, approval, candidate, operation, payload):
+        receipt_id = f"dummy-{operation}-{candidate['id'][:12]}"
+        record = {
+            **payload,
+            "request_id": request_id,
+            "registration_id": approval["registration_id"],
+            "conversation_id": candidate["conversation_id"],
+            "worktree_id": candidate["worktree_id"],
+            "confirmed_at": approval["confirmed_at"],
+            "expires_at": approval["expires_at"],
+        }
+        encoded = json.dumps(
+            record, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        )
+        if operation == "pull_request":
+            with publication_prepare.dummy_pull_request_transaction(
+                self.candidate_state_home
+            ) as pull_requests:
+                if any(
+                    item["branch"] == candidate["branch"]
+                    and item["target"] == candidate["target"]
+                    for item in pull_requests
+                ):
+                    raise HttpFailure(409, "dummy pull request already exists")
+                pull_requests.append(
+                    {
+                        "id": receipt_id,
+                        "branch": candidate["branch"],
+                        "target": candidate["target"],
+                        "state": "open",
+                        "head": candidate["head"],
+                        "pull_request": candidate["pull_request"],
+                    }
+                )
+
+        with closing(sqlite3.connect(self.receiver_db_path, timeout=5)) as connection:
+            try:
+                with connection:
+                    connection.execute(
+                        """INSERT INTO receipts
+                       (candidate_id, operation, request_id, receipt_id, payload, received_at)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                        (
+                            candidate["id"],
+                            operation,
+                            request_id,
+                            receipt_id,
+                            encoded,
+                            int(time.time()),
+                        ),
+                    )
+            except sqlite3.IntegrityError:
+                raise HttpFailure(409, "dummy receiver already accepted this operation") from None
+
+    def send_candidate(self, request_id, approval):
+        candidate = self.assert_send_allowed(approval)
+        self.receive_dummy_operation(
+            request_id,
+            approval,
+            candidate,
+            "push",
+            {
+                "repository": candidate["repository"],
+                "branch": candidate["branch"],
+                "target": candidate["target"],
+                "head": candidate["head"],
+                "history": candidate["history"],
+            },
+        )
+        candidate = self.assert_send_allowed(approval)
+        self.receive_dummy_operation(
+            request_id,
+            approval,
+            candidate,
+            "pull_request",
+            {
+                "repository": candidate["repository"],
+                "branch": candidate["branch"],
+                "target": candidate["target"],
+                "head": candidate["head"],
+                "title": candidate["pull_request"]["title"],
+                "body": candidate["pull_request"]["body"],
+            },
+        )
+        return self.candidate_result(candidate["id"])
 
     def approval_status(self, request_id):
         with self.lock:
             approval = self.approvals.get(request_id)
             if approval is None:
                 raise HttpFailure(404, "approval request not found")
+            state = approval["state"]
+            if (
+                state in ("awaiting_pc_proof", "awaiting_passkey", "confirmed")
+                and time.time() >= approval["expires_at"]
+            ):
+                state = "expired"
             return {
-                "state": approval["state"],
+                "state": state,
                 "request_id": request_id,
-                "sent": False,
+                "sent": state == "sent",
+                "result": approval.get("result")
+                or (
+                    self.candidate_result(approval["candidate_id"])
+                    if state == "partial"
+                    else None
+                ),
             }
 
     def approval_cancel(self, request_id):
@@ -633,6 +970,8 @@ class PublicationService:
             approval["windows_signature"] = None
             approval["options"] = None
             approval["fido_state"] = None
+            self.client_state = "cancelled"
+            self.changed.notify_all()
             return {"state": "cancelled", "sent": False}
 
 
@@ -682,6 +1021,40 @@ class PublicationHandler(BaseHTTPRequestHandler):
                 self.server.app.approval_options(match[1])
                 return self.send_value(
                     200, authorization_page(match[1]).encode(), "text/html; charset=utf-8"
+                )
+            match = re.fullmatch(r"/open/([0-9a-f]{64})", path)
+            if match:
+                self.server.app.open_candidate(match[1])
+                return self.send_value(
+                    200,
+                    (
+                        "<!doctype html><html lang=\"ja\"><meta charset=\"utf-8\">"
+                        "<title>Orca 公開候補</title><p>確認アプリを起動しました。"
+                        "このリンクだけでは認証も送信も始まりません。</p>"
+                    ).encode(),
+                    "text/html; charset=utf-8",
+                )
+            match = re.fullmatch(r"/api/results/([0-9a-f]{64})/wait", path)
+            if match:
+                try:
+                    query = parse_qs(urlsplit(self.path).query, strict_parsing=True)
+                except ValueError:
+                    raise HttpFailure(400, "invalid result wait request") from None
+                if set(query) != {"conversation_id", "timeout"} or any(
+                    len(values) != 1 for values in query.values()
+                ):
+                    raise HttpFailure(400, "invalid result wait request")
+                try:
+                    timeout = int(query["timeout"][0])
+                except ValueError:
+                    raise HttpFailure(400, "invalid result wait timeout") from None
+                if not 0 <= timeout <= 30:
+                    raise HttpFailure(400, "result wait timeout is out of range")
+                return self.send_value(
+                    200,
+                    self.server.app.wait_for_result(
+                        match[1], query["conversation_id"][0], timeout
+                    ),
                 )
             return self.send_value(200, self.server.app.get(path))
         except HttpFailure as error:
@@ -757,7 +1130,7 @@ def authorization_page(request_id):
 <title>パスキー本人確認 · Orca</title>
 <style>body{{max-width:42rem;margin:6vh auto;padding:0 1rem;font:17px/1.6 system-ui;color:#1a293c}}button{{font:inherit;padding:.7rem 1rem;margin:.3rem}}output{{display:block;margin:1rem 0;white-space:pre-wrap}}</style>
 <h1>パスキーで本人確認</h1>
-<p>Windows アプリで確認した固定候補を WSL2 側で照合します。候補の差分と本文は認証器へ渡しません。送信は行いません。</p>
+<p>Windows アプリで確認した候補を WSL2 側で照合します。候補の差分と本文は認証器へ渡しません。本人確認が成功した場合だけ、ローカルのダミー受信先へ送ります。GitHub には書き込みません。</p>
 <button id="authenticate">本人確認を開始</button>
 <button id="cancel">中止</button>
 <output id="status" aria-live="polite">「本人確認を開始」を押すまで認証器は起動しません。</output>
@@ -778,27 +1151,62 @@ document.getElementById('authenticate').onclick = async () => {{
     publicKey.hints = ['hybrid'];
     const credential = await navigator.credentials.get({{publicKey}});
     const result = await post('/api/approvals/' + requestId + '/complete', credential.toJSON());
-    status.textContent = result.state === 'confirmed' ? '本人確認が完了しました。候補の送信は行っていません。' : '確認結果を照会してください。';
+    status.textContent = result.state === 'sent' ? '本人確認とダミー送信が完了しました。GitHub には書き込んでいません。' : '確認結果を照会してください。';
   }} catch (_) {{
-    try {{ await post('/api/approvals/' + requestId + '/cancel', {{}}); }} catch (_) {{}}
-    status.textContent = '本人確認を中止しました。候補は確定していません。';
+    try {{
+      const result = await fetch('/api/approvals/' + requestId, {{cache:'no-store'}}).then(r => r.json());
+      if (result.state === 'sent') {{ status.textContent = '本人確認とダミー送信が完了しました。GitHub には書き込んでいません。'; return; }}
+      try {{ await post('/api/approvals/' + requestId + '/cancel', {{}}); }} catch (_) {{}}
+      status.textContent = '本人確認を中止しました（' + result.state + '）。状態は Windows アプリで確認してください。';
+    }} catch (_) {{ status.textContent = '本人確認を完了できません。Windows アプリで状態を確認してください。'; }}
   }}
 }};
 document.getElementById('cancel').onclick = async () => {{
   try {{ await post('/api/approvals/' + requestId + '/cancel', {{}}); }} catch (_) {{}}
-  status.textContent = '本人確認を中止しました。候補は確定していません。';
+  status.textContent = '本人確認を中止しました。候補は送信されていません。';
 }};
 </script></html>"""
 
 
-def create_server(state_dir):
+def create_server(state_dir, candidate_id=None, candidate_state_home=None):
     db_path = secure_state_dir(state_dir)
     server = ThreadingHTTPServer(("127.0.0.1", 0), PublicationHandler)
     server.daemon_threads = True
     server.origin = f"http://localhost:{server.server_port}"
     server.host_header = f"localhost:{server.server_port}"
-    server.app = PublicationService(db_path, server.origin)
+    server.app = PublicationService(
+        db_path, server.origin, candidate_id, candidate_state_home
+    )
     return server
+
+
+def serve_candidate(candidate_id):
+    if "microsoft" not in os.uname().release.lower() or not os.environ.get("WSL_INTEROP"):
+        raise SystemExit("このコマンドは WSL2 の Orca からのみ起動できます。")
+    state_home = publication_prepare.state_home()
+    server = create_server(state_home, candidate_id, state_home)
+    try:
+        candidate = server.app.candidate(candidate_id)
+        if candidate.get("operation") != "create":
+            raise HttpFailure(409, "candidate operation is not supported")
+    except HttpFailure as error:
+        server.server_close()
+        raise SystemExit(error.message) from None
+    print(
+        json.dumps(
+            {"candidate_id": candidate_id, "origin": server.origin},
+            separators=(",", ":"),
+        ),
+        flush=True,
+    )
+    os.close(sys.stdout.fileno())
+    expiry = threading.Timer(1800, server.shutdown)
+    expiry.daemon = True
+    expiry.start()
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
 
 
 def windows_path(path):
@@ -876,8 +1284,16 @@ exit $process.ExitCode
 
 def main(arguments=None):
     arguments = sys.argv[1:] if arguments is None else arguments
+    if len(arguments) == 2 and arguments[0] == "--serve":
+        if not re.fullmatch(r"[0-9a-f]{64}", arguments[1]):
+            raise SystemExit("公開候補の識別子が不正です。")
+        serve_candidate(arguments[1])
+        return 0
     if len(arguments) != 2 or arguments[0] != "--test-session":
-        raise SystemExit("使用方法: orca-publication --test-session /tmp/codex/orca-publication-test.XXXXXX")
+        raise SystemExit(
+            "使用方法: orca-publication --serve <candidate-id> | "
+            "--test-session /tmp/codex/orca-publication-test.XXXXXX"
+        )
     if "microsoft" not in os.uname().release.lower():
         raise SystemExit("このコマンドは WSL2 専用です。")
     try:

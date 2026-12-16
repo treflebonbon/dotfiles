@@ -2,11 +2,10 @@
 import importlib.util
 import json
 import os
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
-
 
 SCRIPT = Path(__file__).parents[2] / "private_dot_local/share/orca-publication/prepare.py"
 SPEC = importlib.util.spec_from_file_location("orca_publication_prepare", SCRIPT)
@@ -194,6 +193,47 @@ class PublicationRequestTest(unittest.TestCase):
             "orca-publication --register-worktree",
             response["hookSpecificOutput"]["additionalContext"],
         )
+
+    def test_successful_prompt_returns_link_and_read_only_same_conversation_wait(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary) / "home"
+            worktree = home / "orca/workspaces/dotfiles/topic"
+            worktree.mkdir(parents=True)
+            registration = {"root": str(worktree)}
+            candidate = {
+                "id": "a" * 64,
+                "conversation_id": "session-720",
+                "branch": "feat/orca-publication-720",
+                "head": "c" * 40,
+            }
+            with (
+                patch.object(prepare, "actual_home", return_value=home),
+                patch.object(prepare, "is_dedicated_worktree_root", return_value=True),
+                patch.object(prepare, "load_registration", return_value=registration),
+                patch.object(prepare, "prepare_for_conversation", return_value=candidate),
+                patch.object(
+                    prepare, "start_candidate_service", return_value="http://localhost:43210"
+                ) as start_service,
+            ):
+                response = prepare.handle_prompt(
+                    {
+                        "hook_event_name": "UserPromptSubmit",
+                        "prompt": "PR作成",
+                        "session_id": candidate["conversation_id"],
+                        "turn_id": "turn-720",
+                        "cwd": str(worktree),
+                    },
+                    wsl2=True,
+                    state_dir=Path(temporary) / "state",
+                )
+
+        context = response["hookSpecificOutput"]["additionalContext"]
+        start_service.assert_called_once_with(candidate["id"], registration["root"])
+        self.assertIn(f"http://localhost:43210/open/{candidate['id']}", context)
+        self.assertIn("認証も送信も始まりません", context)
+        self.assertIn(f"/api/results/{candidate['id']}/wait?", context)
+        self.assertIn("conversation_id=session-720", context)
+        self.assertIn("curl --fail --silent --show-error", context)
 
     def test_exact_request_in_another_repository_has_no_hook_output(self):
         with tempfile.TemporaryDirectory() as temporary:

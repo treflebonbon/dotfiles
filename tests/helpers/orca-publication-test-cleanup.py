@@ -4,13 +4,12 @@
 import base64
 import hashlib
 import os
-from pathlib import Path
 import re
 import shutil
 import sqlite3
 import subprocess
 import sys
-
+from pathlib import Path
 
 KEY_NAME = "OrcaPublicationTest714717724"
 TEST_SESSION_ROOT = Path("/tmp/codex")
@@ -20,6 +19,10 @@ SQLITE_FILES = {
     "publication.sqlite3-journal",
     "publication.sqlite3-shm",
     "publication.sqlite3-wal",
+    "dummy-receiver.sqlite3",
+    "dummy-receiver.sqlite3-journal",
+    "dummy-receiver.sqlite3-shm",
+    "dummy-receiver.sqlite3-wal",
 }
 
 

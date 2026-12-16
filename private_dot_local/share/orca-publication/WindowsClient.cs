@@ -16,11 +16,11 @@ namespace OrcaPublication
     public sealed class PublicationForm : Form
     {
         private const string KeyName = "OrcaPublicationTest714717724";
-        private const string CandidateId = "demo-0096";
         private const string KeyUserHashPrefix = "orca-publication-user-v1|";
         private static readonly CngProvider PlatformProvider = new CngProvider("Microsoft Platform Crypto Provider");
 
         private readonly string origin;
+        private readonly string candidateId;
         private readonly string peerExecutable;
         private readonly JavaScriptSerializer json;
         private readonly Label stateLabel;
@@ -42,12 +42,15 @@ namespace OrcaPublication
         private bool busy;
         private bool createdKeyForRegistration;
         private bool approvalConfirmed;
+        private bool partialSend;
+        private bool sendEnabled;
         private byte[] windowsKeyAuthorization;
         private byte[] registeredPublicBlob;
 
         public PublicationForm(string serviceOrigin, string candidateId, string peerPath)
         {
             origin = serviceOrigin.TrimEnd('/');
+            this.candidateId = candidateId;
             peerExecutable = peerPath;
             json = new JavaScriptSerializer { MaxJsonLength = 2 * 1024 * 1024 };
             Text = "Orca 公開候補の本人確認";
@@ -72,7 +75,7 @@ namespace OrcaPublication
                 AutoSize = true,
                 Dock = DockStyle.Fill,
                 Font = new Font(Font, FontStyle.Bold),
-                Text = "送信されない固定の公開候補です。全項目を確認してから操作してください。",
+                Text = "本人が確認して確定した場合だけ、ローカルのダミー受信先へ送る候補です。",
                 Padding = new Padding(0, 0, 0, 10),
             };
             layout.Controls.Add(heading, 0, 0);
@@ -105,7 +108,7 @@ namespace OrcaPublication
                 FlowDirection = FlowDirection.LeftToRight,
             };
             registerButton = new Button { AutoSize = true, Enabled = false, Text = "この Windows 利用者を登録" };
-            approveButton = new Button { AutoSize = true, Enabled = false, Text = "候補を確認して本人確認" };
+            approveButton = new Button { AutoSize = true, Enabled = false, Text = "候補を確認" };
             signatureBoundaryButton = new Button { AutoSize = true, Enabled = false, Text = "別アプリの署名を試す" };
             cancelButton = new Button { AutoSize = true, Text = "中止", Enabled = false };
             buttons.Controls.Add(registerButton);
@@ -172,14 +175,14 @@ namespace OrcaPublication
 
         private async Task LoadCandidateAsync(string candidateId)
         {
-            if (candidateId != CandidateId)
+            if (candidateId != this.candidateId)
             {
                 SetStatus("指定された候補を表示できません。アプリを終了してください。");
                 return;
             }
             try
             {
-                var response = await OnWorker(() => GetJson("/api/candidates/" + CandidateId));
+                var response = await OnWorker(() => GetJson("/api/candidates/" + this.candidateId));
                 var canonical = (string)response["canonical_candidate"];
                 fingerprint = (string)response["fingerprint"];
                 var computed = Hex(SHA256.Create().ComputeHash(Encoding.UTF8.GetBytes(canonical)));
@@ -187,6 +190,13 @@ namespace OrcaPublication
                     throw new InvalidOperationException("候補の指紋が一致しません。");
 
                 var candidate = json.DeserializeObject(canonical);
+                var candidateFields = candidate as Dictionary<string, object>;
+                sendEnabled = candidateFields != null
+                    && candidateFields.ContainsKey("operation")
+                    && ObjectString(candidateFields, "operation") == "create";
+                approveButton.Text = sendEnabled
+                    ? "候補を確認してダミー送信"
+                    : "候補を確認して本人確認";
                 candidateBox.Text = PrettyJson(candidate, 0);
                 userHash = CurrentWindowsUserHash();
                 var status = await OnWorker(() => GetJson("/api/registration/status"));
@@ -371,8 +381,10 @@ namespace OrcaPublication
             if (busy || !registered || !windowsKeyReady || windowsKeyAuthorization == null || fingerprint == null) return;
             var answer = MessageBox.Show(
                 this,
-                "表示中の全候補項目を確認してください。続行すると、その候補全体の指紋とチャレンジを Windows key で署名し、続いてパスキーで本人確認します。\n\n外部への送信は行いません。続けますか？",
-                "固定候補の確認",
+                sendEnabled
+                    ? "表示中の送信先、全コミットと差分、PR 本文を確認してください。続行すると、この候補に Windows key で署名し、続いてパスキーで本人確認します。認証に成功した場合だけ、ローカルのダミー受信先へ push と PR 作成を各1件送ります。GitHub には書き込みません。\n\nこの内容をダミー受信先へ送りますか？"
+                    : "表示中の固定候補を確認してください。続行すると、この候補に Windows key で署名し、続いてパスキーで本人確認します。この専用試験候補は送信しません。\n\n本人確認を続けますか？",
+                sendEnabled ? "この内容でダミー送信" : "固定候補の本人確認",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning,
                 MessageBoxDefaultButton.Button2);
@@ -396,10 +408,22 @@ namespace OrcaPublication
                     OpenBrowser(new Uri(Api((string)result.Item2["authorization_url"])).AbsoluteUri);
                     SetStatus("ブラウザーで「本人確認を開始」を押してください。認証器はその操作後に起動します。");
                     var state = await WaitForApprovalAsync(approvalRequest);
-                    if (state == "confirmed")
+                    if (state == "sent")
                     {
                         approvalConfirmed = true;
-                        SetStatus("本人確認が完了しました。候補の送信は行っていません。");
+                        var deliveryResult = await OnWorker(() => GetJson("/api/results/" + candidateId));
+                        SetStatus("本人確認とダミー送信が完了しました。GitHub には書き込んでいません。\r\n" + PrettyJson(deliveryResult, 0));
+                    }
+                    else if (state == "confirmed")
+                    {
+                        approvalConfirmed = true;
+                        SetStatus("本人確認が完了しました。この固定の専用試験候補は送信していません。");
+                    }
+                    else if (state == "partial")
+                    {
+                        partialSend = true;
+                        var partialResult = await OnWorker(() => GetJson("/api/results/" + candidateId));
+                        SetStatus("ダミー受信先が一部の操作を受理しました。再送せず、結果を照会してください。\r\n" + PrettyJson(partialResult, 0));
                     }
                     else
                     {
@@ -513,7 +537,7 @@ namespace OrcaPublication
 
                 var start = PostJson("/api/approvals/start", new
                 {
-                    candidate_id = CandidateId,
+                    candidate_id = candidateId,
                     key_name = KeyName,
                     windows_user_hash = userHash,
                     windows_public_key_hash = publicHash,
@@ -525,7 +549,7 @@ namespace OrcaPublication
                         throw new InvalidOperationException("確認対象の候補が表示内容から変わっています。");
                     var fields = ((string)start["signature_message"]).Split('|');
                     if (fields.Length != 13 || fields[0] != "orca-approval-v1"
-                        || fields[1] != approval || fields[2] != CandidateId || fields[3] != fingerprint)
+                        || fields[1] != approval || fields[2] != candidateId || fields[3] != fingerprint)
                         throw new InvalidOperationException("署名対象の候補または要求情報を確認できません。");
 
                     var signature = signer.SignData(Encoding.ASCII.GetBytes((string)start["signature_message"]));
@@ -554,7 +578,8 @@ namespace OrcaPublication
                 {
                     var response = await OnWorker(() => GetJson("/api/approvals/" + requestId));
                     var state = ObjectString(response, "state");
-                    if (state == "confirmed" || IsTerminal(state)) return state;
+                    if (state == "sent" || (!sendEnabled && state == "confirmed")
+                        || IsTerminal(state)) return state;
                 }
                 catch (WebException) { }
             }
@@ -738,7 +763,8 @@ namespace OrcaPublication
 
         private static bool IsTerminal(string state)
         {
-            return state == "cancelled" || state == "rejected" || state == "expired" || state == "registered";
+            return state == "cancelled" || state == "rejected" || state == "failed"
+                || state == "partial" || state == "expired" || state == "registered";
         }
 
         private static string DisplayState(string state)
@@ -747,7 +773,9 @@ namespace OrcaPublication
             if (state == "rejected") return "拒否";
             if (state == "expired") return "期限切れ";
             if (state == "registered") return "登録済み";
-            if (state == "confirmed") return "本人確認済み";
+            if (state == "failed") return "失敗";
+            if (state == "partial") return "一部送信済み。再送せず状態を照会してください";
+            if (state == "sent") return "ダミー送信済み";
             return "確認中";
         }
 
@@ -759,7 +787,8 @@ namespace OrcaPublication
         private void RefreshButtons()
         {
             registerButton.Enabled = !busy && !registered && fingerprint != null;
-            approveButton.Enabled = !busy && registered && windowsKeyReady && fingerprint != null;
+            approveButton.Enabled = !busy && registered && windowsKeyReady
+                && fingerprint != null && !partialSend;
             signatureBoundaryButton.Enabled = !busy && approvalConfirmed && windowsKeyReady
                 && windowsKeyAuthorization != null && registeredPublicBlob != null
                 && lastApprovalSignatureMessage != null;
@@ -824,7 +853,8 @@ namespace OrcaPublication
             }
             if (arguments.Length != 3 || !Uri.TryCreate(arguments[0], UriKind.Absolute, out origin)
                 || origin.Scheme != Uri.UriSchemeHttp || origin.Host != "localhost"
-                || arguments[1] != "demo-0096"
+                || !System.Text.RegularExpressions.Regex.IsMatch(
+                    arguments[1], "\\A(?:[0-9a-f]{64}|demo-0096)\\z")
                 || !peerIsExpected)
             {
                 MessageBox.Show("WSL2 の確認サービスを確認できません。", "Orca", MessageBoxButtons.OK, MessageBoxIcon.Error);

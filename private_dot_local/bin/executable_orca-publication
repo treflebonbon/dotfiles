@@ -26,7 +26,7 @@ if [[ "${1:-}" == "--hook" ]]; then
   fi
   exec /usr/bin/env -i \
     HOME="$HOME" \
-    PATH=/usr/bin:/bin \
+    PATH="$PATH" \
     LANG=C.UTF-8 \
     WSL_INTEROP="$WSL_INTEROP" \
     /usr/bin/python3 -I "$HOME/.local/share/orca-publication/prepare.py" --hook
