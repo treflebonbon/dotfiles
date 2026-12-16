@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile the confirmation and peer programs on Windows without opening a key."""
+"""Compile Windows clients and parse a synthetic candidate without opening a key."""
 
 import base64
 import os
@@ -37,8 +37,10 @@ def main():
         values = [
             windows_path(ROOT / "private_dot_local/share/orca-publication/WindowsClient.cs"),
             windows_path(ROOT / "private_dot_local/share/orca-publication/WindowsBoundaryPeer.cs"),
+            windows_path(ROOT / "tests/helpers/orca-publication-candidate-display-test.cs"),
             windows_path(temp_dir / "OrcaPublication.exe"),
             windows_path(temp_dir / "OrcaPublicationPeer.exe"),
+            windows_path(temp_dir / "OrcaPublicationCandidateDisplayTest.exe"),
             windows_path(temp_dir),
         ]
         encoded_values = [
@@ -47,7 +49,7 @@ def main():
         script = f"""
 $ErrorActionPreference = 'Stop'
 $values = @({', '.join("[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + value + "'))" for value in encoded_values)})
-$source, $peerSource, $executable, $peerExecutable, $tempDir = $values
+$source, $peerSource, $candidateTestSource, $executable, $peerExecutable, $candidateTestExecutable, $tempDir = $values
 $env:TEMP = $tempDir
 $env:TMP = $tempDir
 $compiler = @(
@@ -59,6 +61,10 @@ if (-not $compiler) {{ throw 'Windows .NET Framework C# compiler is unavailable.
 if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}
 & $compiler /nologo /codepage:65001 /target:exe /out:$peerExecutable /r:System.Core.dll $peerSource
 if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}
+& $compiler /nologo /codepage:65001 /target:exe /main:OrcaPublication.CandidateDisplayTest /out:$candidateTestExecutable /r:System.Core.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll $source $candidateTestSource
+if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}
+& $candidateTestExecutable
+if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}
 Write-Output 'WINDOWS_CLIENT_BUILD_OK'
 """
         encoded_script = base64.b64encode(script.encode("utf-16le")).decode("ascii")
@@ -67,13 +73,26 @@ Write-Output 'WINDOWS_CLIENT_BUILD_OK'
             for key in ("PATH", "WSL_INTEROP", "WSL_DISTRO_NAME", "LANG")
             if key in os.environ
         }
-        subprocess.run(
+        result = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded_script],
             env=environment,
-            check=True,
+            capture_output=True,
         )
-        if not (temp_dir / "OrcaPublication.exe").is_file() or not (temp_dir / "OrcaPublicationPeer.exe").is_file():
-            raise RuntimeError("Windows compiler did not produce both executables")
+        output = (result.stdout + result.stderr).decode("utf-8", errors="replace")
+        for line in output.splitlines():
+            if not line.startswith(("#< CLIXML", "<Objs ")):
+                print(line)
+        if result.returncode != 0:
+            raise SystemExit("Windows build or synthetic candidate display check failed.")
+        if any(
+            not (temp_dir / name).is_file()
+            for name in (
+                "OrcaPublication.exe",
+                "OrcaPublicationPeer.exe",
+                "OrcaPublicationCandidateDisplayTest.exe",
+            )
+        ):
+            raise RuntimeError("Windows compiler did not produce all executables")
     finally:
         if (
             temp_dir.parent == SCRATCH

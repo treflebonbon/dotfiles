@@ -11,12 +11,15 @@ load 'test_helper'
   assert_output --partial 'OK'
 }
 
-@test 'Orca confirmation and peer programs compile on Windows without opening a key' {
+@test 'Orca confirmation parses a synthetic candidate on Windows without opening a key' {
   if [[ "$(uname -r)" != *microsoft* ]]; then
     skip 'Windows build requires WSL2'
   fi
   run uv run --script "$BATS_TEST_DIRNAME/helpers/orca-publication-windows-build.py"
   assert_success
+  assert_output --partial 'WINDOWS_API_REQUEST_BOUNDARY_OK'
+  assert_output --partial 'WINDOWS_CANDIDATE_DISPLAY_OK'
+  assert_output --partial 'WINDOWS_CANDIDATE_LOAD_FAILURE_STATE_OK'
   assert_output --partial 'WINDOWS_CLIENT_BUILD_OK'
 }
 

@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+
+namespace OrcaPublication
+{
+    internal static class CandidateDisplayTest
+    {
+        private static string Hex(byte[] value)
+        {
+            var builder = new StringBuilder(value.Length * 2);
+            foreach (var item in value) builder.Append(item.ToString("x2"));
+            return builder.ToString();
+        }
+
+        private static bool HasFixedDemoNoSendLabel(Control control)
+        {
+            var label = control as Label;
+            if (label != null
+                && label.Text.Contains("demo-0096")
+                && label.Text.Contains("送信しません"))
+                return true;
+            foreach (Control child in control.Controls)
+                if (HasFixedDemoNoSendLabel(child)) return true;
+            return false;
+        }
+
+        private static bool ApiRequestsKeepTheTrustedOrigin()
+        {
+            const string origin = "http://localhost:41234";
+            const BindingFlags instanceMethod = BindingFlags.Instance | BindingFlags.NonPublic;
+            var requestFactory = typeof(PublicationForm).GetMethod(
+                "CreateApiRequest", instanceMethod);
+            var api = typeof(PublicationForm).GetMethod("Api", instanceMethod);
+            if (requestFactory == null || api == null) return false;
+
+            using (var form = new PublicationForm(origin, "demo-0096", "unused"))
+            {
+                var get = (System.Net.HttpWebRequest)requestFactory.Invoke(
+                    form, new object[] { "/api/candidates/demo-0096", "GET" });
+                var post = (System.Net.HttpWebRequest)requestFactory.Invoke(
+                    form, new object[] { "/api/registration/revoke", "POST" });
+                if (get.RequestUri.Host != "127.0.0.1"
+                    || get.RequestUri.Port != 41234
+                    || get.Host != "localhost:41234"
+                    || get.AllowAutoRedirect
+                    || get.Proxy != null
+                    || post.RequestUri.Host != "127.0.0.1"
+                    || post.Host != "localhost:41234"
+                    || post.Headers["Origin"] != origin
+                    || post.AllowAutoRedirect
+                    || post.Proxy != null
+                    || (string)api.Invoke(form, new object[] { "/api/candidates/demo-0096" })
+                        != origin + "/api/candidates/demo-0096")
+                    return false;
+            }
+
+            using (var untrusted = new PublicationForm("http://example.invalid:41234", "demo-0096", "unused"))
+            {
+                try
+                {
+                    requestFactory.Invoke(
+                        untrusted, new object[] { "/api/candidates/demo-0096", "GET" });
+                    return false;
+                }
+                catch (TargetInvocationException error)
+                {
+                    return error.InnerException is InvalidOperationException;
+                }
+            }
+        }
+
+        private static bool CandidateLoadFailureClearsDisplay(
+            string candidateId, string canonical, string fingerprint,
+            JavaScriptSerializer serializer)
+        {
+            var response = serializer.Deserialize<Dictionary<string, object>>(
+                serializer.Serialize(new Dictionary<string, object>
+                {
+                    { "canonical_candidate", canonical },
+                    { "fingerprint", fingerprint },
+                    { "remaining_operations", new object[0] },
+                }));
+            using (var form = new PublicationForm(
+                "http://example.invalid:41234", candidateId, "unused"))
+            {
+                const BindingFlags instanceMethod = BindingFlags.Instance | BindingFlags.NonPublic;
+                var display = typeof(PublicationForm).GetMethod("DisplayCandidate", instanceMethod);
+                var refresh = typeof(PublicationForm).GetMethod("RefreshButtons", instanceMethod);
+                var candidateBox = (TextBox)typeof(PublicationForm)
+                    .GetField("candidateBox", instanceMethod).GetValue(form);
+                var registerButton = (Button)typeof(PublicationForm)
+                    .GetField("registerButton", instanceMethod).GetValue(form);
+                var stateLabel = (Label)typeof(PublicationForm)
+                    .GetField("stateLabel", instanceMethod).GetValue(form);
+                var fingerprintField = typeof(PublicationForm)
+                    .GetField("fingerprint", instanceMethod);
+                if (display == null || refresh == null || fingerprintField == null) return false;
+                display.Invoke(form, new object[] { response });
+                refresh.Invoke(form, null);
+                if (String.IsNullOrWhiteSpace(candidateBox.Text) || !registerButton.Enabled)
+                    return false;
+
+                var currentSynchronizationContext = SynchronizationContext.Current;
+                bool loaded;
+                SynchronizationContext.SetSynchronizationContext(null);
+                try
+                {
+                    loaded = form.SwitchCandidateAsync(candidateId).GetAwaiter().GetResult();
+                }
+                finally
+                {
+                    SynchronizationContext.SetSynchronizationContext(currentSynchronizationContext);
+                }
+                return !loaded
+                    && String.IsNullOrEmpty(candidateBox.Text)
+                    && fingerprintField.GetValue(form) == null
+                    && !registerButton.Enabled
+                    && stateLabel.Text == "候補の取得に失敗しました。WSL2 の確認サービスと Windows key を確認してください。"
+                    && stateLabel.Text.IndexOf(candidateId, StringComparison.Ordinal) < 0;
+            }
+        }
+
+        public static int Main()
+        {
+            const string candidateId = "demo-0096";
+            const string canonical = "{\"id\":\"demo-0096\",\"destination\":\"ローカルのダミー受信先（GitHub への送信なし）\",\"history\":[{\"commit\":\"deadbeef\",\"title\":\"合成履歴\"}],\"pull_request\":{\"title\":\"合成タイトル\",\"body\":\"合成本文\"}}";
+            string operationsType = "missing";
+            try
+            {
+                string fingerprint;
+                using (var digest = SHA256.Create())
+                    fingerprint = Hex(digest.ComputeHash(Encoding.UTF8.GetBytes(canonical)));
+
+                var serializer = new JavaScriptSerializer();
+                var responseJson = serializer.Serialize(new Dictionary<string, object>
+                {
+                    { "canonical_candidate", canonical },
+                    { "fingerprint", fingerprint },
+                    { "remaining_operations", new object[0] },
+                });
+                var response = serializer.Deserialize<Dictionary<string, object>>(responseJson);
+                operationsType = response["remaining_operations"].GetType().FullName;
+
+                using (var form = new PublicationForm("http://localhost:1", candidateId, "unused"))
+                {
+                    var display = typeof(PublicationForm).GetMethod(
+                        "DisplayCandidate", BindingFlags.Instance | BindingFlags.NonPublic);
+                    if (display == null) return 2;
+                    display.Invoke(form, new object[] { response });
+
+                    var candidateBox = (TextBox)typeof(PublicationForm)
+                        .GetField("candidateBox", BindingFlags.Instance | BindingFlags.NonPublic)
+                        .GetValue(form);
+                    var approveButton = (Button)typeof(PublicationForm)
+                        .GetField("approveButton", BindingFlags.Instance | BindingFlags.NonPublic)
+                        .GetValue(form);
+                    if (String.IsNullOrWhiteSpace(candidateBox.Text)
+                        || !candidateBox.Text.Contains(candidateId)
+                        || !candidateBox.Text.Contains("ローカルのダミー受信先")
+                        || !candidateBox.Text.Contains("deadbeef")
+                        || !candidateBox.Text.Contains("合成履歴")
+                        || !candidateBox.Text.Contains("合成本文")
+                        || approveButton.Text != "候補を確認して本人確認"
+                        || !HasFixedDemoNoSendLabel(form))
+                        return 3;
+                }
+
+                if (!CandidateLoadFailureClearsDisplay(
+                    candidateId, canonical, fingerprint, serializer))
+                {
+                    Console.Error.WriteLine("WINDOWS_CANDIDATE_LOAD_FAILURE_STATE_REJECTED");
+                    return 5;
+                }
+
+                if (!ApiRequestsKeepTheTrustedOrigin())
+                {
+                    Console.Error.WriteLine("WINDOWS_API_REQUEST_BOUNDARY_REJECTED");
+                    return 4;
+                }
+
+                Console.WriteLine("WINDOWS_API_REQUEST_BOUNDARY_OK");
+                Console.WriteLine("WINDOWS_CANDIDATE_DISPLAY_OK");
+                Console.WriteLine("WINDOWS_CANDIDATE_LOAD_FAILURE_STATE_OK");
+                return 0;
+            }
+            catch (TargetInvocationException error)
+            {
+                Console.Error.WriteLine(
+                    "WINDOWS_CANDIDATE_DISPLAY_REJECTED: " + operationsType + " / "
+                    + (error.InnerException == null ? "unknown" : error.InnerException.GetType().Name));
+                return 1;
+            }
+            catch (Exception error)
+            {
+                Console.Error.WriteLine("WINDOWS_CANDIDATE_DISPLAY_REJECTED: " + error.GetType().Name);
+                return 1;
+            }
+        }
+    }
+}

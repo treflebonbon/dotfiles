@@ -82,7 +82,7 @@ namespace OrcaPublication
                 AutoSize = true,
                 Dock = DockStyle.Fill,
                 Font = new Font(Font, FontStyle.Bold),
-                Text = "本人が確認して確定した場合だけ、ローカルのダミー受信先へ送る候補です。",
+                Text = "固定の demo-0096 は表示確認専用で、GitHub や他の外部送信先には送信しません。動的候補は本人が確認して確定した場合だけ、ローカルのダミー受信先へ送信します。",
                 Padding = new Padding(0, 0, 0, 10),
             };
             layout.Controls.Add(heading, 0, 0);
@@ -142,16 +142,50 @@ namespace OrcaPublication
             return origin + path;
         }
 
+        private HttpWebRequest CreateApiRequest(string path, string method)
+        {
+            Uri service;
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out service)
+                || service.Scheme != Uri.UriSchemeHttp
+                || !String.Equals(service.Host, "localhost", StringComparison.OrdinalIgnoreCase)
+                || !String.IsNullOrEmpty(service.UserInfo)
+                || service.AbsolutePath != "/"
+                || !String.IsNullOrEmpty(service.Query)
+                || !String.IsNullOrEmpty(service.Fragment)
+                || service.Port < 1
+                || !System.Text.RegularExpressions.Regex.IsMatch(
+                    path ?? "", "\\A/api/[A-Za-z0-9/_-]+\\z")
+                || path.Contains("//")
+                || (method != "GET" && method != "POST"))
+                throw new InvalidOperationException("WSL2 の確認サービスを確認できません。");
+
+            var address = new UriBuilder(Uri.UriSchemeHttp, "127.0.0.1", service.Port, path).Uri;
+            var request = (HttpWebRequest)WebRequest.Create(address);
+            request.Method = method;
+            request.Host = service.Host + ":"
+                + service.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            request.AllowAutoRedirect = false;
+            request.Proxy = null;
+            request.Timeout = method == "GET" ? 5000 : 10000;
+            request.ReadWriteTimeout = request.Timeout;
+            if (method == "POST")
+                request.Headers["Origin"] = origin;
+            return request;
+        }
+
         private Dictionary<string, object> GetJson(string path)
         {
-            var request = (HttpWebRequest)WebRequest.Create(Api(path));
-            request.Method = "GET";
-            request.Proxy = null;
-            request.Timeout = 5000;
-            request.ReadWriteTimeout = 5000;
-            using (var response = (HttpWebResponse)request.GetResponse())
+            var request = CreateApiRequest(path, "GET");
+            return ReadJsonResponse((HttpWebResponse)request.GetResponse());
+        }
+
+        private Dictionary<string, object> ReadJsonResponse(HttpWebResponse response)
+        {
+            using (response)
             using (var reader = new System.IO.StreamReader(response.GetResponseStream(), Encoding.UTF8))
             {
+                if ((int)response.StatusCode >= 300 && (int)response.StatusCode < 400)
+                    throw new InvalidOperationException("HTTP redirect was rejected.");
                 var value = json.Deserialize<Dictionary<string, object>>(reader.ReadToEnd());
                 if (value == null) throw new InvalidOperationException("応答形式を確認できません。");
                 return value;
@@ -161,22 +195,11 @@ namespace OrcaPublication
         private Dictionary<string, object> PostJson(string path, object body)
         {
             var bytes = Encoding.UTF8.GetBytes(json.Serialize(body));
-            var request = (HttpWebRequest)WebRequest.Create(Api(path));
-            request.Method = "POST";
-            request.Proxy = null;
-            request.Timeout = 10000;
-            request.ReadWriteTimeout = 10000;
+            var request = CreateApiRequest(path, "POST");
             request.ContentType = "application/json; charset=utf-8";
-            request.Headers["Origin"] = origin;
             request.ContentLength = bytes.Length;
             using (var stream = request.GetRequestStream()) stream.Write(bytes, 0, bytes.Length);
-            using (var response = (HttpWebResponse)request.GetResponse())
-            using (var reader = new System.IO.StreamReader(response.GetResponseStream(), Encoding.UTF8))
-            {
-                var value = json.Deserialize<Dictionary<string, object>>(reader.ReadToEnd());
-                if (value == null) throw new InvalidOperationException("応答形式を確認できません。");
-                return value;
-            }
+            return ReadJsonResponse((HttpWebResponse)request.GetResponse());
         }
 
         private async Task<T> OnWorker<T>(Func<T> operation)
@@ -207,17 +230,22 @@ namespace OrcaPublication
             candidateBox.Clear();
             SetStatus("元の WSL2 確認サービスで候補を再照合しています。");
             RefreshButtons();
+            var stage = "候補の取得";
             try
             {
                 var response = await OnWorker(() => GetJson("/api/candidates/" + candidateId));
+                stage = "候補の形式確認";
                 DisplayCandidate(response);
+                stage = "Windows 利用者の照合";
                 userHash = CurrentWindowsUserHash();
+                stage = "Windows 登録状態の取得";
                 var status = await OnWorker(() => GetJson("/api/registration/status"));
                 registered = ObjectBoolean(status, "registered");
                 if (registered)
                 {
                     registeredId = ObjectString(status, "registration_id");
                     registeredKeyHash = ObjectString(status, "windows_public_key_hash");
+                    stage = "登録済み Windows key の照合";
                     windowsKeyReady = windowsKeyAuthorization != null
                         && userHash == ObjectString(status, "windows_user_hash")
                         && await OnWorker(() => LocalWindowsKeyMatches(registeredKeyHash));
@@ -243,7 +271,7 @@ namespace OrcaPublication
             {
                 fingerprint = null;
                 candidateBox.Clear();
-                SetStatus("候補または登録状態を確認できません。WSL2 の確認サービスと Windows key を確認してください。");
+                SetStatus(stage + "に失敗しました。WSL2 の確認サービスと Windows key を確認してください。");
                 return false;
             }
             finally
@@ -265,9 +293,11 @@ namespace OrcaPublication
             var candidateFields = candidate as Dictionary<string, object>;
             if (candidateFields == null || ObjectString(candidateFields, "id") != candidateId)
                 throw new InvalidOperationException("要求した候補と表示内容が一致しません。");
-            remainingOperations = response["remaining_operations"] as object[];
-            if (remainingOperations == null)
+            var operationList = response["remaining_operations"] as IList;
+            if (operationList == null)
                 throw new InvalidOperationException("未完了操作を確認できません。");
+            remainingOperations = new object[operationList.Count];
+            operationList.CopyTo(remainingOperations, 0);
             sendEnabled = candidateFields != null
                 && candidateFields.ContainsKey("operation")
                 && (ObjectString(candidateFields, "operation") == "create"
