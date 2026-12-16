@@ -786,9 +786,30 @@ def git_snapshot(root):
     target_head = git(root, "rev-parse", "--verify", "refs/remotes/origin/main^{commit}")
     if branch == "main" or git(root, "status", "--porcelain=v1", "--untracked-files=all"):
         raise PreparationError("クリーンな topic worktree が必要です")
-    parents = git(root, "rev-list", "--parents", "--no-walk", head).split()
-    if len(parents) != 2 or parents[1] != target_head:
-        raise PreparationError("初版は origin/main からの1コミットだけを扱います")
+    commits = git(
+        root, "rev-list", "--reverse", "--topo-order", f"{target_head}..{head}"
+    ).splitlines()
+    if not commits or commits[-1] != head:
+        raise PreparationError("公開するコミット履歴を確認できません")
+    history = []
+    for commit in commits:
+        parents = git(root, "rev-list", "--parents", "--no-walk", commit).split()
+        if len(parents) < 2:
+            raise PreparationError("公開するコミットの親を確認できません")
+        title = git(root, "show", "-s", "--format=%s", commit)
+        commit_diff = git(
+            root,
+            "diff",
+            "--no-ext-diff",
+            "--no-textconv",
+            "--no-color",
+            "--binary",
+            parents[1],
+            commit,
+        )
+        if not title:
+            raise PreparationError("コミットのタイトルを確認できません")
+        history.append({"commit": commit, "title": title, "diff": commit_diff})
     subject = git(root, "show", "-s", "--format=%s", head)
     body = git(root, "show", "-s", "--format=%b", head)
     diff = git(
@@ -806,7 +827,7 @@ def git_snapshot(root):
         "branch": branch,
         "head": head,
         "target_head": target_head,
-        "history": [{"commit": head, "title": subject, "diff": diff}],
+        "history": history,
         "diff": diff,
         "pull_request": {
             "title": subject,
@@ -981,12 +1002,18 @@ def prepare_candidate(template, snapshot):
         or not diff
         or len(diff.encode("utf-8")) > MAX_CANDIDATE_BYTES
         or not isinstance(history, list)
-        or len(history) != 1
-        or not isinstance(history[0], dict)
-        or history[0].get("commit") != commit
-        or history[0].get("diff") != diff
-        or not isinstance(history[0].get("title"), str)
-        or not history[0]["title"]
+        or not history
+        or any(
+            not isinstance(item, dict)
+            or not isinstance(item.get("commit"), str)
+            or not re.fullmatch(r"[0-9a-f]{40}", item["commit"])
+            or not isinstance(item.get("title"), str)
+            or not item["title"]
+            or not isinstance(item.get("diff"), str)
+            for item in history
+        )
+        or history[-1]["commit"] != commit
+        or len({item["commit"] for item in history}) != len(history)
         or not isinstance(pull_request, dict)
         or not isinstance(pull_request.get("title"), str)
         or not pull_request["title"]
