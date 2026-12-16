@@ -209,10 +209,18 @@ def verify_windows_signature(public_blob, signature, message):
 
 
 class PublicationService:
-    def __init__(self, db_path, origin, candidate_id=None, candidate_state_home=None):
+    def __init__(
+        self, db_path, origin, candidate_id=None, candidate_state_home=None,
+        fixed_demo_test=False,
+    ):
+        if fixed_demo_test and candidate_id is not None:
+            raise ValueError("the fixed demo preflight cannot be used for a dynamic candidate")
         self.db_path = db_path
         self.origin = origin
         self.candidate_id = candidate_id
+        self.fixed_demo_test = fixed_demo_test
+        self.preflight_code = None
+        self.preflight_seen = False
         self.candidate_state_home = (
             Path(candidate_state_home)
             if candidate_state_home is not None
@@ -323,6 +331,35 @@ class PublicationService:
                 registration["windows_public_key"]
             ).hexdigest(),
         }
+
+    def preflight_start(self):
+        if not self.fixed_demo_test:
+            raise HttpFailure(404, "not found")
+        alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        with self.lock:
+            self.preflight_code = "".join(secrets.choice(alphabet) for _ in range(6))
+            self.preflight_seen = False
+            return {"code": self.preflight_code}
+
+    def preflight_status(self):
+        if not self.fixed_demo_test or self.preflight_code is None:
+            raise HttpFailure(404, "not found")
+        with self.lock:
+            return {"seen": self.preflight_seen, "code": self.preflight_code}
+
+    def preflight_page(self):
+        if not self.fixed_demo_test or self.preflight_code is None:
+            raise HttpFailure(404, "not found")
+        with self.lock:
+            self.preflight_seen = True
+            code = self.preflight_code
+        return f"""<!doctype html><html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orca 接続確認</title><main><h1>WSL2 確認サービスへの接続を確認しました</h1>
+<p>照合コード: <strong>{code}</strong></p>
+<p>接続確認だけです。認証・署名・候補表示・送信は始まりません。</p>
+<p>このコードが Windows アプリと一致することを確認し、アプリへ戻ってください。</p>
+</main></html>"""
 
     def registration_generation(self, connection=None):
         if connection is not None:
@@ -537,6 +574,8 @@ class PublicationService:
         return {"state": "opened", "candidate_id": candidate["id"]}
 
     def get(self, path):
+        if path == "/api/preflight/status":
+            return self.preflight_status()
         match = re.fullmatch(r"/api/candidates/([0-9a-f]{64})", path)
         if match or (self.candidate_id is None and path == f"/api/candidates/{CANDIDATE['id']}"):
             candidate = self.current_candidate(match[1] if match else None)
@@ -571,6 +610,10 @@ class PublicationService:
     def post(self, path, data):
         if not isinstance(data, dict):
             raise HttpFailure(400, "JSON object required")
+        if path == "/api/preflight/start":
+            if data:
+                raise HttpFailure(400, "preflight request rejected")
+            return self.preflight_start()
         if path == "/api/registration/start":
             return self.registration_start(data)
         if path == "/api/registration/revoke":
@@ -1670,6 +1713,12 @@ class PublicationHandler(BaseHTTPRequestHandler):
             return self.send_value(403, {"error": "host rejected"})
         path = urlsplit(self.path).path
         try:
+            if path == "/preflight":
+                return self.send_value(
+                    200,
+                    self.server.app.preflight_page().encode("utf-8"),
+                    "text/html; charset=utf-8",
+                )
             match = re.fullmatch(r"/register/([A-Za-z0-9_-]{16,64})", path)
             if match:
                 return self.send_value(
@@ -1828,15 +1877,20 @@ document.getElementById('cancel').onclick = async () => {{
 </script></html>"""
 
 
-def create_server(state_dir, candidate_id=None, candidate_state_home=None):
+def create_server(
+    state_dir, candidate_id=None, candidate_state_home=None, fixed_demo_test=False
+):
+    if fixed_demo_test and candidate_id is not None:
+        raise ValueError("the fixed demo preflight cannot be used for a dynamic candidate")
     db_path = secure_state_dir(state_dir)
     server = ThreadingHTTPServer(("127.0.0.1", 0), PublicationHandler)
     server.daemon_threads = True
     server.origin = f"http://localhost:{server.server_port}"
     server.host_header = f"localhost:{server.server_port}"
     server.app = PublicationService(
-        db_path, server.origin, candidate_id, candidate_state_home
+        db_path, server.origin, candidate_id, candidate_state_home, fixed_demo_test
     )
+    server.fixed_demo_test = fixed_demo_test
     return server
 
 
@@ -1876,7 +1930,12 @@ def windows_path(path):
     return result.stdout.rstrip("\n")
 
 
-def launch_windows_app(origin, candidate_id):
+def launch_windows_app(origin, candidate_id, test_session_name=None):
+    if test_session_name is not None and (
+        candidate_id != CANDIDATE["id"]
+        or not TEST_SESSION_NAME.fullmatch(test_session_name)
+    ):
+        raise RuntimeError("fixed demo test session arguments are invalid")
     scratch = Path("/tmp/codex")
     metadata = scratch.lstat()
     if (
@@ -1900,7 +1959,10 @@ def launch_windows_app(origin, candidate_id):
         peer_source = windows_path(Path(__file__).with_name("WindowsBoundaryPeer.cs"))
         executable = windows_path(temp_dir / "OrcaPublication.exe")
         peer_executable = windows_path(temp_dir / "OrcaPublicationPeer.exe")
-        values = [source, peer_source, executable, peer_executable, origin, candidate_id]
+        values = [
+            source, peer_source, executable, peer_executable, origin, candidate_id,
+            test_session_name or "",
+        ]
         encoded = [
             base64.b64encode(value.encode("utf-8")).decode("ascii")
             for value in values
@@ -1908,7 +1970,7 @@ def launch_windows_app(origin, candidate_id):
         script = f"""
 $ErrorActionPreference = 'Stop'
 $values = @({', '.join("[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + value + "'))" for value in encoded)})
-$source, $peerSource, $executable, $peerExecutable, $origin, $candidate = $values
+$source, $peerSource, $executable, $peerExecutable, $origin, $candidate, $testSessionName = $values
 $compiler = @(
   "$env:WINDIR\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe",
   "$env:WINDIR\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe"
@@ -1918,7 +1980,9 @@ if (-not $compiler) {{ throw 'Windows .NET Framework C# compiler is unavailable.
 if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}
 & $compiler /nologo /codepage:65001 /target:exe /out:$peerExecutable /r:System.Core.dll $peerSource
 if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}
-$process = Start-Process -FilePath $executable -ArgumentList @($origin, $candidate, $peerExecutable) -Wait -PassThru
+$arguments = @($origin, $candidate, $peerExecutable)
+if ($testSessionName -ne '') {{ $arguments += @('--fixed-demo-test', $testSessionName) }}
+$process = Start-Process -FilePath $executable -ArgumentList $arguments -Wait -PassThru
 exit $process.ExitCode
 """
         encoded_script = base64.b64encode(script.encode("utf-16le")).decode("ascii")
@@ -1969,7 +2033,8 @@ def main(arguments=None):
         state_home = test_session_dir(arguments[1])
     except ValueError as error:
         raise SystemExit(str(error)) from None
-    server = create_server(state_home, candidate_id)
+    fixed_demo_test = candidate_id is None
+    server = create_server(state_home, candidate_id, fixed_demo_test=fixed_demo_test)
     if candidate_id is not None:
         try:
             candidate = server.app.current_candidate(candidate_id)
@@ -1983,7 +2048,10 @@ def main(arguments=None):
     print(f"専用のローカル試験状態: {state_home}", flush=True)
     print("WSL2 の localhost 確認サービスを起動しました。", flush=True)
     try:
-        launch_windows_app(server.origin, windows_candidate_id)
+        launch_windows_app(
+            server.origin, windows_candidate_id,
+            test_session_name=state_home.name if fixed_demo_test else None,
+        )
     finally:
         server.shutdown()
         server.server_close()

@@ -20,6 +20,9 @@ load 'test_helper'
   assert_output --partial 'WINDOWS_API_REQUEST_BOUNDARY_OK'
   assert_output --partial 'WINDOWS_CANDIDATE_DISPLAY_OK'
   assert_output --partial 'WINDOWS_CANDIDATE_LOAD_FAILURE_STATE_OK'
+  assert_output --partial 'WINDOWS_PREFLIGHT_GATE_OK'
+  assert_output --partial 'WINDOWS_TEST_RECORD_CREATE_NEW_OK'
+  assert_output --partial 'WINDOWS_CLEANUP_SCRIPT_PARSE_OK'
   assert_output --partial 'WINDOWS_CLIENT_BUILD_OK'
 }
 

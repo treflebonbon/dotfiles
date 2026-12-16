@@ -173,9 +173,11 @@ WSL2 内の別スレッドにパイプで架空の操作と候補を送り、受
 | 別アプリ、UI なし | 確認アプリの「別アプリの署名を試す」から `NCRYPT_SILENT_FLAG` を付けた独立プロセスを起動する。出力が拒否で、渡した公開鍵で検証可能な署名が生成されないこと。 |
 | 別アプリ、UI 許可 | 同じボタンから `NCRYPT_SILENT_FLAG` なしの独立プロセスを起動する。Windows の provider UI の有無を記録し、汎用の承認 UI が出た場合は人が承認しても署名が拒否されること。PIN／秘密値の入力を求められた場合は入力せず中止し、この条件は未確認とする。確認アプリの画面・本人操作は出ない。 |
 | client 再起動 | すべての同一セッション試験を終えてから app を終了し、同じ state directory で再起動する。メモリー内認証値がないため、候補の表示はできても署名操作が無効であること。これは正常な fail-closed 動作だが、再登録なしに復元できる受入結果とは数えない。 |
-| 解除 | #724 の最後に、出力された専用 state directory だけを指定して cleanup helper を1回実行する。database の鍵名・公開鍵指紋と Windows CNG key を照合し、一致した専用鍵とそのローカル登録だけを消す。別鍵、通常の state、会社設定は対象にしない。 |
+| 解除 | #724 の最後に、出力された専用 state directory だけを指定して cleanup helper を1回実行する。database が残っている場合はその鍵名・公開鍵指紋、Windows のセッション名付き fingerprint record、CNG key の用途・provider・曲線・公開鍵指紋を照合し、一致した専用鍵とそのローカル登録だけを消す。WSL2 の再起動で専用 state directory が失われた場合は、存在しない同じ session path を指定する明示的な復旧 mode だけを使い、Windows record と CNG key の照合が一致した場合に限り削除する。別 session の key、通常の state、会社設定は対象にしない。 |
 
 実機試験の開始時だけ、空の /tmp/codex 配下に専用 state directory を作成する。通常 HOME の実行ファイルや hook に依存しないよう、検証 worktree の source を保護付き入口から直接起動する。
+
+新しい試験サービスを起動する前に、以前の Orca 確認アプリを閉じ、Windows process の終了を確認する。既存アプリが動いたままでは、単一 instance handoff が候補 ID だけを渡して既存アプリの古い localhost origin を保持するため、新しいサービスへ自動で切り替わらない。別の origin を接続先として信用せず、古いアプリが残っている場合は停止してから開始する。
 
 ```bash
 source_root="$PWD"
@@ -186,14 +188,24 @@ python3 scripts/verification_env.py "$source_root" -- \
   --test-session "$test_state"
 ```
 
-候補 ID を省略した実機専用経路は固定の demo-0096 を表示し、送信しない。起動後、Windows アプリの「この Windows 利用者を登録」を選び、一度だけ登録を実行する。確認メッセージを承認すると専用の Windows 試験鍵が作られ、ブラウザーで localhost の登録画面が開く。「パスキー登録を開始」を押してスマートフォンで登録する。アプリが登録完了を表示したら閉じずに保持する。候補の本人確認を開始してスマートフォンで確認し、結果が confirmed になった後にもう一度本人確認を開始して登録済み PC に同期した同じパスキーを選ぶ。各回の結果が confirmed、dummy receipt が0件であることを記録する。鍵の再作成・再登録はしない。通常の会話経路・合成の動的送信・実機専用経路の証拠は混ぜない。
+候補 ID を省略した実機専用経路は固定の demo-0096 を表示し、送信しない。起動後、Windows アプリの「ブラウザー接続を確認」を選ぶ。アプリは一時的な照合コードを含む無害な localhost `/preflight` を既定ブラウザーで開き、WSL2 サービスが実際の GET を記録した場合だけ次の操作を有効にする。このページでは候補、認証、署名、登録、送信を扱わない。ページが開かなかったり、アプリが同じ接続とコードを確認できない場合は停止し、Windows key は作らない。
+
+ブラウザーに表示された照合コードがアプリの表示と一致した場合だけ、「接続確認後に試験登録を開始」を選び、続く確認に Yes で明示する。この後に限り固定 demo 専用の Windows 試験鍵を1個作成し、ブラウザーで localhost の登録画面を開く。「パスキー登録を開始」を押してスマートフォンで登録する。アプリが登録完了を表示したら閉じずに保持する。候補の本人確認を開始してスマートフォンで確認し、結果が confirmed になった後にもう一度本人確認を開始して登録済み PC に同期した同じパスキーを選ぶ。各回の結果が confirmed、dummy receipt が0件であることを記録する。鍵の再作成・再登録はしない。通常の会話経路・合成の動的送信・実機専用経路の証拠は混ぜない。
 
 起動は指定した test state の owner・mode を確認し、通常 HOME への書込みを許さない。全試験が終わるまで同じ client process を開いたままにする。再起動後の表示確認は同じ directory で別途行い、その後の cleanup まで directory を残す。
+
+試験用 Windows 鍵の公開鍵 SHA-256 だけを、現在の Windows 利用者の `LocalApplicationData` にある `OrcaPublicationTest714717724.<test-session-name>.sha256` へ `CreateNew` で保存する。セッション名でファイル名を固定し、既存ファイルがある場合は試験を開始しない。認証値や秘密鍵は保存しない。WSL2 の再起動で専用 state が消え、通常 cleanup が使えない場合でも、Windows 鍵とこの記録の一致を確認してから復旧できる。
 
 cleanup は **#724 の全試験完了後に一度だけ** 次を実行する。
 
 ```bash
 python3 tests/helpers/orca-publication-test-cleanup.py --remove-test-session <専用state-directory>
+```
+
+WSL2 再起動で session directory 自体が消失した場合に限り、存在しない専用 path を指定して次を使う。session 名は Windows fingerprint record の名前と一致させる。既存の session directory を指定すると停止する。
+
+```bash
+python3 tests/helpers/orca-publication-test-cleanup.py --remove-test-session-after-wsl-reset /tmp/codex/orca-publication-test.XXXXXX
 ```
 
 この #717 実装・仮想試験では Windows の実鍵、provider UI あり／なし、同じ鍵の実機署名を実行していない。別アプリの両条件を実機で個別に観測するまで受入未達とする。

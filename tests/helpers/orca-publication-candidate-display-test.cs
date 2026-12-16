@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
@@ -75,6 +76,138 @@ namespace OrcaPublication
             }
         }
 
+        private static bool PreflightRequiresBrowserAccessBeforeRegistration()
+        {
+            const string origin = "http://localhost:41234";
+            const BindingFlags instanceMethod = BindingFlags.Instance | BindingFlags.NonPublic;
+            using (var form = new PublicationForm(
+                origin, "demo-0096", "unused", true,
+                "orca-publication-test.A1b2C3"))
+            {
+                var open = typeof(PublicationForm).GetMethod(
+                    "OpenPreflightPage", instanceMethod);
+                var accept = typeof(PublicationForm).GetMethod(
+                    "AcceptPreflightStatus", instanceMethod);
+                var confirm = typeof(PublicationForm).GetMethod(
+                    "ConfirmTestPreflight", instanceMethod);
+                var canBegin = typeof(PublicationForm).GetMethod(
+                    "CanBeginTestRegistration", instanceMethod);
+                if (open == null || accept == null || confirm == null || canBegin == null) return false;
+                if ((bool)canBegin.Invoke(form, null)) return false;
+
+                var start = new Dictionary<string, object> { { "code", "ABCD23" } };
+                string openedAddress = null;
+                var browser = new Action<string>(address => openedAddress = address);
+                if (!(bool)open.Invoke(form, new object[] { start, browser })
+                    || openedAddress != origin + "/preflight"
+                    || (bool)canBegin.Invoke(form, null))
+                    return false;
+
+                var unseen = new Dictionary<string, object>
+                {
+                    { "seen", false }, { "code", "ABCD23" },
+                };
+                var wrongProcess = new Dictionary<string, object>
+                {
+                    { "seen", true }, { "code", "XYZ789" },
+                };
+                var seen = new Dictionary<string, object>
+                {
+                    { "seen", true }, { "code", "ABCD23" },
+                };
+                if ((bool)accept.Invoke(form, new object[] { unseen })
+                    || (bool)canBegin.Invoke(form, null)
+                    || (bool)accept.Invoke(form, new object[] { wrongProcess })
+                    || (bool)canBegin.Invoke(form, null)
+                    || !(bool)accept.Invoke(form, new object[] { seen })
+                    || (bool)canBegin.Invoke(form, null))
+                    return false;
+                if ((bool)confirm.Invoke(form, new object[] { false })
+                    || (bool)canBegin.Invoke(form, null)
+                    || !(bool)confirm.Invoke(form, new object[] { true })
+                    || !(bool)canBegin.Invoke(form, null)
+                    || (bool)confirm.Invoke(form, new object[] { true }))
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool TestFingerprintRecordIsExclusiveAndExact(string temporaryRoot)
+        {
+            var recordType = typeof(PublicationForm).Assembly.GetType(
+                "OrcaPublication.TestFingerprintRecord");
+            if (recordType == null) return false;
+            var create = recordType.GetMethod("CreateNew", BindingFlags.Static | BindingFlags.NonPublic);
+            var read = recordType.GetMethod("Read", BindingFlags.Static | BindingFlags.NonPublic);
+            var delete = recordType.GetMethod("Delete", BindingFlags.Static | BindingFlags.NonPublic);
+            if (create == null || read == null || delete == null) return false;
+
+            var root = Path.Combine(
+                temporaryRoot, "orca-publication-record-test." + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            const string sessionName = "orca-publication-test.A1b2C3";
+            const string fingerprint = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+            const string differentFingerprint = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
+            var stage = "create";
+            try
+            {
+                create.Invoke(null, new object[] { root, sessionName, fingerprint });
+                stage = "read";
+                if ((string)read.Invoke(null, new object[] { root, sessionName }) != fingerprint) return false;
+                stage = "duplicate create";
+                try
+                {
+                    create.Invoke(null, new object[] { root, sessionName, differentFingerprint });
+                    return false;
+                }
+                catch (TargetInvocationException error)
+                {
+                    if (!(error.InnerException is IOException)) return false;
+                }
+                if ((string)read.Invoke(null, new object[] { root, sessionName }) != fingerprint) return false;
+                stage = "mismatched fingerprint";
+                try
+                {
+                    delete.Invoke(null, new object[] { root, sessionName, differentFingerprint });
+                    return false;
+                }
+                catch (TargetInvocationException error)
+                {
+                    if (!(error.InnerException is InvalidOperationException)) return false;
+                }
+                stage = "different session";
+                try
+                {
+                    delete.Invoke(null, new object[]
+                    {
+                        root, "orca-publication-test.Z9x8W7", fingerprint,
+                    });
+                    return false;
+                }
+                catch (TargetInvocationException error)
+                {
+                    if (!(error.InnerException is FileNotFoundException)) return false;
+                }
+                if ((string)read.Invoke(null, new object[] { root, sessionName }) != fingerprint)
+                    return false;
+                stage = "delete";
+                delete.Invoke(null, new object[] { root, sessionName, fingerprint });
+                return !File.Exists(Path.Combine(
+                    root, "OrcaPublicationTest714717724." + sessionName + ".sha256"));
+            }
+            catch (TargetInvocationException error)
+            {
+                Console.Error.WriteLine(
+                    "WINDOWS_TEST_RECORD_STAGE: " + stage + " / "
+                    + (error.InnerException == null ? "unknown" : error.InnerException.GetType().Name));
+                throw;
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
         private static bool CandidateLoadFailureClearsDisplay(
             string candidateId, string canonical, string fingerprint,
             JavaScriptSerializer serializer)
@@ -126,8 +259,10 @@ namespace OrcaPublication
             }
         }
 
-        public static int Main()
+        public static int Main(string[] arguments)
         {
+            if (arguments == null || arguments.Length != 1 || !Path.IsPathRooted(arguments[0]))
+                return 8;
             const string candidateId = "demo-0096";
             const string canonical = "{\"id\":\"demo-0096\",\"destination\":\"ローカルのダミー受信先（GitHub への送信なし）\",\"history\":[{\"commit\":\"deadbeef\",\"title\":\"合成履歴\"}],\"pull_request\":{\"title\":\"合成タイトル\",\"body\":\"合成本文\"}}";
             string operationsType = "missing";
@@ -184,9 +319,23 @@ namespace OrcaPublication
                     return 4;
                 }
 
+                if (!PreflightRequiresBrowserAccessBeforeRegistration())
+                {
+                    Console.Error.WriteLine("WINDOWS_PREFLIGHT_GATE_REJECTED");
+                    return 6;
+                }
+
+                if (!TestFingerprintRecordIsExclusiveAndExact(arguments[0]))
+                {
+                    Console.Error.WriteLine("WINDOWS_TEST_RECORD_CREATE_NEW_REJECTED");
+                    return 7;
+                }
+
                 Console.WriteLine("WINDOWS_API_REQUEST_BOUNDARY_OK");
                 Console.WriteLine("WINDOWS_CANDIDATE_DISPLAY_OK");
                 Console.WriteLine("WINDOWS_CANDIDATE_LOAD_FAILURE_STATE_OK");
+                Console.WriteLine("WINDOWS_PREFLIGHT_GATE_OK");
+                Console.WriteLine("WINDOWS_TEST_RECORD_CREATE_NEW_OK");
                 return 0;
             }
             catch (TargetInvocationException error)

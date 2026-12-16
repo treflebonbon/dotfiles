@@ -17,6 +17,173 @@ using System.Web.Script.Serialization;
 
 namespace OrcaPublication
 {
+    internal static class TestFingerprintRecord
+    {
+        private const string FileNamePrefix = "OrcaPublicationTest714717724.";
+        private const string FileNameSuffix = ".sha256";
+
+        private static string FileName(string sessionName)
+        {
+            if (String.IsNullOrEmpty(sessionName)
+                || !System.Text.RegularExpressions.Regex.IsMatch(
+                    sessionName, "\\Aorca-publication-test\\.[A-Za-z0-9]{6}\\z"))
+                throw new InvalidOperationException("専用試験 session を確認できません。");
+            return FileNamePrefix + sessionName + FileNameSuffix;
+        }
+
+        private static string PathFor(string localAppData, string sessionName)
+        {
+            if (String.IsNullOrWhiteSpace(localAppData) || !Directory.Exists(localAppData))
+                throw new InvalidOperationException("Windows 利用者の専用試験領域を確認できません。");
+            var root = Path.GetFullPath(localAppData);
+            if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException("Windows 利用者の専用試験領域を確認できません。");
+            var identity = WindowsIdentity.GetCurrent().User;
+            if (identity == null
+                || !identity.Equals(Directory.GetAccessControl(root)
+                    .GetOwner(typeof(SecurityIdentifier))))
+                throw new InvalidOperationException("Windows 利用者の専用試験領域を確認できません。");
+            return Path.Combine(root, FileName(sessionName));
+        }
+
+        private static string CurrentPath(string sessionName)
+        {
+            return PathFor(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                sessionName);
+        }
+
+        private static void EnsureAbsent(string localAppData, string sessionName)
+        {
+            var path = PathFor(localAppData, sessionName);
+            if (File.Exists(path) || Directory.Exists(path))
+                throw new IOException("この専用試験 session の fingerprint record が既にあります。");
+            try
+            {
+                File.GetAttributes(path);
+                throw new IOException("この専用試験 session の fingerprint record が既にあります。");
+            }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+        }
+
+        internal static void EnsureCurrentAbsent(string sessionName)
+        {
+            EnsureAbsent(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                sessionName);
+        }
+
+        internal static void CreateNew(string localAppData, string sessionName, string fingerprint)
+        {
+            if (String.IsNullOrEmpty(fingerprint)
+                || !System.Text.RegularExpressions.Regex.IsMatch(fingerprint, "\\A[0-9a-f]{64}\\z"))
+                throw new InvalidOperationException("Windows key fingerprint を確認できません。");
+            var path = PathFor(localAppData, sessionName);
+            var bytes = Encoding.ASCII.GetBytes(fingerprint);
+            bool created = false;
+            try
+            {
+                using (var stream = new FileStream(
+                    path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64,
+                    FileOptions.WriteThrough))
+                {
+                    created = true;
+                    stream.Write(bytes, 0, bytes.Length);
+                    stream.Flush(true);
+                }
+                VerifyOwner(path);
+            }
+            catch
+            {
+                if (created) TryDeleteIncomplete(path, fingerprint);
+                throw;
+            }
+        }
+
+        internal static string Read(string localAppData, string sessionName)
+        {
+            var path = PathFor(localAppData, sessionName);
+            var attributes = File.GetAttributes(path);
+            if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+                throw new InvalidOperationException("Windows key fingerprint record を確認できません。");
+            VerifyOwner(path);
+            using (var stream = new FileStream(
+                path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                if (stream.Length != 64)
+                    throw new InvalidOperationException("Windows key fingerprint record を確認できません。");
+                var bytes = new byte[64];
+                var offset = 0;
+                while (offset < bytes.Length)
+                {
+                    var read = stream.Read(bytes, offset, bytes.Length - offset);
+                    if (read == 0)
+                        throw new InvalidOperationException("Windows key fingerprint record を確認できません。");
+                    offset += read;
+                }
+                var fingerprint = Encoding.ASCII.GetString(bytes);
+                if (!System.Text.RegularExpressions.Regex.IsMatch(fingerprint, "\\A[0-9a-f]{64}\\z"))
+                    throw new InvalidOperationException("Windows key fingerprint record を確認できません。");
+                return fingerprint;
+            }
+        }
+
+        internal static void Verify(string localAppData, string sessionName, string expectedFingerprint)
+        {
+            if (!String.Equals(Read(localAppData, sessionName), expectedFingerprint, StringComparison.Ordinal))
+                throw new InvalidOperationException("Windows key fingerprint record が一致しません。");
+        }
+
+        internal static void VerifyCurrent(string sessionName, string expectedFingerprint)
+        {
+            Verify(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                sessionName, expectedFingerprint);
+        }
+
+        internal static void Delete(string localAppData, string sessionName, string expectedFingerprint)
+        {
+            Verify(localAppData, sessionName, expectedFingerprint);
+            var path = PathFor(localAppData, sessionName);
+            File.Delete(path);
+            if (File.Exists(path) || Directory.Exists(path))
+                throw new IOException("Windows key fingerprint record を削除できません。");
+        }
+
+        internal static void DeleteCurrent(string sessionName, string expectedFingerprint)
+        {
+            Delete(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                sessionName, expectedFingerprint);
+        }
+
+        private static void VerifyOwner(string path)
+        {
+            var identity = WindowsIdentity.GetCurrent().User;
+            if (identity == null
+                || !identity.Equals(File.GetAccessControl(path)
+                    .GetOwner(typeof(SecurityIdentifier))))
+                throw new InvalidOperationException("Windows key fingerprint record の利用者が一致しません。");
+        }
+
+        private static void TryDeleteIncomplete(string path, string fingerprint)
+        {
+            try
+            {
+                var attributes = File.GetAttributes(path);
+                if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+                    return;
+                VerifyOwner(path);
+                var partial = File.ReadAllText(path, Encoding.ASCII);
+                if (partial.Length <= fingerprint.Length
+                    && fingerprint.StartsWith(partial, StringComparison.Ordinal))
+                    File.Delete(path);
+            }
+            catch { }
+        }
+    }
+
     public sealed class PublicationForm : Form
     {
         private const string KeyName = "OrcaPublicationTest714717724";
@@ -33,6 +200,9 @@ namespace OrcaPublication
         private readonly Button approveButton;
         private readonly Button signatureBoundaryButton;
         private readonly Button cancelButton;
+        private readonly bool fixedDemoTest;
+        private readonly string testSessionName;
+        private readonly Action<string> browserLauncher;
 
         private string fingerprint;
         private string userHash;
@@ -42,6 +212,7 @@ namespace OrcaPublication
         private string lastApprovalSignatureMessage;
         private string registrationAttempt;
         private string approvalRequest;
+        private string preflightCode;
         private bool registered;
         private bool windowsKeyReady;
         private bool busy;
@@ -50,15 +221,31 @@ namespace OrcaPublication
         private bool approvalConfirmed;
         private bool partialSend;
         private bool sendEnabled;
+        private bool preflightOpened;
+        private bool preflightAccessSeen;
+        private bool preflightConfirmed;
+        private bool testKeyCreationAttempted;
         private object[] remainingOperations = new object[0];
         private byte[] windowsKeyAuthorization;
         private byte[] registeredPublicBlob;
 
-        public PublicationForm(string serviceOrigin, string candidateId, string peerPath)
+        public PublicationForm(
+            string serviceOrigin, string candidateId, string peerPath,
+            bool fixedDemoTest = false, string testSessionName = null,
+            Action<string> browserLauncher = null)
         {
             origin = serviceOrigin.TrimEnd('/');
             this.candidateId = candidateId;
             peerExecutable = peerPath;
+            this.fixedDemoTest = fixedDemoTest;
+            this.testSessionName = testSessionName;
+            this.browserLauncher = browserLauncher;
+            if (fixedDemoTest
+                && (candidateId != "demo-0096"
+                    || String.IsNullOrEmpty(testSessionName)
+                    || !System.Text.RegularExpressions.Regex.IsMatch(
+                        testSessionName, "\\Aorca-publication-test\\.[A-Za-z0-9]{6}\\z")))
+                throw new InvalidOperationException("固定 demo の専用試験 session を確認できません。");
             json = new JavaScriptSerializer { MaxJsonLength = 2 * 1024 * 1024 };
             Text = "Orca 公開候補の本人確認";
             MinimumSize = new Size(760, 620);
@@ -114,7 +301,12 @@ namespace OrcaPublication
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.LeftToRight,
             };
-            registerButton = new Button { AutoSize = true, Enabled = false, Text = "この Windows 利用者を登録" };
+            registerButton = new Button
+            {
+                AutoSize = true,
+                Enabled = false,
+                Text = fixedDemoTest ? "ブラウザー接続を確認" : "この Windows 利用者を登録",
+            };
             approveButton = new Button { AutoSize = true, Enabled = false, Text = "候補を確認" };
             signatureBoundaryButton = new Button { AutoSize = true, Enabled = false, Text = "別アプリの署名を試す" };
             cancelButton = new Button { AutoSize = true, Text = "中止", Enabled = false };
@@ -140,6 +332,111 @@ namespace OrcaPublication
         private string Api(string path)
         {
             return origin + path;
+        }
+
+        internal bool OpenPreflightPage(
+            Dictionary<string, object> start, Action<string> openBrowser)
+        {
+            if (!fixedDemoTest || start == null || openBrowser == null
+                || testKeyCreationAttempted)
+                return false;
+            var code = ObjectString(start, "code");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(
+                code ?? "", "\\A[A-HJ-NP-Z2-9]{6}\\z"))
+                return false;
+            openBrowser(new Uri(Api("/preflight")).AbsoluteUri);
+            preflightCode = code;
+            preflightOpened = true;
+            preflightAccessSeen = false;
+            preflightConfirmed = false;
+            RefreshButtons();
+            return true;
+        }
+
+        internal bool AcceptPreflightStatus(Dictionary<string, object> status)
+        {
+            if (!fixedDemoTest || !preflightOpened || status == null
+                || !ObjectBoolean(status, "seen")
+                || !String.Equals(ObjectString(status, "code"), preflightCode, StringComparison.Ordinal))
+            {
+                preflightAccessSeen = false;
+                RefreshButtons();
+                return false;
+            }
+            preflightAccessSeen = true;
+            RefreshButtons();
+            return true;
+        }
+
+        internal bool ConfirmTestPreflight(bool accepted)
+        {
+            if (!fixedDemoTest || !preflightAccessSeen || !accepted
+                || testKeyCreationAttempted)
+                return false;
+            preflightConfirmed = true;
+            testKeyCreationAttempted = true;
+            RefreshButtons();
+            return true;
+        }
+
+        internal bool CanBeginTestRegistration()
+        {
+            return !fixedDemoTest || (preflightConfirmed && testKeyCreationAttempted);
+        }
+
+        private async Task BeginPreflightAsync()
+        {
+            busy = true;
+            preflightOpened = false;
+            preflightAccessSeen = false;
+            preflightConfirmed = false;
+            preflightCode = null;
+            RefreshButtons();
+            SetStatus("ブラウザー接続を確認しています。試験 key はまだ作成しません。");
+            try
+            {
+                var start = await OnWorker(() => PostJson("/api/preflight/start", new { }));
+                var launcher = browserLauncher ?? new Action<string>(OpenBrowser);
+                if (!OpenPreflightPage(start, launcher))
+                    throw new InvalidOperationException("preflight start rejected");
+                SetStatus("ブラウザーの照合コードと WSL2 アクセス記録を確認しています。");
+                if (!await WaitForPreflightAsync(preflightCode))
+                    throw new InvalidOperationException("preflight access was not recorded");
+                SetStatus(
+                    "接続確認に成功しました。ブラウザーと同じ照合コード（" + preflightCode
+                    + "）を確認してから、次のボタンで登録を開始してください。");
+            }
+            catch (Exception)
+            {
+                preflightOpened = false;
+                preflightAccessSeen = false;
+                preflightConfirmed = false;
+                preflightCode = null;
+                SetStatus("ブラウザーから同じ WSL2 確認サービスへの接続を確認できません。試験 key は作成していません。");
+            }
+            finally
+            {
+                busy = false;
+                RefreshButtons();
+            }
+        }
+
+        private async Task<bool> WaitForPreflightAsync(string expectedCode)
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(30);
+            while (DateTime.UtcNow < deadline)
+            {
+                try
+                {
+                    var status = await OnWorker(() => GetJson("/api/preflight/status"));
+                    if (!String.Equals(ObjectString(status, "code"), expectedCode, StringComparison.Ordinal))
+                        return false;
+                    if (AcceptPreflightStatus(status)) return true;
+                }
+                catch (WebException) { }
+                await Task.Delay(500);
+            }
+            return false;
         }
 
         private HttpWebRequest CreateApiRequest(string path, string method)
@@ -318,26 +615,67 @@ namespace OrcaPublication
         private async Task RegisterAsync()
         {
             if (busy || fingerprint == null || (registered && !windowsKeyReady)) return;
+            if (fixedDemoTest)
+            {
+                if (testKeyCreationAttempted) return;
+                if (!preflightAccessSeen)
+                {
+                    await BeginPreflightAsync();
+                    return;
+                }
+                busy = true;
+                RefreshButtons();
+                bool preflightStillValid = false;
+                try
+                {
+                    var status = await OnWorker(() => GetJson("/api/preflight/status"));
+                    preflightStillValid = AcceptPreflightStatus(status);
+                }
+                catch (Exception) { }
+                finally
+                {
+                    busy = false;
+                    RefreshButtons();
+                }
+                if (!preflightStillValid)
+                {
+                    SetStatus("ブラウザー接続の記録を再確認できません。試験 key は作成していません。");
+                    return;
+                }
+                var preflightAnswer = MessageBox.Show(
+                    this,
+                    "ブラウザーに表示された照合コードが「" + preflightCode
+                        + "」と一致することを確認しましたか？\n\nYes を選ぶと、この固定 demo 専用の試験 key を1個だけ作成し、登録要求を開始します。No の場合は key を作成しません。",
+                    "ブラウザー接続後の試験登録",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2);
+                if (!ConfirmTestPreflight(preflightAnswer == DialogResult.Yes)) return;
+            }
             bool renewing = registered;
             bool reuseExistingKey = canReuseRegisteredKey;
-            var answer = MessageBox.Show(
-                this,
-                renewing
-                    ? "現在の登録と未使用の本人確認要求を無効にし、この Windows key のままパスキー登録をやり直します。Windows key は削除も追加作成もしません。\n\n登録を更新しますか？"
-                    : reuseExistingKey
-                        ? "このアプリが保持する既存 Windows key を使ってパスキー登録を再開します。新しい Windows key は作成しません。\n\n続けますか？"
-                        : "この Windows 利用者用の CNG 署名鍵を登録します。続いてブラウザーでパスキー登録を開始できます。\n\n登録操作を続けますか？",
-                renewing ? "パスキー登録の更新" : "Windows 利用者の登録",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question,
-                MessageBoxDefaultButton.Button2);
-            if (answer != DialogResult.Yes) return;
+            if (!fixedDemoTest)
+            {
+                var answer = MessageBox.Show(
+                    this,
+                    renewing
+                        ? "現在の登録と未使用の本人確認要求を無効にし、この Windows key のままパスキー登録をやり直します。Windows key は削除も追加作成もしません。\n\n登録を更新しますか？"
+                        : reuseExistingKey
+                            ? "このアプリが保持する既存 Windows key を使ってパスキー登録を再開します。新しい Windows key は作成しません。\n\n続けますか？"
+                            : "この Windows 利用者用の CNG 署名鍵を登録します。続いてブラウザーでパスキー登録を開始できます。\n\n登録操作を続けますか？",
+                    renewing ? "パスキー登録の更新" : "Windows 利用者の登録",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2);
+                if (answer != DialogResult.Yes) return;
+            }
 
             busy = true;
             registrationAttempt = null;
             createdKeyForRegistration = false;
             RefreshButtons();
             SetStatus("登録要求を準備しています。ブラウザーの登録操作は別途ボタンを押すまで始まりません。");
+            string failureStage = "登録要求の準備";
             Exception failure = null;
             try
             {
@@ -360,7 +698,9 @@ namespace OrcaPublication
                     registrationKeyHash = setup.Item4;
                     windowsKeyAuthorization = setup.Item5;
                     registeredPublicBlob = setup.Item6;
-                    OpenBrowser(new Uri(Api((string)setup.Item3["registration_url"])).AbsoluteUri);
+                    failureStage = "ブラウザー起動";
+                    (browserLauncher ?? new Action<string>(OpenBrowser))(
+                        new Uri(Api((string)setup.Item3["registration_url"])).AbsoluteUri);
                     SetStatus("ブラウザーで「パスキー登録を開始」を押してください。スマートフォンを優先して選べます。");
                     var state = await WaitForRegistrationAsync(registrationAttempt);
                     if (state == "registered")
@@ -397,7 +737,7 @@ namespace OrcaPublication
                     else if (canReuseRegisteredKey)
                         SetStatus("登録を完了できませんでした。既存 Windows key は保持しています。同じアプリ内で再試行できます。");
                     else
-                        SetStatus("登録を完了できませんでした。WSL2 の確認サービスと Windows key を確認してください。");
+                        SetStatus(failureStage + "に失敗しました。WSL2 の確認サービスと登録状態を確認してください。");
                 }
             }
             finally
@@ -435,7 +775,13 @@ namespace OrcaPublication
 
         private Tuple<string, bool, Dictionary<string, object>, string, byte[], byte[]> BeginRegistration(bool reuseExistingKey)
         {
+            if (fixedDemoTest && !CanBeginTestRegistration())
+                throw new InvalidOperationException("ブラウザー接続確認を完了していません。");
+            if (fixedDemoTest && reuseExistingKey)
+                throw new InvalidOperationException("固定 demo の試験では既存 key を再利用しません。");
             bool created = !reuseExistingKey;
+            if (fixedDemoTest && created)
+                TestFingerprintRecord.EnsureCurrentAbsent(testSessionName);
             if (!reuseExistingKey && CngKey.Exists(KeyName, PlatformProvider))
                 throw new InvalidOperationException("専用試験 key が既にあります。既存 key は開かずに停止しました。");
             var authorization = reuseExistingKey ? windowsKeyAuthorization : new byte[20];
@@ -461,11 +807,27 @@ namespace OrcaPublication
             try
             {
                 using (key)
-                using (var signer = new ECDsaCng(key))
                 {
-                    signer.HashAlgorithm = CngAlgorithm.Sha256;
                     var publicBlob = key.Export(CngKeyBlobFormat.EccPublicBlob);
                     keyHash = Hex(SHA256.Create().ComputeHash(publicBlob));
+                    if (fixedDemoTest)
+                    {
+                        try
+                        {
+                            ValidateTrialKey(key);
+                            TestFingerprintRecord.CreateNew(
+                                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                testSessionName, keyHash);
+                        }
+                        catch
+                        {
+                            DeleteCreatedWindowsKey(key, keyHash);
+                            throw;
+                        }
+                    }
+                    using (var signer = new ECDsaCng(key))
+                    {
+                        signer.HashAlgorithm = CngAlgorithm.Sha256;
                     if (reuseExistingKey && !String.Equals(keyHash, registrationKeyHash, StringComparison.Ordinal))
                         throw new InvalidOperationException("既存 Windows key の fingerprint が一致しません。");
                     var start = PostJson("/api/registration/start", new
@@ -481,6 +843,7 @@ namespace OrcaPublication
                         signature = Convert.ToBase64String(signature),
                     });
                     return Tuple.Create(attempt, created, result, keyHash, authorization, publicBlob);
+                    }
                 }
             }
             catch
@@ -949,19 +1312,65 @@ namespace OrcaPublication
             catch (CryptographicException) { return false; }
         }
 
-        private static void DeleteWindowsKey(string expectedHash)
+        private void DeleteWindowsKey(string expectedHash)
         {
             if (String.IsNullOrEmpty(expectedHash))
                 throw new InvalidOperationException("Windows key の登録 fingerprint がありません。");
-            if (!CngKey.Exists(KeyName, PlatformProvider)) return;
-            using (var key = CngKey.Open(KeyName, PlatformProvider))
+            if (fixedDemoTest)
+                TestFingerprintRecord.VerifyCurrent(testSessionName, expectedHash);
+            if (!CngKey.Exists(KeyName, PlatformProvider))
+            {
+                if (fixedDemoTest)
+                    TestFingerprintRecord.DeleteCurrent(testSessionName, expectedHash);
+                return;
+            }
+            using (var key = CngKey.Open(
+                KeyName, PlatformProvider, CngKeyOpenOptions.Silent))
             using (var digest = SHA256.Create())
             {
+                if (fixedDemoTest) ValidateTrialKey(key);
                 var actualHash = Hex(digest.ComputeHash(key.Export(CngKeyBlobFormat.EccPublicBlob)));
                 if (!String.Equals(actualHash, expectedHash, StringComparison.Ordinal))
                     throw new InvalidOperationException("Windows key の fingerprint が一致しないため削除しません。");
                 key.Delete();
             }
+            if (CngKey.Exists(KeyName, PlatformProvider))
+                throw new InvalidOperationException("Windows key の削除を確認できません。");
+            if (fixedDemoTest)
+                TestFingerprintRecord.DeleteCurrent(testSessionName, expectedHash);
+        }
+
+        private static void DeleteCreatedWindowsKey(CngKey key, string expectedHash)
+        {
+            if (String.IsNullOrEmpty(expectedHash)
+                || key.KeyName != KeyName
+                || key.Provider.Provider != PlatformProvider.Provider)
+                throw new InvalidOperationException("作成した専用 Windows key を確認できません。");
+            using (var digest = SHA256.Create())
+            {
+                var actualHash = Hex(digest.ComputeHash(key.Export(CngKeyBlobFormat.EccPublicBlob)));
+                if (!String.Equals(actualHash, expectedHash, StringComparison.Ordinal))
+                    throw new InvalidOperationException("作成した Windows key の fingerprint が一致しません。");
+            }
+            key.Delete();
+            if (CngKey.Exists(KeyName, PlatformProvider))
+                throw new InvalidOperationException("作成した Windows key の削除を確認できません。");
+        }
+
+        private static void ValidateTrialKey(CngKey key)
+        {
+            var curveName = Encoding.Unicode.GetString(
+                key.GetProperty("ECCCurveName", CngPropertyOptions.None).GetValue()).TrimEnd('\0');
+            if (key.KeyName != KeyName
+                || key.Provider.Provider != PlatformProvider.Provider
+                || key.AlgorithmGroup.AlgorithmGroup != CngAlgorithmGroup.ECDsa.AlgorithmGroup
+                || key.KeySize != 256
+                || (curveName != "nistP256" && curveName != "secP256r1")
+                || key.KeyUsage != CngKeyUsages.Signing
+                || key.ExportPolicy != CngExportPolicies.None
+                || key.IsEphemeral
+                || key.IsMachineKey)
+                throw new InvalidOperationException("専用試験 Windows key の種類を確認できません。");
         }
 
         private static string CurrentWindowsUserHash()
@@ -1015,12 +1424,25 @@ namespace OrcaPublication
 
         private void RefreshButtons()
         {
-            registerButton.Text = registered
-                ? "パスキー登録を更新"
-                : (canReuseRegisteredKey ? "既存 key で登録を再試行" : "この Windows 利用者を登録");
-            registerButton.Enabled = !busy && fingerprint != null
-                && (!registered || windowsKeyReady)
-                && (!canReuseRegisteredKey || windowsKeyAuthorization != null);
+            if (fixedDemoTest)
+            {
+                registerButton.Text = testKeyCreationAttempted
+                    ? "固定 demo の試験登録は開始済みです"
+                    : preflightAccessSeen
+                        ? "接続確認後に試験登録を開始"
+                        : "ブラウザー接続を確認";
+                registerButton.Enabled = !busy && fingerprint != null
+                    && !testKeyCreationAttempted && !registered && !canReuseRegisteredKey;
+            }
+            else
+            {
+                registerButton.Text = registered
+                    ? "パスキー登録を更新"
+                    : (canReuseRegisteredKey ? "既存 key で登録を再試行" : "この Windows 利用者を登録");
+                registerButton.Enabled = !busy && fingerprint != null
+                    && (!registered || windowsKeyReady)
+                    && (!canReuseRegisteredKey || windowsKeyAuthorization != null);
+            }
             approveButton.Enabled = !busy && registered && windowsKeyReady
                 && fingerprint != null && !partialSend;
             signatureBoundaryButton.Enabled = !busy && approvalConfirmed && windowsKeyReady
@@ -1210,8 +1632,13 @@ namespace OrcaPublication
         private static void Main(string[] arguments)
         {
             Uri origin;
+            bool fixedDemoTest = arguments.Length == 5
+                && arguments[3] == "--fixed-demo-test"
+                && arguments[1] == "demo-0096"
+                && System.Text.RegularExpressions.Regex.IsMatch(
+                    arguments[4], "\\Aorca-publication-test\\.[A-Za-z0-9]{6}\\z");
             bool peerIsExpected = false;
-            if (arguments.Length == 3)
+            if (arguments.Length == 3 || fixedDemoTest)
             {
                 try
                 {
@@ -1222,7 +1649,8 @@ namespace OrcaPublication
                 }
                 catch (ArgumentException) { }
             }
-            if (arguments.Length != 3 || !Uri.TryCreate(arguments[0], UriKind.Absolute, out origin)
+            if ((arguments.Length != 3 && !fixedDemoTest)
+                || !Uri.TryCreate(arguments[0], UriKind.Absolute, out origin)
                 || origin.Scheme != Uri.UriSchemeHttp || origin.Host != "localhost"
                 || !String.IsNullOrEmpty(origin.UserInfo)
                 || origin.AbsolutePath != "/"
@@ -1252,7 +1680,9 @@ namespace OrcaPublication
                 {
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
-                    Application.Run(new PublicationForm(origin.GetLeftPart(UriPartial.Authority), arguments[1], arguments[2]));
+                    Application.Run(new PublicationForm(
+                        origin.GetLeftPart(UriPartial.Authority), arguments[1], arguments[2],
+                        fixedDemoTest, fixedDemoTest ? arguments[4] : null));
                 }
                 finally { instance.ReleaseMutex(); }
             }

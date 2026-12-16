@@ -414,6 +414,56 @@ class PublicationHttpTests(unittest.TestCase):
             "rejected",
         )
 
+    def test_fixed_demo_preflight_records_browser_access_without_registration(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            server = service.create_server(
+                Path(scratch) / "state", fixed_demo_test=True
+            )
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            base_url = f"http://localhost:{server.server_port}"
+            try:
+                start = Request(
+                    base_url + "/api/preflight/start",
+                    data=b"{}",
+                    headers={"Content-Type": "application/json", "Origin": base_url},
+                    method="POST",
+                )
+                with urlopen(start, timeout=5) as response:
+                    preflight = json.load(response)
+                self.assertRegex(preflight["code"], r"\A[A-HJ-NP-Z2-9]{6}\Z")
+                self.assertFalse(
+                    self._get_json(base_url, "/api/preflight/status")["seen"]
+                )
+
+                with urlopen(base_url + "/preflight", timeout=5) as response:
+                    page = response.read().decode("utf-8")
+                    self.assertEqual(response.headers.get_content_type(), "text/html")
+                self.assertIn(preflight["code"], page)
+                self.assertIn("認証・署名・候補表示・送信は始まりません", page)
+                self.assertNotIn("navigator.credentials", page)
+                self.assertTrue(
+                    self._get_json(base_url, "/api/preflight/status")["seen"]
+                )
+                self.assertEqual(server.app.registrations, {})
+                self.assertIsNone(server.app.registration())
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=5)
+
+    def test_normal_service_has_no_fixed_demo_preflight(self):
+        self.post_expect_error("/api/preflight/start", {}, 404)
+        with self.assertRaises(HTTPError) as error:
+            urlopen(self.base_url + "/preflight", timeout=5)
+        self.assertEqual(error.exception.code, 404)
+        error.exception.close()
+
+    @staticmethod
+    def _get_json(base_url, path):
+        with urlopen(base_url + path, timeout=5) as response:
+            return json.load(response)
+
     def test_test_session_uses_an_isolated_state_directory(self):
         with tempfile.TemporaryDirectory() as scratch:
             state_dir = Path(scratch) / "orca-publication-test.A1b2C3"
@@ -430,7 +480,9 @@ class PublicationHttpTests(unittest.TestCase):
             ):
                 service.main(["--test-session", str(state_dir)])
             launch.assert_called_once()
+            self.assertRegex(launch.call_args.args[0], r"\Ahttp://localhost:[0-9]{1,5}\Z")
             self.assertEqual(launch.call_args.args[1], service.CANDIDATE["id"])
+            self.assertEqual(launch.call_args.kwargs["test_session_name"], state_dir.name)
             self.assertTrue((state_dir / "publication.sqlite3").is_file())
 
     def test_test_session_sends_dynamic_candidate_to_its_isolated_dummy_receiver(self):
@@ -455,7 +507,8 @@ class PublicationHttpTests(unittest.TestCase):
                 servers.append(server)
                 return server
 
-            def drive_client(origin, candidate_id):
+            def drive_client(origin, candidate_id, test_session_name=None):
+                self.assertIsNone(test_session_name)
                 self.server = servers[-1]
                 self.base_url = origin
                 self.candidate_id = candidate_id
@@ -485,7 +538,9 @@ class PublicationHttpTests(unittest.TestCase):
                     patch.object(service, "launch_windows_app", side_effect=drive_client) as launch,
                 ):
                     service.main(["--test-session", str(state_dir), candidate["id"]])
-                launch.assert_called_once_with(servers[0].origin, candidate["id"])
+                launch.assert_called_once_with(
+                    servers[0].origin, candidate["id"], test_session_name=None
+                )
             finally:
                 self.server = prior_server
                 self.base_url = prior_base_url
@@ -580,13 +635,14 @@ class PublicationHttpTests(unittest.TestCase):
             keep.write_text("keep", encoding="utf-8")
             db_path = state_dir / "publication.sqlite3"
             connection = sqlite3.connect(db_path)
+            public_blob = cng_public_blob(ec.generate_private_key(ec.SECP256R1()))
             with connection:
                 connection.execute(
                     "CREATE TABLE registration (singleton INTEGER PRIMARY KEY, key_name TEXT, windows_public_key BLOB)"
                 )
                 connection.execute(
                     "INSERT INTO registration VALUES (1, ?, ?)",
-                    (service.KEY_NAME, cng_public_blob(ec.generate_private_key(ec.SECP256R1()))),
+                    (service.KEY_NAME, public_blob),
                 )
             connection.close()
             db_path.chmod(0o600)
@@ -597,8 +653,149 @@ class PublicationHttpTests(unittest.TestCase):
             ):
                 self.assertEqual(cleanup.remove_test_session(state_dir), "TEST_KEY_REMOVED")
             run_windows.assert_called_once()
+            script = base64.b64decode(run_windows.call_args.args[0][-1]).decode("utf-16le")
+            self.assertIn("orca-publication-test.A1b2C3", script)
+            self.assertIn(hashlib.sha256(public_blob).hexdigest(), script)
+            self.assertIn("GetProperty('ECCCurveName'", script)
+            self.assertIn("nistP256", script)
             self.assertFalse(state_dir.exists())
             self.assertEqual(keep.read_text(encoding="utf-8"), "keep")
+
+    def test_cleanup_after_wsl_reset_requires_missing_session_and_uses_local_record(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            missing_session = root / "orca-publication-test.A1b2C3"
+            result = subprocess.CompletedProcess([], 0, "TEST_KEY_REMOVED\n", "")
+            with (
+                patch.object(cleanup, "TEST_SESSION_ROOT", root),
+                patch.object(cleanup.subprocess, "run", return_value=result) as run_windows,
+            ):
+                self.assertEqual(
+                    cleanup.remove_test_session_after_wsl_reset(missing_session),
+                    "TEST_KEY_REMOVED",
+                )
+            run_windows.assert_called_once()
+            encoded = run_windows.call_args.args[0][-1]
+            script = base64.b64decode(encoded).decode("utf-16le")
+            self.assertLess(
+                script.index("Parser]::ParseInput"), script.index("Invoke-Expression")
+            )
+            self.assertIn("if ($parseErrors.Count -ne 0) { exit 65 }", script)
+            self.assertIn("LocalApplicationData", script)
+            self.assertIn(
+                "OrcaPublicationTest714717724.orca-publication-test.A1b2C3.sha256",
+                script,
+            )
+            self.assertIn("Microsoft Platform Crypto Provider", script)
+            self.assertIn("ECCCurveName", script)
+            self.assertIn("TEST_KEY_REMOVED", script)
+            self.assertIn("[IO.File]::Delete($recordPath)", script)
+
+    def test_windows_cleanup_failure_does_not_expose_encoded_script_or_fingerprint(self):
+        fingerprint = "0123456789abcdef" * 4
+        result = subprocess.CompletedProcess([], 65, "", fingerprint)
+        with patch.object(cleanup.subprocess, "run", return_value=result) as run_windows:
+            with self.assertRaisesRegex(RuntimeError, "cleanup failed") as error:
+                cleanup.invoke_windows_cleanup("orca-publication-test.A1b2C3", fingerprint)
+        self.assertNotIn(fingerprint, str(error.exception))
+        self.assertNotIn(run_windows.call_args.args[0][-1], str(error.exception))
+
+    def test_empty_registration_table_has_no_database_fingerprint(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            db_path = Path(scratch) / "publication.sqlite3"
+            with closing(sqlite3.connect(db_path)) as connection, connection:
+                connection.execute(
+                    "CREATE TABLE registration (singleton INTEGER PRIMARY KEY, key_name TEXT, windows_public_key BLOB)"
+                )
+            self.assertIsNone(cleanup.registered_key_hash(db_path))
+            script = cleanup.windows_cleanup_script(
+                "orca-publication-test.A1b2C3"
+            )
+            self.assertIn("$databaseHash = ''", script)
+            self.assertIn(
+                "OrcaPublicationTest714717724.orca-publication-test.A1b2C3.sha256",
+                script,
+            )
+
+    def test_cleanup_removes_empty_trial_state_after_key_and_record_were_removed(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            state_dir = root / "orca-publication-test.A1b2C3"
+            state_dir.mkdir(mode=0o700)
+            db_path = state_dir / "publication.sqlite3"
+            with closing(sqlite3.connect(db_path)) as connection, connection:
+                connection.execute(
+                    "CREATE TABLE registration (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), registration_id TEXT NOT NULL UNIQUE, key_name TEXT NOT NULL, windows_user_hash TEXT NOT NULL, windows_public_key BLOB NOT NULL, credential_data BLOB NOT NULL)"
+                )
+                connection.execute(
+                    "CREATE TABLE send_progress (request_id TEXT NOT NULL, candidate_id TEXT NOT NULL, operation TEXT NOT NULL, fingerprint TEXT NOT NULL, status TEXT NOT NULL, PRIMARY KEY (request_id, operation))"
+                )
+                connection.execute(
+                    "CREATE TABLE publication_requests (request_id TEXT PRIMARY KEY, candidate_id TEXT NOT NULL, registration_id TEXT NOT NULL, confirmed_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)"
+                )
+            db_path.chmod(0o600)
+            receiver_path = state_dir / "dummy-receiver.sqlite3"
+            with closing(sqlite3.connect(receiver_path)) as connection, connection:
+                connection.execute(
+                    "CREATE TABLE receipts (candidate_id TEXT NOT NULL, operation TEXT NOT NULL, request_id TEXT NOT NULL, receipt_id TEXT NOT NULL UNIQUE, payload TEXT NOT NULL, received_at INTEGER NOT NULL, PRIMARY KEY (candidate_id, operation))"
+                )
+            receiver_path.chmod(0o600)
+            result = subprocess.CompletedProcess([], 0, "TEST_KEY_ABSENT\n", "")
+            with (
+                patch.object(cleanup, "TEST_SESSION_ROOT", root),
+                patch.object(cleanup.subprocess, "run", return_value=result) as run_windows,
+            ):
+                self.assertEqual(cleanup.remove_test_session(state_dir), "TEST_KEY_ABSENT")
+            self.assertFalse(state_dir.exists())
+            script = base64.b64decode(run_windows.call_args.args[0][-1]).decode("utf-16le")
+            self.assertIn("if ($databaseHash -ne '' -or [Security.Cryptography.CngKey]::Exists", script)
+            self.assertIn("Write-Output 'TEST_KEY_ABSENT'", script)
+
+    def test_cleanup_rejects_nonempty_trial_state_when_key_and_record_are_unknown(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            state_dir = root / "orca-publication-test.A1b2C3"
+            state_dir.mkdir(mode=0o700)
+            db_path = state_dir / "publication.sqlite3"
+            with closing(sqlite3.connect(db_path)) as connection, connection:
+                connection.execute(
+                    "CREATE TABLE registration (singleton INTEGER PRIMARY KEY, key_name TEXT, windows_public_key BLOB)"
+                )
+                connection.execute(
+                    "CREATE TABLE send_progress (request_id TEXT, candidate_id TEXT, operation TEXT, fingerprint TEXT, status TEXT)"
+                )
+                connection.execute(
+                    "CREATE TABLE publication_requests (request_id TEXT, candidate_id TEXT, registration_id TEXT, confirmed_at INTEGER, expires_at INTEGER)"
+                )
+                connection.execute(
+                    "INSERT INTO publication_requests VALUES ('request', 'candidate', 'registration', 1, 2)"
+                )
+            db_path.chmod(0o600)
+            with (
+                patch.object(cleanup, "TEST_SESSION_ROOT", root),
+                patch.object(cleanup.subprocess, "run") as run_windows,
+            ):
+                with self.assertRaisesRegex(ValueError, "空の専用試験 database"):
+                    cleanup.remove_test_session(state_dir)
+            run_windows.assert_not_called()
+            self.assertTrue(db_path.is_file())
+
+    def test_cleanup_after_wsl_reset_refuses_an_existing_or_unexpected_path(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            existing_session = root / "orca-publication-test.A1b2C3"
+            existing_session.mkdir(mode=0o700)
+            outside = Path(scratch) / "elsewhere"
+            result = subprocess.CompletedProcess([], 0, "TEST_KEY_REMOVED\n", "")
+            with (
+                patch.object(cleanup, "TEST_SESSION_ROOT", root),
+                patch.object(cleanup.subprocess, "run", return_value=result) as run_windows,
+            ):
+                with self.assertRaisesRegex(ValueError, "存在"):
+                    cleanup.remove_test_session_after_wsl_reset(existing_session)
+                with self.assertRaisesRegex(ValueError, "専用"):
+                    cleanup.remove_test_session_after_wsl_reset(outside)
+            run_windows.assert_not_called()
 
     def test_test_cleanup_refuses_a_state_directory_changed_while_deleting_the_windows_key(self):
         for mutation in ("added file", "replaced directory"):
