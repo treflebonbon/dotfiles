@@ -425,7 +425,7 @@ Ponytail を導入する際は `sync-codex-managed-config` が本体のコミッ
 
 1. Orca のエラー詳細から発生日時（タイムゾーン付き）、`threadId`、`turnId`、`run.sourcePath`、`run.entries` のエラー文を控える。`source` が `plugin` で、パスが `ponytail/ponytail/<version>/hooks/claude-codex-hooks.json` で終わることを確認する。
 2. 同じホスト・同じ worktree の Orca ターミナルで `codex --version` を記録し、通常の `codex` で `/hooks` → `SessionStart` → Ponytail を開く。登録元が手順 1 と同じか、有効か、信頼状態は何かを控える。表示がない場合やパスが違う場合は、CLI の `CODEX_HOME`（既定は `~/.codex`）とエラーのパスを照合する。
-3. `Trusted` なら設定を変えず、同じ worktree の Agent Picker から **新しい Codex スレッド**を開き、「OK とだけ返して」と送る。返信の有無と同じエラーの有無を別々に記録する。返信がありエラーが出なければ「新規スレッドで再現せず」と記録し、再承認は行わない。
+3. 手順 2 で対象の hook が無効なら、`Trusted` でも実行されないため「未確認（hook 無効）」と記録する。**有効かつ `Trusted` の場合のみ**、設定を変えずに同じ worktree の Agent Picker から新しい Codex スレッドを開き、「OK とだけ返して」と送る。返信の有無と同じエラーの有無を別々に記録する。返信がありエラーが出なければ「新規スレッドで再現せず」と記録し、再承認は行わない。
 4. `Trusted` でも再発した場合は、新旧のスレッドで手順 1 の記録を比較する。`Modified` や `New hook` の場合も、直前の同期・更新の有無と、該当バージョンのキャッシュに `.git` や固定版の配布元と異なるファイルがないかを確認する。hook 定義が同じでもプラグイン内の別ファイルの変更で承認が必要になることがある。
 5. 承認待ちの場合は、ユーザーが変更内容と出所を確認し、信頼できる場合に限り [`/hooks` で承認](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks)して手順 3 を繰り返す。差分の理由が不明な場合は承認を保留する。調査結果を共有するときは設定全文・hook の引数・ハッシュ値を含めない。
 
