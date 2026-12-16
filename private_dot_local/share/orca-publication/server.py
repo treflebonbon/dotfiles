@@ -38,7 +38,9 @@ from fido2.webauthn import (
 
 
 CNG_BLOB_HEADER = b"ECS1\x20\x00\x00\x00"
-KEY_NAME = "OrcaPublicationDemo0096"
+KEY_NAME = "OrcaPublicationTest714717724"
+TEST_SESSION_ROOT = Path("/tmp/codex")
+TEST_SESSION_NAME = re.compile(r"orca-publication-test\.[A-Za-z0-9]{6}\Z")
 REGISTRATION_TTL = 180
 APPROVAL_TTL = 600
 MAX_BODY_BYTES = 1024 * 1024
@@ -128,6 +130,45 @@ def secure_state_dir(path):
     else:
         os.close(descriptor)
     return db_path
+
+
+def test_session_dir(path):
+    path = Path(path)
+    root = TEST_SESSION_ROOT
+    try:
+        root_info = root.lstat()
+        path_info = path.lstat()
+    except OSError as error:
+        raise ValueError("専用試験 directory を確認できません") from error
+    if (
+        root.is_symlink()
+        or not root.is_dir()
+        or root_info.st_uid != os.getuid()
+        or root_info.st_mode & 0o077
+        or path.parent != root
+        or not TEST_SESSION_NAME.fullmatch(path.name)
+        or path.is_symlink()
+        or not path.is_dir()
+        or path_info.st_uid != os.getuid()
+        or path_info.st_mode & 0o077
+    ):
+        raise ValueError("専用試験 directory は /tmp/codex の本人専用 directory に限定してください")
+    allowed = {
+        "publication.sqlite3",
+        "publication.sqlite3-journal",
+        "publication.sqlite3-shm",
+        "publication.sqlite3-wal",
+    }
+    for entry in path.iterdir():
+        metadata = entry.lstat()
+        if (
+            entry.name not in allowed
+            or entry.is_symlink()
+            or not entry.is_file()
+            or metadata.st_uid != os.getuid()
+        ):
+            raise ValueError("専用試験 directory に想定外の内容があります")
+    return path
 
 
 def windows_public_key(public_blob):
@@ -788,8 +829,10 @@ def launch_windows_app(origin, candidate_id):
         raise RuntimeError("temporary app directory escaped /tmp/codex")
     try:
         source = windows_path(Path(__file__).with_name("WindowsClient.cs"))
+        peer_source = windows_path(Path(__file__).with_name("WindowsBoundaryPeer.cs"))
         executable = windows_path(temp_dir / "OrcaPublication.exe")
-        values = [source, executable, origin, candidate_id]
+        peer_executable = windows_path(temp_dir / "OrcaPublicationPeer.exe")
+        values = [source, peer_source, executable, peer_executable, origin, candidate_id]
         encoded = [
             base64.b64encode(value.encode("utf-8")).decode("ascii")
             for value in values
@@ -797,7 +840,7 @@ def launch_windows_app(origin, candidate_id):
         script = f"""
 $ErrorActionPreference = 'Stop'
 $values = @({', '.join("[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + value + "'))" for value in encoded)})
-$source, $executable, $origin, $candidate = $values
+$source, $peerSource, $executable, $peerExecutable, $origin, $candidate = $values
 $compiler = @(
   "$env:WINDIR\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe",
   "$env:WINDIR\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe"
@@ -805,7 +848,9 @@ $compiler = @(
 if (-not $compiler) {{ throw 'Windows .NET Framework C# compiler is unavailable.' }}
 & $compiler /nologo /codepage:65001 /target:winexe /out:$executable /r:System.Core.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll $source
 if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}
-$process = Start-Process -FilePath $executable -ArgumentList @($origin, $candidate) -Wait -PassThru
+& $compiler /nologo /codepage:65001 /target:exe /out:$peerExecutable /r:System.Core.dll $peerSource
+if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}
+$process = Start-Process -FilePath $executable -ArgumentList @($origin, $candidate, $peerExecutable) -Wait -PassThru
 exit $process.ExitCode
 """
         encoded_script = base64.b64encode(script.encode("utf-16le")).decode("ascii")
@@ -831,15 +876,19 @@ exit $process.ExitCode
 
 def main(arguments=None):
     arguments = sys.argv[1:] if arguments is None else arguments
+    if len(arguments) != 2 or arguments[0] != "--test-session":
+        raise SystemExit("使用方法: orca-publication --test-session /tmp/codex/orca-publication-test.XXXXXX")
     if "microsoft" not in os.uname().release.lower():
         raise SystemExit("このコマンドは WSL2 専用です。")
-    candidate_id = arguments[0] if arguments else CANDIDATE["id"]
-    if len(arguments) > 1 or candidate_id != CANDIDATE["id"]:
-        raise SystemExit("使用方法: orca-publication [demo-0096]")
-    state_home = Path.home() / ".local/state/orca-publication"
+    try:
+        state_home = test_session_dir(arguments[1])
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+    candidate_id = CANDIDATE["id"]
     server = create_server(state_home)
     service_thread = threading.Thread(target=server.serve_forever, daemon=True)
     service_thread.start()
+    print(f"専用のローカル試験状態: {state_home}", flush=True)
     print("WSL2 の localhost 確認サービスを起動しました。", flush=True)
     try:
         launch_windows_app(server.origin, candidate_id)

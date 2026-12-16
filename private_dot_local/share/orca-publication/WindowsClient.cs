@@ -15,33 +15,40 @@ namespace OrcaPublication
 {
     public sealed class PublicationForm : Form
     {
-        private const string KeyName = "OrcaPublicationDemo0096";
+        private const string KeyName = "OrcaPublicationTest714717724";
         private const string CandidateId = "demo-0096";
         private const string KeyUserHashPrefix = "orca-publication-user-v1|";
         private static readonly CngProvider PlatformProvider = new CngProvider("Microsoft Platform Crypto Provider");
 
         private readonly string origin;
+        private readonly string peerExecutable;
         private readonly JavaScriptSerializer json;
         private readonly Label stateLabel;
         private readonly TextBox candidateBox;
         private readonly Button registerButton;
         private readonly Button approveButton;
+        private readonly Button signatureBoundaryButton;
         private readonly Button cancelButton;
 
         private string fingerprint;
         private string userHash;
         private string registeredKeyHash;
         private string registrationKeyHash;
+        private string lastApprovalSignatureMessage;
         private string registrationAttempt;
         private string approvalRequest;
         private bool registered;
         private bool windowsKeyReady;
         private bool busy;
         private bool createdKeyForRegistration;
+        private bool approvalConfirmed;
+        private byte[] windowsKeyAuthorization;
+        private byte[] registeredPublicBlob;
 
-        public PublicationForm(string serviceOrigin, string candidateId)
+        public PublicationForm(string serviceOrigin, string candidateId, string peerPath)
         {
             origin = serviceOrigin.TrimEnd('/');
+            peerExecutable = peerPath;
             json = new JavaScriptSerializer { MaxJsonLength = 2 * 1024 * 1024 };
             Text = "Orca 公開候補の本人確認";
             MinimumSize = new Size(760, 620);
@@ -99,15 +106,18 @@ namespace OrcaPublication
             };
             registerButton = new Button { AutoSize = true, Enabled = false, Text = "この Windows 利用者を登録" };
             approveButton = new Button { AutoSize = true, Enabled = false, Text = "候補を確認して本人確認" };
+            signatureBoundaryButton = new Button { AutoSize = true, Enabled = false, Text = "別アプリの署名を試す" };
             cancelButton = new Button { AutoSize = true, Text = "中止", Enabled = false };
             buttons.Controls.Add(registerButton);
             buttons.Controls.Add(approveButton);
+            buttons.Controls.Add(signatureBoundaryButton);
             buttons.Controls.Add(cancelButton);
             layout.Controls.Add(buttons, 0, 3);
             Controls.Add(layout);
 
             registerButton.Click += async delegate { await RegisterAsync(); };
             approveButton.Click += async delegate { await ApproveAsync(); };
+            signatureBoundaryButton.Click += async delegate { await RunSignatureBoundaryAsync(); };
             cancelButton.Click += async delegate { await CancelAsync(); };
             FormClosing += OnFormClosing;
             Shown += async delegate { await LoadCandidateAsync(candidateId); };
@@ -184,10 +194,13 @@ namespace OrcaPublication
                 if (registered)
                 {
                     registeredKeyHash = ObjectString(status, "windows_public_key_hash");
-                    windowsKeyReady = userHash == ObjectString(status, "windows_user_hash")
+                    windowsKeyReady = windowsKeyAuthorization != null
+                        && userHash == ObjectString(status, "windows_user_hash")
                         && await OnWorker(() => LocalWindowsKeyMatches(registeredKeyHash));
                     if (windowsKeyReady)
                         SetStatus("この Windows 利用者の登録があります。候補を確認後、必要なときだけ本人確認を開始できます。");
+                    else if (windowsKeyAuthorization == null)
+                        SetStatus("登録済みの試験鍵はありますが、このプロセスは認証値を保持していません。署名は行わず、同じ試験 session 内で続行してください。");
                     else
                         SetStatus("このサービスには登録がありますが、この Windows 利用者の key と一致しません。本人確認を開始できません。");
                 }
@@ -230,6 +243,8 @@ namespace OrcaPublication
                     registrationAttempt = setup.Item1;
                     createdKeyForRegistration = setup.Item2;
                     registrationKeyHash = setup.Item4;
+                    windowsKeyAuthorization = setup.Item5;
+                    registeredPublicBlob = setup.Item6;
                     OpenBrowser(new Uri(Api((string)setup.Item3["registration_url"])).AbsoluteUri);
                     SetStatus("ブラウザーで「パスキー登録を開始」を押してください。スマートフォンを優先して選べます。");
                     var state = await WaitForRegistrationAsync(registrationAttempt);
@@ -239,8 +254,9 @@ namespace OrcaPublication
                         createdKeyForRegistration = false;
                         var status = await OnWorker(() => GetJson("/api/registration/status"));
                         registeredKeyHash = ObjectString(status, "windows_public_key_hash");
-                    windowsKeyReady = userHash == ObjectString(status, "windows_user_hash")
-                        && registrationKeyHash == registeredKeyHash;
+                        windowsKeyReady = windowsKeyAuthorization != null
+                            && userHash == ObjectString(status, "windows_user_hash")
+                            && registrationKeyHash == registeredKeyHash;
                         SetStatus("登録が完了しました。候補の送信は行っていません。");
                     }
                     else
@@ -273,19 +289,21 @@ namespace OrcaPublication
             }
         }
 
-        private Tuple<string, bool, Dictionary<string, object>, string> BeginRegistration()
+        private Tuple<string, bool, Dictionary<string, object>, string, byte[], byte[]> BeginRegistration()
         {
-            CngKey key;
-            bool created = false;
             if (CngKey.Exists(KeyName, PlatformProvider))
+                throw new InvalidOperationException("専用試験 key が既にあります。既存 key は開かずに停止しました。");
+
+            var authorization = new byte[20];
+            using (var random = RandomNumberGenerator.Create()) random.GetBytes(authorization);
+            CngKey key;
+            try { key = CreateWindowsKey(authorization); }
+            catch
             {
-                key = CngKey.Open(KeyName, PlatformProvider);
+                Array.Clear(authorization, 0, authorization.Length);
+                throw;
             }
-            else
-            {
-                key = CreateWindowsKey();
-                created = true;
-            }
+            bool created = true;
             string attempt = null;
             try
             {
@@ -307,7 +325,7 @@ namespace OrcaPublication
                     {
                         signature = Convert.ToBase64String(signature),
                     });
-                    return Tuple.Create(attempt, created, result, keyHash);
+                    return Tuple.Create(attempt, created, result, keyHash, authorization, publicBlob);
                 }
             }
             catch
@@ -317,7 +335,14 @@ namespace OrcaPublication
                     try { PostJson("/api/registration/" + attempt + "/cancel", new { }); }
                     catch { }
                 }
-                if (created) DeleteWindowsKey();
+                try
+                {
+                    if (created) DeleteWindowsKey();
+                }
+                finally
+                {
+                    Array.Clear(authorization, 0, authorization.Length);
+                }
                 throw;
             }
         }
@@ -343,7 +368,7 @@ namespace OrcaPublication
 
         private async Task ApproveAsync()
         {
-            if (busy || !registered || !windowsKeyReady || fingerprint == null) return;
+            if (busy || !registered || !windowsKeyReady || windowsKeyAuthorization == null || fingerprint == null) return;
             var answer = MessageBox.Show(
                 this,
                 "表示中の全候補項目を確認してください。続行すると、その候補全体の指紋とチャレンジを Windows key で署名し、続いてパスキーで本人確認します。\n\n外部への送信は行いません。続けますか？",
@@ -355,6 +380,8 @@ namespace OrcaPublication
 
             busy = true;
             approvalRequest = null;
+            approvalConfirmed = false;
+            lastApprovalSignatureMessage = null;
             RefreshButtons();
             SetStatus("確認した固定候補の本人確認を準備しています。");
             Exception failure = null;
@@ -362,15 +389,23 @@ namespace OrcaPublication
             {
                 try
                 {
-                    var result = await OnWorker(() => BeginApproval());
+                    var authorization = windowsKeyAuthorization;
+                    var result = await OnWorker(() => BeginApproval(authorization));
                     approvalRequest = result.Item1;
+                    lastApprovalSignatureMessage = result.Item3;
                     OpenBrowser(new Uri(Api((string)result.Item2["authorization_url"])).AbsoluteUri);
                     SetStatus("ブラウザーで「本人確認を開始」を押してください。認証器はその操作後に起動します。");
                     var state = await WaitForApprovalAsync(approvalRequest);
                     if (state == "confirmed")
+                    {
+                        approvalConfirmed = true;
                         SetStatus("本人確認が完了しました。候補の送信は行っていません。");
+                    }
                     else
+                    {
+                        lastApprovalSignatureMessage = null;
                         SetStatus("本人確認は確定しませんでした（" + DisplayState(state) + "）。候補は送信されていません。");
+                    }
                 }
                 catch (Exception error) { failure = error; }
                 if (failure != null)
@@ -380,6 +415,7 @@ namespace OrcaPublication
                         try { await OnWorker(() => PostJson("/api/approvals/" + approvalRequest + "/cancel", new { })); }
                         catch { }
                     }
+                    lastApprovalSignatureMessage = null;
                     SetStatus("本人確認を完了できませんでした。Windows key とブラウザーの状態を確認してください。");
                 }
             }
@@ -391,9 +427,82 @@ namespace OrcaPublication
             }
         }
 
-        private Tuple<string, Dictionary<string, object>> BeginApproval()
+        private async Task RunSignatureBoundaryAsync()
         {
-            using (var key = OpenRegisteredKey())
+            if (busy || !approvalConfirmed || windowsKeyAuthorization == null
+                || registeredPublicBlob == null || lastApprovalSignatureMessage == null)
+                return;
+            var answer = MessageBox.Show(
+                this,
+                "直近に本人確認した同じ候補要求を、別の実行ファイルから署名できるか試します。鍵名・公開鍵・署名文だけを渡し、認証値は渡しません。送信先への通信はありません。\n\nWindows の鍵 UI が表示された場合は、一般的な承認だけを選び、PIN や秘密値を求められたら入力せず中止してください。その場合は UI ありの拒否を未確認として記録します。\n\n試験を開始しますか？",
+                "別アプリの署名境界試験",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes) return;
+
+            busy = true;
+            RefreshButtons();
+            try
+            {
+                var message = lastApprovalSignatureMessage;
+                var publicBlob = registeredPublicBlob;
+                var silent = await OnWorker(() => RunPeerSignature("silent", publicBlob, message));
+                SetStatus("別アプリ（UI なし）: " + silent);
+                var interactive = await OnWorker(() => RunPeerSignature("interactive", publicBlob, message));
+                var dialog = MessageBox.Show(
+                    this,
+                    "UI を許可した別アプリの試行中に、Windows の鍵 provider UI が表示されましたか？PIN や秘密値を入力した場合は試験を無効として扱ってください。",
+                    "Windows provider UI の観測",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2);
+                SetStatus(
+                    "別アプリ（UI なし）: " + silent
+                    + "\r\n別アプリ（UI 許可）: " + interactive
+                    + "\r\nWindows provider UI 表示: "
+                    + (dialog == DialogResult.Yes ? "あり" : "なし")
+                    + "。候補とパスキーの再確認は『候補を確認して本人確認』から行えます。");
+            }
+            catch (Exception)
+            {
+                SetStatus("別アプリの署名試験を完了できませんでした。両条件とも未確認として記録してください。");
+            }
+            finally
+            {
+                busy = false;
+                RefreshButtons();
+            }
+        }
+
+        private string RunPeerSignature(string mode, byte[] publicBlob, string message)
+        {
+            var start = new ProcessStartInfo(peerExecutable, mode)
+            {
+                UseShellExecute = false,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = mode == "silent",
+                WindowStyle = mode == "silent" ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal,
+            };
+            using (var process = Process.Start(start))
+            {
+                process.StandardInput.WriteLine(KeyName);
+                process.StandardInput.WriteLine(Convert.ToBase64String(publicBlob));
+                process.StandardInput.WriteLine(Convert.ToBase64String(Encoding.ASCII.GetBytes(message)));
+                process.StandardInput.Close();
+                var output = process.StandardOutput.ReadToEnd().Trim();
+                var error = process.StandardError.ReadToEnd().Trim();
+                process.WaitForExit();
+                if (process.ExitCode != 0) return "試験プログラム失敗 (" + process.ExitCode + "): " + error;
+                return output;
+            }
+        }
+
+        private Tuple<string, Dictionary<string, object>, string> BeginApproval(byte[] authorization)
+        {
+            using (var key = OpenRegisteredKey(authorization))
             using (var signer = new ECDsaCng(key))
             {
                 signer.HashAlgorithm = CngAlgorithm.Sha256;
@@ -420,11 +529,11 @@ namespace OrcaPublication
                         throw new InvalidOperationException("署名対象の候補または要求情報を確認できません。");
 
                     var signature = signer.SignData(Encoding.ASCII.GetBytes((string)start["signature_message"]));
-                    var authorization = PostJson("/api/approvals/" + approval + "/proof", new
+                    var authorizationResult = PostJson("/api/approvals/" + approval + "/proof", new
                     {
                         signature = Convert.ToBase64String(signature),
                     });
-                    return Tuple.Create(approval, authorization);
+                    return Tuple.Create(approval, authorizationResult, (string)start["signature_message"]);
                 }
                 catch
                 {
@@ -488,7 +597,8 @@ namespace OrcaPublication
                     {
                         registered = true;
                         registeredKeyHash = registrationKeyHash;
-                        windowsKeyReady = userHash == ObjectString(status, "windows_user_hash")
+                        windowsKeyReady = windowsKeyAuthorization != null
+                            && userHash == ObjectString(status, "windows_user_hash")
                             && registrationKeyHash == registeredKeyHash;
                         createdKeyForRegistration = false;
                         SetStatus("登録済みの Windows key を保持しました。ブラウザー状態を確認してください。");
@@ -497,12 +607,20 @@ namespace OrcaPublication
                     registered = true;
                     windowsKeyReady = false;
                     registeredKeyHash = ObjectString(status, "windows_public_key_hash");
+                    if (windowsKeyAuthorization != null)
+                        Array.Clear(windowsKeyAuthorization, 0, windowsKeyAuthorization.Length);
+                    windowsKeyAuthorization = null;
+                    registeredPublicBlob = null;
                     SetStatus("別の Windows key が登録済みです。今回作成した key は削除しませんでした。");
                     createdKeyForRegistration = false;
                     return;
                 }
                 await OnWorker(() => { DeleteWindowsKey(); return true; });
                 createdKeyForRegistration = false;
+                if (windowsKeyAuthorization != null)
+                    Array.Clear(windowsKeyAuthorization, 0, windowsKeyAuthorization.Length);
+                windowsKeyAuthorization = null;
+                registeredPublicBlob = null;
             }
             catch (Exception)
             {
@@ -521,12 +639,15 @@ namespace OrcaPublication
                     "処理中",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
+                return;
             }
+            if (windowsKeyAuthorization != null)
+                Array.Clear(windowsKeyAuthorization, 0, windowsKeyAuthorization.Length);
+            windowsKeyAuthorization = null;
         }
 
-        private static CngKey CreateWindowsKey()
+        private static CngKey CreateWindowsKey(byte[] authorization)
         {
-            // shortcut: another process under this Windows user may use the non-exportable key; #717 must restrict key use before any real send path.
             var parameters = new CngKeyCreationParameters
             {
                 Provider = PlatformProvider,
@@ -535,21 +656,45 @@ namespace OrcaPublication
                 KeyCreationOptions = CngKeyCreationOptions.None,
             };
             parameters.Parameters.Add(new CngProperty("Length", BitConverter.GetBytes(256), CngPropertyOptions.None));
-            return CngKey.Create(CngAlgorithm.ECDsaP256, KeyName, parameters);
+            parameters.Parameters.Add(new CngProperty("PCP_USAGEAUTH", authorization, CngPropertyOptions.None));
+            var key = CngKey.Create(CngAlgorithm.ECDsaP256, KeyName, parameters);
+            try
+            {
+                key.SetProperty(new CngProperty("PCP_USAGEAUTH", authorization, CngPropertyOptions.None));
+                return key;
+            }
+            catch
+            {
+                try { key.Delete(); }
+                finally { key.Dispose(); }
+                throw;
+            }
         }
 
-        private static CngKey OpenRegisteredKey()
+        private static CngKey OpenRegisteredKey(byte[] authorization)
         {
+            if (authorization == null || authorization.Length != 20)
+                throw new InvalidOperationException("このプロセスは専用試験 key の認証値を保持していません。");
             if (!CngKey.Exists(KeyName, PlatformProvider))
                 throw new InvalidOperationException("Windows key がありません。登録し直してください。");
-            return CngKey.Open(KeyName, PlatformProvider);
+            var key = CngKey.Open(KeyName, PlatformProvider);
+            try
+            {
+                key.SetProperty(new CngProperty("PCP_USAGEAUTH", authorization, CngPropertyOptions.None));
+                return key;
+            }
+            catch
+            {
+                key.Dispose();
+                throw;
+            }
         }
 
         private static bool LocalWindowsKeyMatches(string expectedHash)
         {
             try
             {
-                using (var key = OpenRegisteredKey())
+                using (var key = CngKey.Open(KeyName, PlatformProvider))
                 using (var digest = SHA256.Create())
                     return String.Equals(
                         Hex(digest.ComputeHash(key.Export(CngKeyBlobFormat.EccPublicBlob))),
@@ -615,6 +760,9 @@ namespace OrcaPublication
         {
             registerButton.Enabled = !busy && !registered && fingerprint != null;
             approveButton.Enabled = !busy && registered && windowsKeyReady && fingerprint != null;
+            signatureBoundaryButton.Enabled = !busy && approvalConfirmed && windowsKeyReady
+                && windowsKeyAuthorization != null && registeredPublicBlob != null
+                && lastApprovalSignatureMessage != null;
             cancelButton.Enabled = busy && (registrationAttempt != null || approvalRequest != null);
         }
 
@@ -662,16 +810,29 @@ namespace OrcaPublication
         private static void Main(string[] arguments)
         {
             Uri origin;
-            if (arguments.Length != 2 || !Uri.TryCreate(arguments[0], UriKind.Absolute, out origin)
+            bool peerIsExpected = false;
+            if (arguments.Length == 3)
+            {
+                try
+                {
+                    peerIsExpected = String.Equals(
+                        System.IO.Path.GetFullPath(arguments[2]),
+                        System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "OrcaPublicationPeer.exe"),
+                        StringComparison.OrdinalIgnoreCase);
+                }
+                catch (ArgumentException) { }
+            }
+            if (arguments.Length != 3 || !Uri.TryCreate(arguments[0], UriKind.Absolute, out origin)
                 || origin.Scheme != Uri.UriSchemeHttp || origin.Host != "localhost"
-                || arguments[1] != "demo-0096")
+                || arguments[1] != "demo-0096"
+                || !peerIsExpected)
             {
                 MessageBox.Show("WSL2 の確認サービスを確認できません。", "Orca", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new PublicationForm(origin.GetLeftPart(UriPartial.Authority), arguments[1]));
+            Application.Run(new PublicationForm(origin.GetLeftPart(UriPartial.Authority), arguments[1], arguments[2]));
         }
     }
 }

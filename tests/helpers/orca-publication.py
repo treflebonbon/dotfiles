@@ -11,10 +11,14 @@ import json
 import os
 from pathlib import Path
 import secrets
+import sqlite3
 import struct
+import subprocess
 import tempfile
 import threading
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -37,6 +41,12 @@ if SPEC is None or SPEC.loader is None:
     raise RuntimeError("publication service module could not be loaded")
 service = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(service)
+CLEANUP_PATH = ROOT / "tests/helpers/orca-publication-test-cleanup.py"
+CLEANUP_SPEC = importlib.util.spec_from_file_location("orca_publication_cleanup", CLEANUP_PATH)
+if CLEANUP_SPEC is None or CLEANUP_SPEC.loader is None:
+    raise RuntimeError("publication cleanup module could not be loaded")
+cleanup = importlib.util.module_from_spec(CLEANUP_SPEC)
+CLEANUP_SPEC.loader.exec_module(cleanup)
 
 
 def p1363_signature(private_key, message):
@@ -175,7 +185,7 @@ class PublicationHttpTests(unittest.TestCase):
         pc_key = ec.generate_private_key(ec.SECP256R1())
         public_blob = cng_public_blob(pc_key)
         user_hash = hashlib.sha256(b"demo-windows-user").hexdigest()
-        key_name = "OrcaPublicationDemo0096"
+        key_name = service.KEY_NAME
         authenticator = VirtualAuthenticator()
         registration = self.post_json(
             "/api/registration/start",
@@ -251,13 +261,132 @@ class PublicationHttpTests(unittest.TestCase):
             409,
         )
 
+    def test_same_candidate_can_be_confirmed_again_with_the_registered_key(self):
+        pc_key, public_blob, user_hash, key_name, authenticator = self.register_test_device()
+        registration_id = self.get_json("/api/registration/status")["registration_id"]
+        for _ in range(2):
+            approval, _ = self.start_approval(
+                pc_key, public_blob, user_hash, key_name
+            )
+            options = self.get_json(
+                f"/api/approvals/{approval['request_id']}/options"
+            )
+            result = self.post_json(
+                f"/api/approvals/{approval['request_id']}/complete",
+                authenticator.authenticate(options, self.base_url),
+            )
+            self.assertEqual(result["state"], "confirmed")
+            self.assertFalse(result["sent"])
+        self.assertEqual(
+            self.get_json("/api/registration/status")["registration_id"], registration_id
+        )
+
+    def test_approval_signature_from_another_key_is_rejected(self):
+        _, public_blob, user_hash, key_name, _ = self.register_test_device()
+        approval = self.post_json(
+            "/api/approvals/start",
+            {
+                "candidate_id": "demo-0096",
+                "key_name": key_name,
+                "windows_user_hash": user_hash,
+                "windows_public_key_hash": hashlib.sha256(public_blob).hexdigest(),
+            },
+        )
+        another_key = ec.generate_private_key(ec.SECP256R1())
+        signature = p1363_signature(another_key, approval["signature_message"])
+        self.post_expect_error(
+            f"/api/approvals/{approval['request_id']}/proof",
+            {"signature": base64.b64encode(signature).decode()},
+            403,
+        )
+        self.assertEqual(
+            self.get_json(f"/api/approvals/{approval['request_id']}")["state"],
+            "rejected",
+        )
+
+    def test_test_session_uses_an_isolated_state_directory(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            state_dir = Path(scratch) / "orca-publication-test.A1b2C3"
+            state_dir.mkdir(mode=0o700)
+            with (
+                patch.object(service, "TEST_SESSION_ROOT", Path(scratch), create=True),
+                patch.object(
+                    service.os,
+                    "uname",
+                    return_value=SimpleNamespace(release="microsoft-standard-WSL2"),
+                ),
+                patch.object(service, "launch_windows_app") as launch,
+            ):
+                service.main(["--test-session", str(state_dir)])
+            launch.assert_called_once()
+            self.assertTrue((state_dir / "publication.sqlite3").is_file())
+
+    def test_default_start_does_not_reuse_persistent_home_state(self):
+        with (
+            patch.object(
+                service.os,
+                "uname",
+                return_value=SimpleNamespace(release="microsoft-standard-WSL2"),
+            ),
+            patch.object(service.Path, "home", side_effect=AssertionError("HOME state must not be used")),
+            patch.object(service, "launch_windows_app") as launch,
+        ):
+            with self.assertRaisesRegex(SystemExit, "--test-session"):
+                service.main([])
+        launch.assert_not_called()
+
+    def test_test_cleanup_removes_only_the_matching_registration_and_directory(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            state_dir = root / "orca-publication-test.A1b2C3"
+            state_dir.mkdir(mode=0o700)
+            keep = root / "keep.txt"
+            keep.write_text("keep", encoding="utf-8")
+            db_path = state_dir / "publication.sqlite3"
+            connection = sqlite3.connect(db_path)
+            with connection:
+                connection.execute(
+                    "CREATE TABLE registration (singleton INTEGER PRIMARY KEY, key_name TEXT, windows_public_key BLOB)"
+                )
+                connection.execute(
+                    "INSERT INTO registration VALUES (1, ?, ?)",
+                    (service.KEY_NAME, cng_public_blob(ec.generate_private_key(ec.SECP256R1()))),
+                )
+            connection.close()
+            db_path.chmod(0o600)
+            result = subprocess.CompletedProcess([], 0, "TEST_KEY_REMOVED\n", "")
+            with (
+                patch.object(cleanup, "TEST_SESSION_ROOT", root),
+                patch.object(cleanup.subprocess, "run", return_value=result) as run_windows,
+            ):
+                self.assertEqual(cleanup.remove_test_session(state_dir), "TEST_KEY_REMOVED")
+            run_windows.assert_called_once()
+            self.assertFalse(state_dir.exists())
+            self.assertEqual(keep.read_text(encoding="utf-8"), "keep")
+
+    def test_test_cleanup_refuses_unrelated_state_directory(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            state_dir = root / "unrelated"
+            state_dir.mkdir(mode=0o700)
+            marker = state_dir / "keep.txt"
+            marker.write_text("keep", encoding="utf-8")
+            with (
+                patch.object(cleanup, "TEST_SESSION_ROOT", root),
+                patch.object(cleanup.subprocess, "run") as run_windows,
+            ):
+                with self.assertRaises(ValueError):
+                    cleanup.remove_test_session(state_dir)
+            run_windows.assert_not_called()
+            self.assertTrue(marker.is_file())
+
     def test_unregistered_windows_key_cannot_start_an_approval(self):
         pc_key = ec.generate_private_key(ec.SECP256R1())
         self.post_expect_error(
             "/api/approvals/start",
             {
                 "candidate_id": "demo-0096",
-                "key_name": "OrcaPublicationDemo0096",
+                "key_name": service.KEY_NAME,
                 "windows_user_hash": hashlib.sha256(b"unregistered").hexdigest(),
                 "windows_public_key_hash": hashlib.sha256(
                     cng_public_blob(pc_key)
@@ -284,7 +413,7 @@ class PublicationHttpTests(unittest.TestCase):
         registration = self.post_json(
             "/api/registration/start",
             {
-                "key_name": "OrcaPublicationDemo0096",
+                "key_name": service.KEY_NAME,
                 "windows_user_hash": hashlib.sha256(b"demo-windows-user").hexdigest(),
                 "windows_public_key": base64.b64encode(public_blob).decode(),
             },
