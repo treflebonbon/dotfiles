@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -234,7 +235,172 @@ class PublicationRequestTest(unittest.TestCase):
         self.assertIn(f"/api/results/{candidate['id']}/wait?", context)
         self.assertIn("conversation_id=session-720", context)
         self.assertIn("curl --fail --silent --show-error", context)
+class PublicationHistoryTest(unittest.TestCase):
+    def test_user_prompt_candidate_includes_every_new_commit_and_diff(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            temporary = Path(temporary)
+            home = temporary / "home"
+            workspaces = home / "orca/workspaces/dotfiles"
+            workspaces.mkdir(parents=True)
+            repository = temporary / "repository"
+            side = temporary / "side"
+            worktree = workspaces / "publication-topic"
 
+            def git(directory, *arguments):
+                environment = os.environ.copy()
+                environment.update(
+                    {
+                        "GIT_CONFIG_GLOBAL": os.devnull,
+                        "GIT_CONFIG_NOSYSTEM": "1",
+                        "GIT_TERMINAL_PROMPT": "0",
+                    }
+                )
+                return subprocess.run(
+                    [
+                        "git",
+                        "-c",
+                        "core.hooksPath=/dev/null",
+                        "-c",
+                        "commit.gpgsign=false",
+                        *arguments,
+                    ],
+                    cwd=directory,
+                    check=True,
+                    env=environment,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                ).stdout.strip()
+
+            git(temporary, "init", "--initial-branch=main", str(repository))
+            git(repository, "config", "user.name", "Publication Test")
+            git(repository, "config", "user.email", "publication@example.invalid")
+            (repository / "base.txt").write_text("base\n", encoding="utf-8")
+            git(repository, "add", "base.txt")
+            git(repository, "commit", "-m", "chore: establish base")
+            base = git(repository, "rev-parse", "HEAD")
+            git(repository, "remote", "add", "origin", prepare.ORIGIN)
+            git(repository, "update-ref", "refs/remotes/origin/main", base)
+
+            git(repository, "worktree", "add", "-b", "feature/topic", str(worktree), base)
+            git(repository, "worktree", "add", "-b", "side", str(side), base)
+            (worktree / "transient.txt").write_text("added then removed\n", encoding="utf-8")
+            git(worktree, "add", "transient.txt")
+            git(worktree, "commit", "-m", "feat: add transient file")
+            added_commit = git(worktree, "rev-parse", "HEAD")
+            (worktree / "transient.txt").unlink()
+            (worktree / "topic.txt").write_text("topic change\n", encoding="utf-8")
+            git(worktree, "add", "-A")
+            git(worktree, "commit", "-m", "fix: remove transient file")
+            removed_commit = git(worktree, "rev-parse", "HEAD")
+            (side / "merged.txt").write_text("merged change\n", encoding="utf-8")
+            git(side, "add", "merged.txt")
+            git(side, "commit", "-m", "feat: add side branch change")
+            side_commit = git(side, "rev-parse", "HEAD")
+            git(worktree, "merge", "--no-ff", "-m", "merge side branch", "side")
+            merge_commit = git(worktree, "rev-parse", "HEAD")
+
+            _, _, common_identity = prepare.worktree_info(worktree)
+            state = temporary / "state"
+            state.mkdir(mode=0o700)
+            prepare.initialize_dummy_pull_requests(state)
+            registration = {
+                "schema": 1,
+                "root": str(worktree),
+                "common_identity": common_identity,
+                "repository": prepare.REPOSITORY,
+                "origin": prepare.ORIGIN,
+                "destination": prepare.DUMMY_DESTINATION,
+                "target": "main",
+            }
+            (state / "registration.json").write_text(
+                json.dumps(registration), encoding="utf-8"
+            )
+            (state / "registration.json").chmod(0o600)
+
+            def verification(_root, _branch, head, _operation):
+                return {
+                    "schema": 1,
+                    "status": "passed",
+                    "head": head,
+                    "main": git(worktree, "rev-parse", "refs/remotes/origin/main"),
+                    "policy": "4" * 64,
+                }
+
+            event = {
+                "hook_event_name": "UserPromptSubmit",
+                "prompt": "PR作成",
+                "session_id": "session-1",
+                "turn_id": "turn-1",
+                "cwd": str(worktree),
+            }
+            with (
+                patch.object(prepare, "actual_home", return_value=home),
+                patch.object(prepare, "fetch_main"),
+                patch.object(prepare, "delegate", side_effect=verification),
+                patch.object(
+                    prepare,
+                    "start_candidate_service",
+                    return_value="http://localhost:43210",
+                ),
+            ):
+                response = prepare.handle_prompt(event, wsl2=True, state_dir=state)
+                candidate_path, = (state / "candidates").glob("*.json")
+                candidate = json.loads(candidate_path.read_text(encoding="utf-8"))
+                repeated = prepare.handle_prompt(event, wsl2=True, state_dir=state)
+                git(repository, "update-ref", "refs/remotes/origin/main", added_commit)
+                advanced = prepare.handle_prompt(event, wsl2=True, state_dir=state)
+
+            context = response["hookSpecificOutput"]["additionalContext"]
+            self.assertIn("候補準備完了", context)
+            history = {item["commit"]: item for item in candidate["history"]}
+            repeated_context = repeated["hookSpecificOutput"]["additionalContext"]
+            advanced_context = advanced["hookSpecificOutput"]["additionalContext"]
+            self.assertIn(f"候補 ID: {candidate['id']}", repeated_context)
+            self.assertIn("候補準備完了", advanced_context)
+
+            self.assertEqual(
+                set(history), {added_commit, removed_commit, side_commit, merge_commit}
+            )
+            self.assertIn("+added then removed", history[added_commit]["diff"])
+            self.assertIn("-added then removed", history[removed_commit]["diff"])
+            self.assertIn("merged change", history[side_commit]["diff"])
+            self.assertIn("merged change", history[merge_commit]["diff"])
+            self.assertIn("topic change", candidate["diff"])
+            self.assertIn("merged change", candidate["diff"])
+            self.assertNotIn("transient.txt", candidate["diff"])
+
+            updated_path, = (
+                path
+                for path in (state / "candidates").glob("*.json")
+                if path != candidate_path
+            )
+            updated = json.loads(updated_path.read_text(encoding="utf-8"))
+            self.assertNotEqual(candidate["id"], updated["id"])
+            self.assertEqual(updated["target_head"], added_commit)
+            self.assertEqual(
+                {item["commit"] for item in updated["history"]},
+                {removed_commit, side_commit, merge_commit},
+            )
+            self.assertIn("-added then removed", updated["diff"])
+
+            unrelated = git(
+                repository,
+                "commit-tree",
+                f"{base}^{{tree}}",
+                "-m",
+                "unrelated root",
+            )
+            git(repository, "update-ref", "refs/remotes/origin/main", unrelated)
+            with (
+                patch.object(prepare, "actual_home", return_value=home),
+                patch.object(prepare, "fetch_main"),
+                patch.object(prepare, "delegate", side_effect=verification),
+            ):
+                stopped = prepare.handle_prompt(event, wsl2=True, state_dir=state)
+            stopped_context = stopped["hookSpecificOutput"]["additionalContext"]
+            self.assertIn("候補準備を停止しました", stopped_context)
+            self.assertEqual(len(list((state / "candidates").glob("*.json"))), 2)
     def test_exact_request_in_another_repository_has_no_hook_output(self):
         with tempfile.TemporaryDirectory() as temporary:
             home = Path(temporary) / "home"
