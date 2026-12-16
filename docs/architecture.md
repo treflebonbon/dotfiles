@@ -145,7 +145,7 @@ sync-skills-plugin --verify-only >/dev/null
    ```
 
 2. **旧リンクとマーカー**は [整理スクリプト](../run_onchange_before_remove-orphan-claude-skills.sh.tmpl)の `cleanup_symlinks` の対象（上記と `~/.copilot/skills`）で調べる。移行対象11名を除く APM 管理名・廃止名のうち、`/nix/store/` または `../../.agents/skills/` を指すリンク、リンク切れ、旧 `~/.agents/skills/.managed-by-ai-nix` を確認する。廃止名や重複名だけでは削除しない。
-3. **旧 APM 台帳**は更新前に保存した lock と現行 lock の全依存の `deployed_file_hashes` をパスで比較する。保存分がなければ、前回の整理スクリプトの展開結果と一致する版の lock を調査用に使える。旧版だけにあるパスが HOME に残っていれば旧 hash と照合し、[撤去前の所有権確認](../runtime/skill-harness.md#apm-dependency-削除時の-live-配備)に従う。旧台帳が不明なら残存ゼロとは判定しない。
+3. **旧 APM 台帳**は更新前に保存した lock と現行 lock の全依存の `deployed_files` をパスで比較する。保存分がなければ、前回の整理スクリプトの展開結果と一致する版の lock を調査用に使える。新旧の各依存で、通常ファイルの hash が `deployed_file_hashes` にない場合は、そのパスを未確認として報告する。ディレクトリは hash の照合対象から除く。旧版だけにある通常ファイルが HOME に残っていれば、記録のある旧 hash と照合し、[撤去前の所有権確認](../runtime/skill-harness.md#apm-dependency-削除時の-live-配備)に従う。旧台帳が不明な場合や未確認のパスがある場合は、残存ゼロとは判定しない。
 4. **配備元の APM 残存物**は [整理処理の対象範囲](../.chezmoitemplates/apm-repo-cleanup.py)で、現行 lock のパスと内容が一致する通常ファイルだけを候補とする。HOME の現行 APM 配備物は除外する。
 
 候補の確認と撤去は別工程。変更済み、不明、読取不能の項目は保持し、撤去時には対象と承認を確認して改めて照合する。隔離環境から実機を参照できない場合は、通常のターミナルで判定と件数を表示し、一時ファイルが失われても結果を引き継げるようにする。
