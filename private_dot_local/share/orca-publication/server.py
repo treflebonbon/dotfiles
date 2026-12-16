@@ -1707,7 +1707,7 @@ def serve_candidate(candidate_id):
     server = create_server(state_home, candidate_id, state_home)
     try:
         candidate = server.app.candidate(candidate_id)
-        if candidate.get("operation") != "create":
+        if candidate.get("operation") not in ("create", "update"):
             raise HttpFailure(409, "candidate operation is not supported")
     except HttpFailure as error:
         server.server_close()
@@ -1811,25 +1811,39 @@ def main(arguments=None):
             raise SystemExit("公開候補の識別子が不正です。")
         serve_candidate(arguments[1])
         return 0
-    if len(arguments) != 2 or arguments[0] != "--test-session":
+    if len(arguments) not in (2, 3) or arguments[0] != "--test-session":
         raise SystemExit(
             "使用方法: orca-publication --serve <candidate-id> | "
-            "--test-session /tmp/codex/orca-publication-test.XXXXXX"
+            "--test-session /tmp/codex/orca-publication-test.XXXXXX [candidate-id]"
         )
-    if "microsoft" not in os.uname().release.lower():
+    if (
+        "microsoft" not in os.uname().release.lower()
+        or not os.environ.get("WSL_INTEROP")
+    ):
         raise SystemExit("このコマンドは WSL2 専用です。")
+    candidate_id = arguments[2] if len(arguments) == 3 else None
+    if candidate_id is not None and not re.fullmatch(r"[0-9a-f]{64}", candidate_id):
+        raise SystemExit("公開候補の識別子が不正です。")
+    windows_candidate_id = candidate_id or CANDIDATE["id"]
     try:
         state_home = test_session_dir(arguments[1])
     except ValueError as error:
         raise SystemExit(str(error)) from None
-    candidate_id = CANDIDATE["id"]
-    server = create_server(state_home)
+    server = create_server(state_home, candidate_id)
+    if candidate_id is not None:
+        try:
+            candidate = server.app.current_candidate(candidate_id)
+            if candidate.get("operation") not in ("create", "update"):
+                raise HttpFailure(409, "candidate operation is not supported")
+        except HttpFailure as error:
+            server.server_close()
+            raise SystemExit(error.message) from None
     service_thread = threading.Thread(target=server.serve_forever, daemon=True)
     service_thread.start()
     print(f"専用のローカル試験状態: {state_home}", flush=True)
     print("WSL2 の localhost 確認サービスを起動しました。", flush=True)
     try:
-        launch_windows_app(server.origin, candidate_id)
+        launch_windows_app(server.origin, windows_candidate_id)
     finally:
         server.shutdown()
         server.server_close()

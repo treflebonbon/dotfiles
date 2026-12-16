@@ -21,7 +21,7 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -425,11 +425,137 @@ class PublicationHttpTests(unittest.TestCase):
                     "uname",
                     return_value=SimpleNamespace(release="microsoft-standard-WSL2"),
                 ),
+                patch.dict(os.environ, {"WSL_INTEROP": "test"}),
                 patch.object(service, "launch_windows_app") as launch,
             ):
                 service.main(["--test-session", str(state_dir)])
             launch.assert_called_once()
+            self.assertEqual(launch.call_args.args[1], service.CANDIDATE["id"])
             self.assertTrue((state_dir / "publication.sqlite3").is_file())
+
+    def test_test_session_sends_dynamic_candidate_to_its_isolated_dummy_receiver(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            state_dir = root / "orca-publication-test.A1b2C3"
+            state_dir.mkdir(mode=0o700)
+            candidate_state_home = root / "candidate-state"
+            candidate_state_home.mkdir(mode=0o700)
+            candidate = make_candidate("conversation-724-test-session")
+            prepare.initialize_dummy_pull_requests(candidate_state_home)
+            prepare.store_candidate(candidate, candidate_state_home)
+            registration = {"root": "/home/ubuntu/orca/workspaces/dotfiles/orca-publication-724"}
+            servers = []
+            original_create_server = service.create_server
+            prior_server = self.server
+            prior_base_url = self.base_url
+            prior_candidate_id = self.candidate_id
+
+            def create_server(*args, **kwargs):
+                server = original_create_server(*args, **kwargs)
+                servers.append(server)
+                return server
+
+            def drive_client(origin, candidate_id):
+                self.server = servers[-1]
+                self.base_url = origin
+                self.candidate_id = candidate_id
+                self.assertEqual(candidate_id, candidate["id"])
+                pc_key, public_blob, user_hash, key_name, authenticator = self.register_test_device()
+                response = self.get_json(f"/api/candidates/{candidate_id}")
+                self.assertEqual(response["candidate"], candidate)
+                approval, _ = self.start_approval(pc_key, public_blob, user_hash, key_name)
+                options = self.get_json(f"/api/approvals/{approval['request_id']}/options")
+                sent = self.confirm_approval(approval, pc_key, authenticator, options)
+                self.assertEqual(sent["state"], "sent")
+                self.assertEqual((sent["result"]["push_count"], sent["result"]["pull_request_count"]), (1, 1))
+
+            try:
+                with (
+                    patch.object(service, "TEST_SESSION_ROOT", root),
+                    patch.object(
+                        service.os,
+                        "uname",
+                        return_value=SimpleNamespace(release="microsoft-standard-WSL2"),
+                    ),
+                    patch.dict(os.environ, {"WSL_INTEROP": "test"}),
+                    patch.object(prepare, "state_home", return_value=candidate_state_home),
+                    patch.object(prepare, "load_registration", return_value=registration),
+                    patch.object(prepare, "prepare_for_conversation", return_value=candidate),
+                    patch.object(service, "create_server", side_effect=create_server),
+                    patch.object(service, "launch_windows_app", side_effect=drive_client) as launch,
+                ):
+                    service.main(["--test-session", str(state_dir), candidate["id"]])
+                launch.assert_called_once_with(servers[0].origin, candidate["id"])
+            finally:
+                self.server = prior_server
+                self.base_url = prior_base_url
+                self.candidate_id = prior_candidate_id
+
+            with closing(sqlite3.connect(state_dir / "publication.sqlite3")) as connection:
+                self.assertEqual(
+                    connection.execute("SELECT COUNT(*) FROM registration").fetchone()[0],
+                    1,
+                )
+                self.assertEqual(
+                    connection.execute("SELECT COUNT(*) FROM publication_requests").fetchone()[0],
+                    1,
+                )
+                self.assertEqual(
+                    connection.execute("SELECT COUNT(*) FROM send_progress").fetchone()[0],
+                    2,
+                )
+            with closing(sqlite3.connect(state_dir / "dummy-receiver.sqlite3")) as connection:
+                self.assertEqual(
+                    connection.execute(
+                        "SELECT operation, COUNT(*) FROM receipts GROUP BY operation ORDER BY operation"
+                    ).fetchall(),
+                    [("pull_request", 1), ("push", 1)],
+                )
+
+            cleanup_result = subprocess.CompletedProcess([], 0, "TEST_KEY_REMOVED\n", "")
+            with (
+                patch.object(cleanup, "TEST_SESSION_ROOT", root),
+                patch.object(cleanup.subprocess, "run", return_value=cleanup_result) as cleanup_run,
+            ):
+                self.assertEqual(cleanup.remove_test_session(state_dir), "TEST_KEY_REMOVED")
+            cleanup_run.assert_called_once()
+            self.assertFalse(state_dir.exists())
+            self.assertTrue(candidate_state_home.exists())
+
+    def test_normal_candidate_server_accepts_dynamic_update_candidates(self):
+        candidate = make_candidate("conversation-724-update-server")
+        candidate["operation"] = "update"
+        candidate_state_home = Path("/trusted/candidate-state")
+        app = SimpleNamespace(candidate=Mock(return_value=candidate))
+        server = SimpleNamespace(
+            app=app,
+            origin="http://localhost:12345",
+            server_port=12345,
+            serve_forever=Mock(),
+            server_close=Mock(),
+            shutdown=Mock(),
+        )
+        wsl_os = SimpleNamespace(
+            uname=lambda: SimpleNamespace(release="microsoft-standard-WSL2"),
+            environ={"WSL_INTEROP": "test"},
+            close=lambda _fd: None,
+        )
+        with (
+            patch.object(prepare, "state_home", return_value=candidate_state_home),
+            patch.object(service, "os", wsl_os),
+            patch.object(service, "create_server", return_value=server) as create_server,
+            patch.object(service.threading, "Timer") as timer,
+            patch("builtins.print"),
+        ):
+            service.serve_candidate(candidate["id"])
+        create_server.assert_called_once_with(
+            candidate_state_home, candidate["id"], candidate_state_home
+        )
+        app.candidate.assert_called_once_with(candidate["id"])
+        server.serve_forever.assert_called_once()
+        server.server_close.assert_called_once()
+        timer.assert_called_once_with(1800, server.shutdown)
+        timer.return_value.start.assert_called_once()
 
     def test_default_start_does_not_reuse_persistent_home_state(self):
         with (
@@ -489,6 +615,60 @@ class PublicationHttpTests(unittest.TestCase):
                     cleanup.remove_test_session(state_dir)
             run_windows.assert_not_called()
             self.assertTrue(marker.is_file())
+
+    def test_test_cleanup_refuses_an_unexpected_database_table(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            state_dir = root / "orca-publication-test.A1b2C3"
+            state_dir.mkdir(mode=0o700)
+            db_path = state_dir / "publication.sqlite3"
+            with sqlite3.connect(db_path) as connection:
+                connection.execute(
+                    "CREATE TABLE registration (singleton INTEGER PRIMARY KEY, key_name TEXT, windows_public_key BLOB)"
+                )
+                connection.execute(
+                    "INSERT INTO registration VALUES (1, ?, ?)",
+                    (service.KEY_NAME, cng_public_blob(ec.generate_private_key(ec.SECP256R1()))),
+                )
+                connection.execute("CREATE TABLE unrelated (value TEXT)")
+            db_path.chmod(0o600)
+            with (
+                patch.object(cleanup, "TEST_SESSION_ROOT", root),
+                patch.object(cleanup.subprocess, "run") as run_windows,
+            ):
+                with self.assertRaisesRegex(ValueError, "想定外の table"):
+                    cleanup.remove_test_session(state_dir)
+            run_windows.assert_not_called()
+            self.assertTrue(state_dir.exists())
+
+    def test_test_cleanup_refuses_an_unexpected_dummy_receiver_table(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            state_dir = root / "orca-publication-test.A1b2C3"
+            state_dir.mkdir(mode=0o700)
+            db_path = state_dir / "publication.sqlite3"
+            with sqlite3.connect(db_path) as connection:
+                connection.execute(
+                    "CREATE TABLE registration (singleton INTEGER PRIMARY KEY, key_name TEXT, windows_public_key BLOB)"
+                )
+                connection.execute(
+                    "INSERT INTO registration VALUES (1, ?, ?)",
+                    (service.KEY_NAME, cng_public_blob(ec.generate_private_key(ec.SECP256R1()))),
+                )
+            db_path.chmod(0o600)
+            receiver_path = state_dir / "dummy-receiver.sqlite3"
+            with sqlite3.connect(receiver_path) as connection:
+                connection.execute("CREATE TABLE receipts (receipt_id TEXT PRIMARY KEY)")
+                connection.execute("CREATE TABLE unrelated (value TEXT)")
+            receiver_path.chmod(0o600)
+            with (
+                patch.object(cleanup, "TEST_SESSION_ROOT", root),
+                patch.object(cleanup.subprocess, "run") as run_windows,
+            ):
+                with self.assertRaisesRegex(ValueError, "receiver database に想定外の table"):
+                    cleanup.remove_test_session(state_dir)
+            run_windows.assert_not_called()
+            self.assertTrue(state_dir.exists())
 
     def test_unregistered_windows_key_cannot_start_an_approval(self):
         pc_key = ec.generate_private_key(ec.SECP256R1())

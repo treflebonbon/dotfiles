@@ -164,7 +164,7 @@ WSL2 内の別スレッドにパイプで架空の操作と候補を送り、受
 
 ### #717/#724 実機試験手順
 
-実機試験は #724 のダミー送信試験と同じ1回の専用セッションで行う。実機鍵の作成は #724 まで行わない。実行時は以下を記録する。
+実機試験は会話経由の合成 dummy-send 試験と分け、固定の no-send 候補を使って一つの専用 session 内で行う。実機鍵は試験開始時に1個だけ作成する。同じ client process を保ったまま、スマートフォンと同期済み PC の本人確認を試す。再認証のために鍵を作り直さない。実行時は以下を記録する。
 
 | 項目 | 手順と合格条件 |
 | --- | --- |
@@ -175,7 +175,20 @@ WSL2 内の別スレッドにパイプで架空の操作と候補を送り、受
 | client 再起動 | すべての同一セッション試験を終えてから app を終了し、同じ state directory で再起動する。メモリー内認証値がないため、候補の表示はできても署名操作が無効であること。これは正常な fail-closed 動作だが、再登録なしに復元できる受入結果とは数えない。 |
 | 解除 | #724 の最後に、出力された専用 state directory だけを指定して cleanup helper を1回実行する。database の鍵名・公開鍵指紋と Windows CNG key を照合し、一致した専用鍵とそのローカル登録だけを消す。別鍵、通常の state、会社設定は対象にしない。 |
 
-実機試験の開始時だけ、空の `/tmp/codex` 配下に専用 state directory を作成して `orca-publication --test-session <directory>` を使う。起動はその場所と owner・mode を確認し、通常 HOME の登録を使わない。全試験が終わるまで同じ client process を開いたままにする。再起動後の表示確認は同じ directory で別途行い、その後の cleanup まで directory を残す。
+実機試験の開始時だけ、空の /tmp/codex 配下に専用 state directory を作成する。通常 HOME の実行ファイルや hook に依存しないよう、検証 worktree の source を保護付き入口から直接起動する。
+
+```bash
+source_root="$PWD"
+test_state="$(mktemp -d /tmp/codex/orca-publication-test.XXXXXX)"
+python3 scripts/verification_env.py "$source_root" -- \
+  bash -ec 'export UV_CACHE_DIR="$XDG_CACHE_HOME/uv"; exec uv run --script "$1" -- "$2" "$3"' _ \
+  "$source_root/private_dot_local/share/orca-publication/server.py" \
+  --test-session "$test_state"
+```
+
+候補 ID を省略した実機専用経路は固定の demo-0096 を表示し、送信しない。起動後、Windows アプリの「この Windows 利用者を登録」を選び、一度だけ登録を実行する。確認メッセージを承認すると専用の Windows 試験鍵が作られ、ブラウザーで localhost の登録画面が開く。「パスキー登録を開始」を押してスマートフォンで登録する。アプリが登録完了を表示したら閉じずに保持する。候補の本人確認を開始してスマートフォンで確認し、結果が confirmed になった後にもう一度本人確認を開始して登録済み PC に同期した同じパスキーを選ぶ。各回の結果が confirmed、dummy receipt が0件であることを記録する。鍵の再作成・再登録はしない。通常の会話経路・合成の動的送信・実機専用経路の証拠は混ぜない。
+
+起動は指定した test state の owner・mode を確認し、通常 HOME への書込みを許さない。全試験が終わるまで同じ client process を開いたままにする。再起動後の表示確認は同じ directory で別途行い、その後の cleanup まで directory を残す。
 
 cleanup は **#724 の全試験完了後に一度だけ** 次を実行する。
 
@@ -184,3 +197,23 @@ python3 tests/helpers/orca-publication-test-cleanup.py --remove-test-session <�
 ```
 
 この #717 実装・仮想試験では Windows の実鍵、provider UI あり／なし、同じ鍵の実機署名を実行していない。別アプリの両条件を実機で個別に観測するまで受入未達とする。
+
+### #724 の受入11項目と証跡
+
+各項目は一つずつ再現し、確認した画面・受信件数・拒否時に起きなかった副作用だけを記録する。会話で準備した実候補の本文・差分、認証値、個人識別子は証跡へ含めない。自動欄は Python の仮想鍵・仮想認証器・dummy receiver による結果で、実機結果の代わりにしない。実機欄は実際に試すまで「未確認」のままにする。
+
+| # | 受入項目 | 再現と証跡 | 自動（合成）根拠 | 実機 |
+| --- | --- | --- | --- | --- |
+| 1 | 隔離したローカル作業と Linux の送信拒否 | Linux 単独と WSL2 の会話経路を行い、委譲操作・送信件数・通常 HOME と認証の隔離を照合する。拒否時は dummy receipt が0件であることを記録する。 | `tests/orca-local-git.bats` の委譲境界テスト、`tests/helpers/orca-publication-prepare.py` | 未確認 |
+| 2 | 公開用検証記録の照合 | 一致・不足・別 HEAD・検査省略・手順変更・失敗を順に与え、候補表示前の再検証と停止を記録する。 | `tests/orca-local-git.bats` の「公開準備は信頼済み CLI が直接照会した成功検証記録だけを使える」「公開記録の不足は信頼済み CLI から隔離再検証して照会できる」「空の lefthook.yml は検査を省けても公開記録にできない」 | 未確認 |
+| 3 | 全履歴と各差分の表示 | マージ由来、途中で追加して削除したファイルを含め、候補の件数・commit 差分・最終差分を照合する。 | `test_user_prompt_candidate_includes_every_new_commit_and_diff` | 未確認 |
+| 4 | 自動送信・古い画面・差し替え・認証中止の拒否 | リンク表示だけ、古い candidate、同じ確認の再利用、送信先・commit・PR 内容変更、認証キャンセルを個別に試し、送信件数0を照合する。 | `test_opening_the_fixed_candidate_does_not_issue_authentication`、`test_pr_edit_after_candidate_confirmation_stops_before_push`、`test_same_conversation_wait_returns_cancelled_and_expired_states` | 未確認 |
+| 5 | 新規作成と同じ会話への結果返却 | 動的 create candidate を確認し、dummy push と PR 作成を1回ずつ受信し、元の会話の結果・PR 識別情報を照合する。 | `test_link_approval_and_same_conversation_wait_receives_dummy_push_and_pr`、`test_test_session_sends_dynamic_candidate_to_its_isolated_dummy_receiver` | 未確認 |
+| 6 | 既存 PR の再利用と手編集保護 | PR 状態の組合せを試し、手編集した項目を保持し、保護対象の更新を受信しないことを確認する。 | `test_confirmed_update_reuses_open_pr_and_reports_protected_fields`、`test_apply_update_preserves_manual_fields_and_keeps_the_pr_identifier` | 未確認 |
+| 7 | push / PR 受理後の送信プロセス再起動 | 各操作の受理直後に応答を失わせて再起動し、照会・再開後も受信が各1件であることを照合する。 | `test_sender_restart_after_push_receipt_resumes_without_a_duplicate`、`test_sender_restart_after_pull_request_receipt_returns_the_same_result` | 未確認 |
+| 8 | 期限・登録失効・検証鍵喪失 | 期限到達、登録失効、監督鍵喪失を個別に再現し、旧承認による新規送信0件と、未完了操作だけの再確定を照合する。 | 期限と登録失効は `test_expired_confirmation_reconfirms_only_the_unfinished_operation`、`test_restart_revocation_and_reregistration_resume_only_the_remaining_operation`。監督プロセスの検証鍵喪失は未試験。 | 未確認 |
+| 9 | 同期した同じパスキーをスマートフォンと登録済み PC で使用 | 固定 no-send 候補を同一 client process で再確認し、最初はスマートフォン、次は同期済み PC を選ぶ。各回が confirmed、送信0件であることを記録する。 | `test_same_candidate_can_be_confirmed_again_with_the_registered_key` は仮想認証器のみ。 | 未確認 |
+| 10 | 未登録の PC・利用者と旧登録の拒否 | 同じパスキーでも未登録の PC・Windows 利用者および失効済み登録を使い、確認・送信が拒否されることを記録する。 | `test_unregistered_windows_key_cannot_start_an_approval`、`test_restart_revocation_and_reregistration_resume_only_the_remaining_operation` | 未確認 |
+| 11 | 別アプリによる画面なし／画面あり署名の拒否 | 確認アプリの署名文を使い、別アプリから silent / interactive の両方を個別に実行する。provider UI の有無、署名拒否、送信0件を記録する。 | 実機でしか確かめられないため合成結果を置かない。 | 未確認 |
+
+実機欄が「未確認」の項目を合格と数えない。#9〜#11 の同一端末・同一利用者・同期パスキー・別アプリ操作は実機観測を別々に記録し、全項目が確認されても実公開は有効にしない。

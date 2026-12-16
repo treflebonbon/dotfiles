@@ -24,6 +24,7 @@ SQLITE_FILES = {
     "dummy-receiver.sqlite3-shm",
     "dummy-receiver.sqlite3-wal",
 }
+PUBLICATION_TABLES = {"registration", "send_progress", "publication_requests"}
 
 
 def validate_session_dir(path):
@@ -68,7 +69,9 @@ def registered_key_hash(db_path):
         tables = connection.execute(
             "SELECT name FROM sqlite_master WHERE type = 'table'"
         ).fetchall()
-        if tables != [("registration",)]:
+        if {row[0] for row in tables} - PUBLICATION_TABLES or not any(
+            row[0] == "registration" for row in tables
+        ):
             raise ValueError("専用試験 database に想定外の table があります")
         rows = connection.execute(
             "SELECT key_name, windows_public_key FROM registration WHERE singleton = 1"
@@ -78,9 +81,33 @@ def registered_key_hash(db_path):
     return hashlib.sha256(bytes(rows[0][1])).hexdigest()
 
 
+def validate_dummy_receiver(state_dir):
+    db_path = state_dir / "dummy-receiver.sqlite3"
+    if not db_path.exists():
+        return
+    metadata = db_path.lstat()
+    if (
+        db_path.is_symlink()
+        or not db_path.is_file()
+        or metadata.st_uid != os.getuid()
+        or metadata.st_mode & 0o077
+    ):
+        raise ValueError("専用試験 receiver database が不正です")
+    with sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True) as connection:
+        tables = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+    if tables != {"receipts"}:
+        raise ValueError("専用試験 receiver database に想定外の table があります")
+
+
 def remove_test_session(path):
     state_dir, db_path = validate_session_dir(path)
     public_key_hash = registered_key_hash(db_path)
+    validate_dummy_receiver(state_dir)
     script = f"""
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
