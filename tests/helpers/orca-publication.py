@@ -622,7 +622,7 @@ class PublicationHttpTests(unittest.TestCase):
             state_dir = root / "orca-publication-test.A1b2C3"
             state_dir.mkdir(mode=0o700)
             db_path = state_dir / "publication.sqlite3"
-            with sqlite3.connect(db_path) as connection:
+            with closing(sqlite3.connect(db_path)) as connection, connection:
                 connection.execute(
                     "CREATE TABLE registration (singleton INTEGER PRIMARY KEY, key_name TEXT, windows_public_key BLOB)"
                 )
@@ -647,7 +647,7 @@ class PublicationHttpTests(unittest.TestCase):
             state_dir = root / "orca-publication-test.A1b2C3"
             state_dir.mkdir(mode=0o700)
             db_path = state_dir / "publication.sqlite3"
-            with sqlite3.connect(db_path) as connection:
+            with closing(sqlite3.connect(db_path)) as connection, connection:
                 connection.execute(
                     "CREATE TABLE registration (singleton INTEGER PRIMARY KEY, key_name TEXT, windows_public_key BLOB)"
                 )
@@ -657,7 +657,7 @@ class PublicationHttpTests(unittest.TestCase):
                 )
             db_path.chmod(0o600)
             receiver_path = state_dir / "dummy-receiver.sqlite3"
-            with sqlite3.connect(receiver_path) as connection:
+            with closing(sqlite3.connect(receiver_path)) as connection, connection:
                 connection.execute("CREATE TABLE receipts (receipt_id TEXT PRIMARY KEY)")
                 connection.execute("CREATE TABLE unrelated (value TEXT)")
             receiver_path.chmod(0o600)

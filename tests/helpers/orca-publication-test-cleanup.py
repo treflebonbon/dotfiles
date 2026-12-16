@@ -9,6 +9,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 
 KEY_NAME = "OrcaPublicationTest714717724"
@@ -65,7 +66,7 @@ def validate_session_dir(path):
 
 
 def registered_key_hash(db_path):
-    with sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True) as connection:
+    with closing(sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True)) as connection:
         tables = connection.execute(
             "SELECT name FROM sqlite_master WHERE type = 'table'"
         ).fetchall()
@@ -93,7 +94,7 @@ def validate_dummy_receiver(state_dir):
         or metadata.st_mode & 0o077
     ):
         raise ValueError("専用試験 receiver database が不正です")
-    with sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True) as connection:
+    with closing(sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True)) as connection:
         tables = {
             row[0]
             for row in connection.execute(
