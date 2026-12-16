@@ -149,6 +149,7 @@ def make_candidate(conversation_id="conversation-720"):
         "id": "",
         "destination": service.CANDIDATE["destination"],
         "repository": "treflebonbon/dotfiles",
+        "requested_operation": "create",
         "operation": "create",
         "conversation_id": conversation_id,
         "worktree_id": "a" * 64,
@@ -165,6 +166,14 @@ def make_candidate(conversation_id="conversation-720"):
         ],
         "diff": "diff --git a/example b/example\n+approved content\n",
         "pull_request": {
+            "title": "feat: verify dynamic publication candidates",
+            "body": "A candidate loaded from the trusted saved state.",
+        },
+        "pull_request_fields": {
+            "title": {"action": "send", "reason": "create", "description": "新規 PR に設定"},
+            "body": {"action": "send", "reason": "create", "description": "新規 PR に設定"},
+        },
+        "pull_request_auto_values": {
             "title": "feat: verify dynamic publication candidates",
             "body": "A candidate loaded from the trusted saved state.",
         },
@@ -543,6 +552,7 @@ class PublicationHttpTests(unittest.TestCase):
             "id": "",
             "destination": service.CANDIDATE["destination"],
             "repository": "treflebonbon/dotfiles",
+            "requested_operation": "create",
             "operation": "create",
             "conversation_id": "conversation-720",
             "worktree_id": "a" * 64,
@@ -559,6 +569,14 @@ class PublicationHttpTests(unittest.TestCase):
             ],
             "diff": "diff --git a/example b/example\n+approved content\n",
             "pull_request": {
+                "title": "feat: verify dynamic publication candidates",
+                "body": "A candidate loaded from the trusted saved state.",
+            },
+            "pull_request_fields": {
+                "title": {"action": "send", "reason": "create", "description": "新規 PR に設定"},
+                "body": {"action": "send", "reason": "create", "description": "新規 PR に設定"},
+            },
+            "pull_request_auto_values": {
                 "title": "feat: verify dynamic publication candidates",
                 "body": "A candidate loaded from the trusted saved state.",
             },
@@ -651,6 +669,8 @@ class PublicationHttpTests(unittest.TestCase):
                 self.assertEqual(waited["state"], "sent")
                 self.assertEqual(waited["conversation_id"], candidate["conversation_id"])
                 self.assertTrue(waited["pull_request_id"].startswith("dummy-pull_request-"))
+                self.assertEqual(waited["operation"], "create")
+                self.assertEqual(waited["pull_request_fields"], candidate["pull_request_fields"])
                 with closing(sqlite3.connect(self.server.app.receiver_db_path)) as connection:
                     received = connection.execute(
                         "SELECT operation, request_id, payload FROM receipts "
@@ -676,6 +696,9 @@ class PublicationHttpTests(unittest.TestCase):
                 )
                 self.assertEqual(len(dummy_pull_requests), 1)
                 self.assertEqual(dummy_pull_requests[0]["branch"], candidate["branch"])
+                self.assertEqual(
+                    dummy_pull_requests[0]["auto_values"], candidate["pull_request"]
+                )
 
                 other_conversation = urlencode(
                     {"conversation_id": "other-conversation", "timeout": "0"}
@@ -691,6 +714,175 @@ class PublicationHttpTests(unittest.TestCase):
                         error.close()
                 else:
                     self.fail("result wait was available to a different conversation")
+
+    def test_confirmed_update_reuses_open_pr_and_reports_protected_fields(self):
+        scratch = os.environ.get("BATS_TEST_TMPDIR", "/tmp/codex")
+        with tempfile.TemporaryDirectory(prefix="publication-candidate.", dir=scratch) as candidate_dir:
+            candidate_state_home = Path(candidate_dir)
+            candidate = make_candidate("conversation-721-update")
+            existing = {
+                "id": "dummy-existing-pr-1",
+                "branch": candidate["branch"],
+                "target": candidate["target"],
+                "state": "open",
+                "head": "d" * 40,
+                "pull_request": {
+                    "title": "feat: verify dynamic publication candidates",
+                    "body": "hand edited body",
+                },
+                "auto_values": {
+                    "title": "feat: verify dynamic publication candidates",
+                    "body": "previous automatic body",
+                },
+            }
+            candidate.update(
+                {
+                    "requested_operation": "update",
+                    "operation": "update",
+                    "existing_pull_request": existing,
+                    "pull_request": {
+                        "title": "feat: update publication candidate",
+                        "body": "hand edited body",
+                    },
+                    "pull_request_fields": {
+                        "title": {
+                            "action": "send", "reason": "unchanged",
+                            "description": "前回の自動設定値と一致するため更新",
+                        },
+                        "body": {
+                            "action": "keep", "reason": "manually_edited",
+                            "description": "手編集済みのため保持",
+                        },
+                    },
+                    "pull_request_auto_values": {
+                        "title": "feat: update publication candidate",
+                        "body": "previous automatic body",
+                    },
+                }
+            )
+            candidate["id"] = prepare.candidate_id(candidate)
+            registration_check, candidate_refresh = self.configure_dynamic_candidate(
+                candidate, candidate_state_home
+            )
+            with prepare.dummy_pull_request_transaction(candidate_state_home) as prs:
+                prs.append(existing)
+
+            with registration_check, candidate_refresh:
+                pc_key, public_blob, user_hash, key_name, authenticator = self.register_test_device()
+                approval, _ = self.start_approval(
+                    pc_key, public_blob, user_hash, key_name
+                )
+                options = self.get_json(
+                    f"/api/approvals/{approval['request_id']}/options"
+                )
+                sent = self.post_json(
+                    f"/api/approvals/{approval['request_id']}/complete",
+                    authenticator.authenticate(options, self.base_url),
+                )
+
+                self.assertEqual(sent["state"], "sent")
+                self.assertEqual(sent["result"]["pull_request_id"], existing["id"])
+                self.assertEqual(
+                    sent["result"]["pull_request_fields"], candidate["pull_request_fields"]
+                )
+                self.assertEqual(
+                    sent["result"]["excluded_pull_request_fields"],
+                    [{"field": "本文", "reason": "手編集済み"}],
+                )
+                self.assertNotIn("hand edited body", json.dumps(sent["result"]))
+                query = urlencode(
+                    {"conversation_id": candidate["conversation_id"], "timeout": "0"}
+                )
+                waited = self.get_json(
+                    f"/api/results/{candidate['id']}/wait?{query}"
+                )
+                self.assertEqual(waited["operation"], "update")
+                self.assertEqual(waited["pull_request_id"], existing["id"])
+                self.assertEqual(
+                    waited["excluded_pull_request_fields"],
+                    [{"field": "本文", "reason": "手編集済み"}],
+                )
+                self.assertNotIn("hand edited body", json.dumps(waited))
+                updated = prepare.load_dummy_pull_requests(candidate_state_home)
+                self.assertEqual(len(updated), 1)
+                self.assertEqual(updated[0]["id"], existing["id"])
+                self.assertEqual(updated[0]["head"], candidate["head"])
+                self.assertEqual(updated[0]["pull_request"], candidate["pull_request"])
+                self.assertEqual(
+                    updated[0]["auto_values"], candidate["pull_request_auto_values"]
+                )
+                with closing(sqlite3.connect(self.server.app.receiver_db_path)) as connection:
+                    receipt_payload = json.loads(
+                        connection.execute(
+                            "SELECT payload FROM receipts WHERE candidate_id = ? AND operation = 'pull_request'",
+                            (candidate["id"],),
+                        ).fetchone()[0]
+                    )
+                self.assertEqual(receipt_payload["title"], "feat: update publication candidate")
+                self.assertNotIn("body", receipt_payload)
+
+    def test_pr_edit_after_candidate_confirmation_stops_before_push(self):
+        scratch = os.environ.get("BATS_TEST_TMPDIR", "/tmp/codex")
+        with tempfile.TemporaryDirectory(prefix="publication-candidate.", dir=scratch) as candidate_dir:
+            candidate_state_home = Path(candidate_dir)
+            candidate = make_candidate("conversation-721-stale")
+            existing = {
+                "id": "dummy-existing-pr-2",
+                "branch": candidate["branch"],
+                "target": candidate["target"],
+                "state": "open",
+                "head": "d" * 40,
+                "pull_request": {"title": "old auto title", "body": "old auto body"},
+                "auto_values": {"title": "old auto title", "body": "old auto body"},
+            }
+            candidate.update(
+                {
+                    "requested_operation": "update",
+                    "operation": "update",
+                    "existing_pull_request": existing,
+                    "pull_request": {"title": "new title", "body": "new body"},
+                    "pull_request_fields": {
+                        "title": {
+                            "action": "send", "reason": "unchanged",
+                            "description": "前回の自動設定値と一致するため更新",
+                        },
+                        "body": {
+                            "action": "send", "reason": "unchanged",
+                            "description": "前回の自動設定値と一致するため更新",
+                        },
+                    },
+                    "pull_request_auto_values": {"title": "new title", "body": "new body"},
+                }
+            )
+            candidate["id"] = prepare.candidate_id(candidate)
+            prepare.initialize_dummy_pull_requests(candidate_state_home)
+            with prepare.dummy_pull_request_transaction(candidate_state_home) as prs:
+                prs.append({
+                    **existing,
+                    "pull_request": {"title": "old auto title", "body": "edited after confirmation"},
+                })
+            self.server.app.candidate_state_home = candidate_state_home
+            approval = {
+                "state": "confirmed",
+                "expires_at": time.time() + 60,
+                "registration_id": "registration-721",
+                "confirmed_at": int(time.time()),
+            }
+
+            with patch.object(self.server.app, "assert_send_allowed", return_value=candidate):
+                with self.assertRaises(service.HttpFailure):
+                    self.server.app.send_candidate("request-721-stale", approval)
+
+            with closing(sqlite3.connect(self.server.app.receiver_db_path)) as connection:
+                operations = connection.execute(
+                    "SELECT operation FROM receipts WHERE candidate_id = ?",
+                    (candidate["id"],),
+                ).fetchall()
+            self.assertEqual(operations, [])
+            self.assertEqual(
+                prepare.load_dummy_pull_requests(candidate_state_home)[0]["pull_request"]["body"],
+                "edited after confirmation",
+            )
 
     def test_same_conversation_wait_returns_cancelled_and_expired_states(self):
         scratch = os.environ.get("BATS_TEST_TMPDIR", "/tmp/codex")

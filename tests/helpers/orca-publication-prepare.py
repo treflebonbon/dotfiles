@@ -42,7 +42,7 @@ class PublicationRequestTest(unittest.TestCase):
             "pull_request": {"title": "old", "body": ""},
         }
         snapshot = {
-            "operation": "create",
+            "requested_operation": "create",
             "conversation_id": "session-1",
             "worktree_id": "5" * 64,
             "branch": "feature/topic",
@@ -80,6 +80,112 @@ class PublicationRequestTest(unittest.TestCase):
                 dict(snapshot, existing_pull_request={"state": "open"}),
             )
 
+    def test_open_pr_is_reused_and_only_unchanged_auto_fields_are_updated(self):
+        base = {
+            "id": "demo-0096",
+            "destination": prepare.DUMMY_DESTINATION,
+            "repository": prepare.REPOSITORY,
+            "branch": "old-branch",
+            "target": "main",
+            "head": "1" * 40,
+            "history": [],
+            "pull_request": {"title": "old", "body": ""},
+        }
+        old = {"title": "old auto title", "body": "old auto body"}
+        existing = {
+            "id": "dummy-pr-1",
+            "branch": "feature/topic",
+            "target": "main",
+            "state": "open",
+            "head": "5" * 40,
+            "pull_request": {"title": old["title"], "body": "hand edited body"},
+            "auto_values": old,
+        }
+        snapshot = {
+            "requested_operation": "create",
+            "conversation_id": "session-1",
+            "worktree_id": "5" * 64,
+            "branch": "feature/topic",
+            "target_head": "2" * 40,
+            "head": "3" * 40,
+            "history": [
+                {"commit": "3" * 40, "title": "feat: candidate", "diff": "diff"}
+            ],
+            "diff": "diff",
+            "pull_request": {"title": "new auto title", "body": "new auto body"},
+            "existing_pull_request": existing,
+            "verification": {
+                "status": "passed",
+                "head": "3" * 40,
+                "main": "2" * 40,
+                "policy": "4" * 64,
+            },
+        }
+
+        candidate = prepare.prepare_candidate(base, snapshot)
+
+        self.assertEqual(candidate["requested_operation"], "create")
+        self.assertEqual(candidate["operation"], "update")
+        self.assertEqual(candidate["existing_pull_request"], existing)
+        self.assertEqual(candidate["pull_request"], {
+            "title": "new auto title", "body": "hand edited body"
+        })
+        self.assertEqual(candidate["pull_request_fields"], {
+            "title": {
+                "action": "send", "reason": "unchanged",
+                "description": "前回の自動設定値と一致するため更新",
+            },
+            "body": {
+                "action": "keep", "reason": "manually_edited",
+                "description": "手編集済みのため保持",
+            },
+        })
+        self.assertEqual(candidate["pull_request_auto_values"], {
+            "title": "new auto title", "body": "old auto body"
+        })
+
+    def test_unknown_field_history_is_kept_and_update_requires_one_open_pr(self):
+        existing = {
+            "id": "dummy-pr-1",
+            "branch": "feature/topic",
+            "target": "main",
+            "state": "open",
+            "head": "5" * 40,
+            "pull_request": {"title": "manual title", "body": "manual body"},
+        }
+        self.assertEqual(
+            prepare.pull_request_plan("update", [existing])["pull_request_fields"],
+            {
+                "title": {
+                    "action": "keep", "reason": "history_unknown",
+                    "description": "前回の自動設定値が不明のため保持",
+                },
+                "body": {
+                    "action": "keep", "reason": "history_unknown",
+                    "description": "前回の自動設定値が不明のため保持",
+                },
+            },
+        )
+        for operation, matches in (
+            ("update", []),
+            ("create", [{**existing, "state": "closed"}]),
+            ("create", [{**existing, "state": "merged"}]),
+            ("create", [existing, {**existing, "id": "dummy-pr-2"}]),
+        ):
+            with self.subTest(operation=operation, matches=matches), self.assertRaises(
+                prepare.PreparationError
+            ):
+                prepare.pull_request_plan(operation, matches)
+
+    def test_no_matching_pr_allows_create_only(self):
+        plan = prepare.pull_request_plan("create", [])
+        self.assertEqual(plan["operation"], "create")
+        self.assertEqual(plan["existing_pull_request"], {"state": "none"})
+        self.assertEqual(plan["pull_request_fields"], {
+            "title": {"action": "send", "reason": "create", "description": "新規 PR に設定"},
+            "body": {"action": "send", "reason": "create", "description": "新規 PR に設定"},
+        })
+
     def test_candidate_store_is_private_and_does_not_overwrite(self):
         candidate = {"repository": "treflebonbon/dotfiles", "diff": "fixed"}
         candidate["id"] = prepare.candidate_id(candidate)
@@ -111,7 +217,7 @@ class PublicationRequestTest(unittest.TestCase):
             "pull_request": {"title": "old", "body": ""},
         }
         snapshot = {
-            "operation": "create",
+            "requested_operation": "create",
             "conversation_id": "session-1",
             "worktree_id": "5" * 64,
             "branch": "feature/topic",
@@ -203,9 +309,20 @@ class PublicationRequestTest(unittest.TestCase):
             registration = {"root": str(worktree)}
             candidate = {
                 "id": "a" * 64,
+                "operation": "update",
                 "conversation_id": "session-720",
                 "branch": "feat/orca-publication-720",
                 "head": "c" * 40,
+                "pull_request_fields": {
+                    "title": {
+                        "action": "send", "reason": "unchanged",
+                        "description": "前回の自動設定値と一致するため更新",
+                    },
+                    "body": {
+                        "action": "keep", "reason": "manually_edited",
+                        "description": "手編集済みのため保持",
+                    },
+                },
             }
             with (
                 patch.object(prepare, "actual_home", return_value=home),
@@ -231,6 +348,8 @@ class PublicationRequestTest(unittest.TestCase):
         context = response["hookSpecificOutput"]["additionalContext"]
         start_service.assert_called_once_with(candidate["id"], registration["root"])
         self.assertIn(f"http://localhost:43210/open/{candidate['id']}", context)
+        self.assertIn("既存 PR を再利用して更新", context)
+        self.assertIn("本文（手編集済みのため保持）", context)
         self.assertIn("認証も送信も始まりません", context)
         self.assertIn(f"/api/results/{candidate['id']}/wait?", context)
         self.assertIn("conversation_id=session-720", context)
@@ -486,7 +605,41 @@ class WorktreeRegistrationTest(unittest.TestCase):
 
 
 class DummyPullRequestStateTest(unittest.TestCase):
-    def test_registration_initializes_empty_dummy_state_and_matching_pr_blocks_create(self):
+    @staticmethod
+    def make_update_candidate(existing):
+        template = {
+            "id": "demo-0096",
+            "destination": prepare.DUMMY_DESTINATION,
+            "repository": prepare.REPOSITORY,
+            "branch": "old-branch",
+            "target": "main",
+            "head": "1" * 40,
+            "history": [],
+            "pull_request": {"title": "old", "body": ""},
+        }
+        snapshot = {
+            "requested_operation": "update",
+            "conversation_id": "session-721",
+            "worktree_id": "5" * 64,
+            "branch": existing["branch"],
+            "target_head": "2" * 40,
+            "head": "3" * 40,
+            "history": [
+                {"commit": "3" * 40, "title": "feat: updated", "diff": "diff"}
+            ],
+            "diff": "diff",
+            "pull_request": {"title": "feat: updated", "body": "new body"},
+            "existing_pull_request": existing,
+            "verification": {
+                "status": "passed",
+                "head": "3" * 40,
+                "main": "2" * 40,
+                "policy": "4" * 64,
+            },
+        }
+        return prepare.prepare_candidate(template, snapshot)
+
+    def test_registration_initializes_state_and_finds_matching_pr(self):
         with tempfile.TemporaryDirectory() as temporary:
             state_dir = Path(temporary) / "state"
             state_dir.mkdir(mode=0o700)
@@ -518,6 +671,67 @@ class DummyPullRequestStateTest(unittest.TestCase):
             )
             self.assertEqual(
                 prepare.initialize_dummy_pull_requests(state_dir), [record]
+            )
+
+    def test_apply_update_preserves_manual_fields_and_keeps_the_pr_identifier(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            state_dir = Path(temporary) / "state"
+            state_dir.mkdir(mode=0o700)
+            prepare.initialize_dummy_pull_requests(state_dir)
+            record = {
+                "id": "dummy-pr-1",
+                "branch": "feature/topic",
+                "target": "main",
+                "state": "open",
+                "head": "5" * 40,
+                "pull_request": {"title": "old auto title", "body": "hand edited body"},
+                "auto_values": {"title": "old auto title", "body": "old auto body"},
+            }
+            with prepare.dummy_pull_request_transaction(state_dir) as pull_requests:
+                pull_requests.append(record)
+            candidate = self.make_update_candidate(record)
+
+            updated = prepare.apply_dummy_pull_request(state_dir, candidate, "receipt-2")
+
+            self.assertEqual(updated["id"], record["id"])
+            self.assertEqual(updated["head"], candidate["head"])
+            self.assertEqual(updated["pull_request"], {
+                "title": "feat: updated", "body": "hand edited body"
+            })
+            self.assertEqual(updated["auto_values"], {
+                "title": "feat: updated", "body": "old auto body"
+            })
+
+    def test_post_confirmation_edit_invalidates_candidate_and_keeps_manual_value(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            state_dir = Path(temporary) / "state"
+            state_dir.mkdir(mode=0o700)
+            prepare.initialize_dummy_pull_requests(state_dir)
+            record = {
+                "id": "dummy-pr-1",
+                "branch": "feature/topic",
+                "target": "main",
+                "state": "open",
+                "head": "5" * 40,
+                "pull_request": {"title": "old auto title", "body": "old auto body"},
+                "auto_values": {"title": "old auto title", "body": "old auto body"},
+            }
+            with prepare.dummy_pull_request_transaction(state_dir) as pull_requests:
+                pull_requests.append(record)
+            candidate = self.make_update_candidate(record)
+            self.assertEqual(
+                prepare.assert_dummy_pull_request_unchanged(state_dir, candidate), record
+            )
+            with prepare.dummy_pull_request_transaction(state_dir) as pull_requests:
+                pull_requests[0]["pull_request"]["body"] = "edited after confirmation"
+
+            with self.assertRaisesRegex(prepare.PreparationError, "候補を作り直してください"):
+                prepare.assert_dummy_pull_request_unchanged(state_dir, candidate)
+            with self.assertRaisesRegex(prepare.PreparationError, "候補を作り直してください"):
+                prepare.apply_dummy_pull_request(state_dir, candidate, "receipt-2")
+            self.assertEqual(
+                prepare.load_dummy_pull_requests(state_dir)[0]["pull_request"]["body"],
+                "edited after confirmation",
             )
 
     def test_missing_or_malformed_dummy_state_is_not_assumed_empty(self):
