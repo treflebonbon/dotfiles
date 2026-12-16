@@ -1,0 +1,853 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["fido2==2.3.0", "cryptography>=40,<50"]
+# ///
+"""WSL2 localhost service for the fixed, non-sending publication candidate."""
+
+import base64
+import hashlib
+from contextlib import closing
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+from urllib.parse import urlsplit
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+from fido2.server import Fido2Server
+from fido2.webauthn import (
+    AttestedCredentialData,
+    AuthenticationResponse,
+    PublicKeyCredentialRpEntity,
+    PublicKeyCredentialUserEntity,
+    RegistrationResponse,
+    ResidentKeyRequirement,
+    UserVerificationRequirement,
+)
+
+
+CNG_BLOB_HEADER = b"ECS1\x20\x00\x00\x00"
+KEY_NAME = "OrcaPublicationDemo0096"
+REGISTRATION_TTL = 180
+APPROVAL_TTL = 600
+MAX_BODY_BYTES = 1024 * 1024
+
+CANDIDATE = {
+    "id": "demo-0096",
+    "destination": "ローカルのダミー受信先（GitHub への送信なし）",
+    "repository": "treflebonbon/dotfiles",
+    "branch": "feat/orca-publication-714",
+    "target": "main",
+    "head": "694b6ef76170866513d45def13ee3116180915a3",
+    "history": [
+        {
+            "commit": "694b6ef76170866513d45def13ee3116180915a3",
+            "title": "docs(adr): define publication safeguards and recovery limits for Orca",
+            "diff": "ローカルでの本人確認に使う固定の表示用履歴です。",
+        }
+    ],
+    "pull_request": {
+        "title": "feat: confirm a fixed publication candidate with a passkey",
+        "body": (
+            "これは本人確認の表示確認に使う固定候補です。\n\n"
+            "WSL2 サービスが登録済み Windows key とパスキーを検証します。"
+            "この候補を GitHub や他の外部送信先へ送ることはありません。"
+        ),
+    },
+}
+
+
+class HttpFailure(Exception):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def candidate_fingerprint(candidate=None):
+    return hashlib.sha256(canonical_candidate(candidate)).hexdigest()
+
+
+def canonical_candidate(candidate=None):
+    if candidate is None:
+        candidate = CANDIDATE
+    return json.dumps(
+        candidate, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+
+
+def secure_state_dir(path):
+    path = Path(path).expanduser()
+    previous_umask = os.umask(0o077)
+    try:
+        path.mkdir(parents=True, mode=0o700, exist_ok=True)
+    finally:
+        os.umask(previous_umask)
+    metadata = path.lstat()
+    if (
+        path.is_symlink()
+        or not path.is_dir()
+        or metadata.st_uid != os.getuid()
+        or metadata.st_mode & 0o077
+    ):
+        raise ValueError("publication state directory must be private and user-owned")
+
+    db_path = path / "publication.sqlite3"
+    flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(db_path, flags, 0o600)
+    except FileExistsError:
+        metadata = db_path.lstat()
+        if (
+            db_path.is_symlink()
+            or not db_path.is_file()
+            or metadata.st_uid != os.getuid()
+            or metadata.st_mode & 0o077
+        ):
+            raise ValueError("publication state file must be private and user-owned")
+    else:
+        os.close(descriptor)
+    return db_path
+
+
+def windows_public_key(public_blob):
+    if len(public_blob) != 72 or public_blob[:8] != CNG_BLOB_HEADER:
+        raise ValueError("expected an ECDSA P-256 CNG public key")
+    return ec.EllipticCurvePublicKey.from_encoded_point(
+        ec.SECP256R1(), b"\x04" + public_blob[8:]
+    )
+
+
+def decode_base64(value, size=None):
+    if not isinstance(value, str):
+        raise ValueError("expected base64 text")
+    decoded = base64.b64decode(value, validate=True)
+    if size is not None and len(decoded) != size:
+        raise ValueError("invalid base64 length")
+    return decoded
+
+
+def verify_windows_signature(public_blob, signature, message):
+    if len(signature) != 64:
+        raise ValueError("invalid Windows signature length")
+    public_key = windows_public_key(public_blob)
+    der = encode_dss_signature(
+        int.from_bytes(signature[:32], "big"),
+        int.from_bytes(signature[32:], "big"),
+    )
+    public_key.verify(der, message.encode("ascii"), ec.ECDSA(hashes.SHA256()))
+
+
+class PublicationService:
+    def __init__(self, db_path, origin):
+        self.db_path = db_path
+        self.origin = origin
+        self.lock = threading.RLock()
+        self.registrations = {}
+        self.approvals = {}
+        with closing(self.connect()) as connection:
+            with connection:
+                connection.execute("PRAGMA journal_mode=DELETE")
+                connection.execute(
+                    """CREATE TABLE IF NOT EXISTS registration (
+                        singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                        registration_id TEXT NOT NULL UNIQUE,
+                        key_name TEXT NOT NULL,
+                        windows_user_hash TEXT NOT NULL,
+                        windows_public_key BLOB NOT NULL,
+                        credential_data BLOB NOT NULL
+                    )"""
+                )
+
+    def connect(self):
+        return sqlite3.connect(self.db_path, timeout=5)
+
+    def fido_server(self):
+        server = Fido2Server(
+            PublicKeyCredentialRpEntity(id="localhost", name="Orca Publication Demo"),
+            verify_origin=lambda origin: origin == self.origin,
+            verify_top_origin=lambda origin, top_origin: top_origin is None
+            or origin == top_origin,
+        )
+        server.timeout = 120000
+        return server
+
+    def registration(self):
+        with closing(self.connect()) as connection:
+            with connection:
+                row = connection.execute(
+                    """SELECT registration_id, key_name, windows_user_hash,
+                              windows_public_key, credential_data
+                       FROM registration WHERE singleton = 1"""
+                ).fetchone()
+        if row is None:
+            return None
+        return {
+            "registration_id": row[0],
+            "key_name": row[1],
+            "windows_user_hash": row[2],
+            "windows_public_key": bytes(row[3]),
+            "credential": AttestedCredentialData(bytes(row[4])),
+        }
+
+    def registration_status(self):
+        registration = self.registration()
+        if registration is None:
+            return {"registered": False}
+        return {
+            "registered": True,
+            "registration_id": registration["registration_id"],
+            "windows_user_hash": registration["windows_user_hash"],
+            "windows_public_key_hash": hashlib.sha256(
+                registration["windows_public_key"]
+            ).hexdigest(),
+        }
+
+    def get(self, path):
+        if path == f"/api/candidates/{CANDIDATE['id']}":
+            return {
+                "candidate": CANDIDATE,
+                "canonical_candidate": canonical_candidate().decode("utf-8"),
+                "fingerprint": candidate_fingerprint(),
+            }
+        if path == "/api/registration/status":
+            return self.registration_status()
+        match = re.fullmatch(r"/api/registration/([A-Za-z0-9_-]{16,64})", path)
+        if match:
+            attempt = self.registrations.get(match[1])
+            if attempt is None:
+                raise HttpFailure(404, "registration request not found")
+            return {"state": attempt["state"]}
+        match = re.fullmatch(r"/api/registration/([A-Za-z0-9_-]{16,64})/options", path)
+        if match:
+            return self.registration_options(match[1])
+        match = re.fullmatch(r"/api/approvals/([A-Za-z0-9_-]{16,64})", path)
+        if match:
+            return self.approval_status(match[1])
+        match = re.fullmatch(r"/api/approvals/([A-Za-z0-9_-]{16,64})/options", path)
+        if match:
+            return self.approval_options(match[1])
+        raise HttpFailure(404, "not found")
+
+    def post(self, path, data):
+        if not isinstance(data, dict):
+            raise HttpFailure(400, "JSON object required")
+        if path == "/api/registration/start":
+            return self.registration_start(data)
+        match = re.fullmatch(r"/api/registration/([A-Za-z0-9_-]{16,64})/proof", path)
+        if match:
+            return self.registration_proof(match[1], data)
+        match = re.fullmatch(r"/api/registration/([A-Za-z0-9_-]{16,64})/complete", path)
+        if match:
+            return self.registration_complete(match[1], data)
+        match = re.fullmatch(r"/api/registration/([A-Za-z0-9_-]{16,64})/cancel", path)
+        if match:
+            return self.registration_cancel(match[1])
+        if path == "/api/approvals/start":
+            return self.approval_start(data)
+        match = re.fullmatch(r"/api/approvals/([A-Za-z0-9_-]{16,64})/proof", path)
+        if match:
+            return self.approval_proof(match[1], data)
+        match = re.fullmatch(r"/api/approvals/([A-Za-z0-9_-]{16,64})/complete", path)
+        if match:
+            return self.approval_complete(match[1], data)
+        match = re.fullmatch(r"/api/approvals/([A-Za-z0-9_-]{16,64})/cancel", path)
+        if match:
+            return self.approval_cancel(match[1])
+        raise HttpFailure(404, "not found")
+
+    def registration_start(self, data):
+        if set(data) != {"key_name", "windows_user_hash", "windows_public_key"}:
+            raise HttpFailure(400, "invalid registration fields")
+        if data["key_name"] != KEY_NAME or not re.fullmatch(
+            r"[0-9a-f]{64}", data["windows_user_hash"]
+        ):
+            raise HttpFailure(400, "invalid Windows registration")
+        try:
+            public_blob = decode_base64(data["windows_public_key"], 72)
+            windows_public_key(public_blob)
+        except (TypeError, ValueError):
+            raise HttpFailure(400, "invalid Windows public key") from None
+        if self.registration() is not None:
+            raise HttpFailure(409, "a Windows registration already exists")
+
+        attempt_id = secrets.token_urlsafe(24)
+        issued_at = int(time.time())
+        expires_at = issued_at + REGISTRATION_TTL
+        public_key_hash = hashlib.sha256(public_blob).hexdigest()
+        nonce = secrets.token_hex(32)
+        message = (
+            f"orca-register-v1|{attempt_id}|{KEY_NAME}|{data['windows_user_hash']}|"
+            f"{public_key_hash}|{issued_at}|{expires_at}|{nonce}"
+        )
+        with self.lock:
+            self.registrations[attempt_id] = {
+                "state": "awaiting_pc_proof",
+                "key_name": KEY_NAME,
+                "windows_user_hash": data["windows_user_hash"],
+                "windows_public_key": public_blob,
+                "signature_message": message,
+                "expires_at": expires_at,
+            }
+        return {"attempt_id": attempt_id, "signature_message": message}
+
+    def registration_proof(self, attempt_id, data):
+        if set(data) != {"signature"}:
+            raise HttpFailure(400, "invalid registration proof fields")
+        with self.lock:
+            attempt = self.registrations.get(attempt_id)
+            if attempt is None or attempt["state"] != "awaiting_pc_proof":
+                raise HttpFailure(409, "registration request is not pending")
+            if time.time() >= attempt["expires_at"]:
+                attempt["state"] = "expired"
+                raise HttpFailure(410, "registration request expired")
+            try:
+                verify_windows_signature(
+                    attempt["windows_public_key"],
+                    decode_base64(data["signature"], 64),
+                    attempt["signature_message"],
+                )
+            except (InvalidSignature, TypeError, ValueError):
+                attempt["state"] = "rejected"
+                raise HttpFailure(403, "Windows key proof rejected") from None
+
+            verifier = self.fido_server()
+            options, state = verifier.register_begin(
+                PublicKeyCredentialUserEntity(
+                    id=bytes.fromhex(attempt["windows_user_hash"]),
+                    name="registered-windows-user",
+                    display_name="登録済み Windows 利用者",
+                ),
+                resident_key_requirement=ResidentKeyRequirement.REQUIRED,
+                user_verification=UserVerificationRequirement.REQUIRED,
+            )
+            attempt.update(
+                state="awaiting_passkey",
+                verifier=verifier,
+                fido_state=state,
+                options=dict(options),
+            )
+        return {"registration_url": f"/register/{attempt_id}"}
+
+    def registration_options(self, attempt_id):
+        with self.lock:
+            attempt = self.registrations.get(attempt_id)
+            if attempt is None or attempt["state"] != "awaiting_passkey":
+                raise HttpFailure(409, "registration is not waiting for a passkey")
+            if time.time() >= attempt["expires_at"]:
+                attempt["state"] = "expired"
+                raise HttpFailure(410, "registration request expired")
+            return attempt["options"]
+
+    def registration_complete(self, attempt_id, data):
+        with self.lock:
+            attempt = self.registrations.get(attempt_id)
+            if attempt is None or attempt["state"] != "awaiting_passkey":
+                raise HttpFailure(409, "registration is not waiting for a passkey")
+            if time.time() >= attempt["expires_at"]:
+                attempt["state"] = "expired"
+                raise HttpFailure(410, "registration request expired")
+            try:
+                response = RegistrationResponse.from_dict(data)
+                result = attempt["verifier"].register_complete(
+                    attempt["fido_state"], response
+                )
+                credential = result.credential_data
+                if credential is None or not result.is_user_verified:
+                    raise ValueError("passkey registration requires UV")
+            except (ValueError, TypeError, KeyError, InvalidSignature):
+                attempt["state"] = "rejected"
+                raise HttpFailure(400, "passkey registration rejected") from None
+
+            registration_id = secrets.token_urlsafe(24)
+            try:
+                with closing(self.connect()) as connection:
+                    with connection:
+                        connection.execute("BEGIN IMMEDIATE")
+                        exists = connection.execute(
+                            "SELECT 1 FROM registration WHERE singleton = 1"
+                        ).fetchone()
+                        if exists:
+                            raise HttpFailure(409, "a Windows registration already exists")
+                        connection.execute(
+                            """INSERT INTO registration
+                               (singleton, registration_id, key_name, windows_user_hash,
+                                windows_public_key, credential_data)
+                               VALUES (1, ?, ?, ?, ?, ?)""",
+                            (
+                                registration_id,
+                                attempt["key_name"],
+                                attempt["windows_user_hash"],
+                                attempt["windows_public_key"],
+                                bytes(credential),
+                            ),
+                        )
+            except sqlite3.Error:
+                attempt["state"] = "rejected"
+                raise HttpFailure(500, "registration could not be stored") from None
+            attempt["state"] = "registered"
+            return {
+                "state": "registered",
+                "registration_id": registration_id,
+                "windows_public_key_hash": hashlib.sha256(
+                    attempt["windows_public_key"]
+                ).hexdigest(),
+            }
+
+    def registration_cancel(self, attempt_id):
+        with self.lock:
+            attempt = self.registrations.get(attempt_id)
+            if attempt is None or attempt["state"] not in (
+                "awaiting_pc_proof",
+                "awaiting_passkey",
+            ):
+                raise HttpFailure(409, "registration cannot be cancelled")
+            attempt["state"] = "cancelled"
+            return {"state": "cancelled"}
+
+    def approval_start(self, data):
+        expected = {
+            "candidate_id",
+            "key_name",
+            "windows_user_hash",
+            "windows_public_key_hash",
+        }
+        if set(data) != expected or data["candidate_id"] != CANDIDATE["id"]:
+            raise HttpFailure(400, "invalid candidate request")
+        if not re.fullmatch(r"[0-9a-f]{64}", data["windows_user_hash"]):
+            raise HttpFailure(400, "invalid Windows identity")
+        registration = self.registration()
+        if (
+            registration is None
+            or data["key_name"] != registration["key_name"]
+            or data["windows_user_hash"] != registration["windows_user_hash"]
+            or data["windows_public_key_hash"]
+            != hashlib.sha256(registration["windows_public_key"]).hexdigest()
+        ):
+            raise HttpFailure(403, "Windows registration does not match")
+
+        request_id = secrets.token_urlsafe(24)
+        issued_at = int(time.time())
+        expires_at = issued_at + APPROVAL_TTL
+        fingerprint = candidate_fingerprint()
+        verifier = self.fido_server()
+        options, fido_state = verifier.authenticate_begin(
+            [registration["credential"]],
+            user_verification=UserVerificationRequirement.REQUIRED,
+            challenge=secrets.token_bytes(32),
+        )
+        challenge = fido_state["challenge"]
+        pc_id = hashlib.sha256(registration["windows_public_key"]).hexdigest()
+        nonce = secrets.token_hex(32)
+        message = (
+            f"orca-approval-v1|{request_id}|{CANDIDATE['id']}|{fingerprint}|"
+            f"{registration['registration_id']}|{registration['windows_user_hash']}|"
+            f"{pc_id}|demo-chat-0096|demo-task-0096|{issued_at}|{expires_at}|"
+            f"{challenge}|{nonce}"
+        )
+        with self.lock:
+            self.approvals[request_id] = {
+                "state": "awaiting_pc_proof",
+                "registration_id": registration["registration_id"],
+                "windows_user_hash": registration["windows_user_hash"],
+                "windows_public_key": registration["windows_public_key"],
+                "credential": registration["credential"],
+                "signature_message": message,
+                "windows_signature": None,
+                "fingerprint": fingerprint,
+                "issued_at": issued_at,
+                "expires_at": expires_at,
+                "verifier": verifier,
+                "fido_state": fido_state,
+                "options": dict(options),
+            }
+        return {
+            "request_id": request_id,
+            "signature_message": message,
+            "candidate_fingerprint": fingerprint,
+            "expires_at": expires_at,
+        }
+
+    def approval_proof(self, request_id, data):
+        if set(data) != {"signature"}:
+            raise HttpFailure(400, "invalid Windows proof fields")
+        with self.lock:
+            approval = self.approvals.get(request_id)
+            if approval is None or approval["state"] != "awaiting_pc_proof":
+                raise HttpFailure(409, "approval is not waiting for a Windows key")
+            if time.time() >= approval["expires_at"]:
+                approval["state"] = "expired"
+                raise HttpFailure(410, "approval expired")
+            current = self.registration()
+            if (
+                current is None
+                or current["registration_id"] != approval["registration_id"]
+                or current["windows_user_hash"] != approval["windows_user_hash"]
+                or current["windows_public_key"] != approval["windows_public_key"]
+                or candidate_fingerprint() != approval["fingerprint"]
+            ):
+                approval["state"] = "rejected"
+                raise HttpFailure(403, "approval registration or candidate changed")
+            try:
+                signature = decode_base64(data["signature"], 64)
+                verify_windows_signature(
+                    approval["windows_public_key"],
+                    signature,
+                    approval["signature_message"],
+                )
+            except (InvalidSignature, TypeError, ValueError):
+                approval["state"] = "rejected"
+                raise HttpFailure(403, "Windows key proof rejected") from None
+            approval["windows_signature"] = signature
+            approval["state"] = "awaiting_passkey"
+        return {"authorization_url": f"/authorize/{request_id}"}
+
+    def approval_options(self, request_id):
+        with self.lock:
+            approval = self.approvals.get(request_id)
+            if approval is None or approval["state"] != "awaiting_passkey":
+                raise HttpFailure(409, "approval is not waiting for a passkey")
+            if time.time() >= approval["expires_at"]:
+                approval["state"] = "expired"
+                raise HttpFailure(410, "approval expired")
+            return approval["options"]
+
+    def approval_complete(self, request_id, data):
+        with self.lock:
+            approval = self.approvals.get(request_id)
+            if approval is None or approval["state"] != "awaiting_passkey":
+                raise HttpFailure(409, "approval is not waiting for a passkey")
+            if time.time() >= approval["expires_at"]:
+                approval["state"] = "expired"
+                raise HttpFailure(410, "approval expired")
+            current = self.registration()
+            if (
+                current is None
+                or current["registration_id"] != approval["registration_id"]
+                or current["windows_user_hash"] != approval["windows_user_hash"]
+                or current["windows_public_key"] != approval["windows_public_key"]
+                or candidate_fingerprint() != approval["fingerprint"]
+            ):
+                approval["state"] = "rejected"
+                raise HttpFailure(403, "approval registration or candidate changed")
+            try:
+                verify_windows_signature(
+                    approval["windows_public_key"],
+                    approval["windows_signature"],
+                    approval["signature_message"],
+                )
+                response = AuthenticationResponse.from_dict(data)
+                credential = approval["verifier"].authenticate_complete(
+                    approval["fido_state"], [approval["credential"]], response
+                )
+                if bytes(credential) != bytes(approval["credential"]):
+                    raise ValueError("credential changed")
+            except (InvalidSignature, TypeError, ValueError, KeyError):
+                approval["state"] = "rejected"
+                raise HttpFailure(403, "Windows or passkey verification rejected") from None
+            approval["state"] = "confirmed"
+            approval["confirmed_at"] = int(time.time())
+        return {"state": "confirmed", "request_id": request_id, "sent": False}
+
+    def approval_status(self, request_id):
+        with self.lock:
+            approval = self.approvals.get(request_id)
+            if approval is None:
+                raise HttpFailure(404, "approval request not found")
+            return {
+                "state": approval["state"],
+                "request_id": request_id,
+                "sent": False,
+            }
+
+    def approval_cancel(self, request_id):
+        with self.lock:
+            approval = self.approvals.get(request_id)
+            if approval is None or approval["state"] not in (
+                "awaiting_pc_proof",
+                "awaiting_passkey",
+            ):
+                raise HttpFailure(409, "approval cannot be cancelled")
+            approval["state"] = "cancelled"
+            approval["windows_signature"] = None
+            approval["options"] = None
+            approval["fido_state"] = None
+            return {"state": "cancelled", "sent": False}
+
+
+class PublicationHandler(BaseHTTPRequestHandler):
+    server_version = "OrcaPublication/1"
+    sys_version = ""
+
+    def log_message(self, _format, *_args):
+        return
+
+    def send_value(self, status, value, content_type="application/json; charset=utf-8"):
+        if isinstance(value, bytes):
+            body = value
+        else:
+            body = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode(
+                "utf-8"
+            )
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+            "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+        )
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_failure(self, error):
+        self.send_value(error.status, {"error": error.message})
+
+    def do_GET(self):
+        if self.headers.get("Host") != self.server.host_header:
+            return self.send_value(403, {"error": "host rejected"})
+        path = urlsplit(self.path).path
+        try:
+            match = re.fullmatch(r"/register/([A-Za-z0-9_-]{16,64})", path)
+            if match:
+                return self.send_value(
+                    200, registration_page(match[1]).encode(), "text/html; charset=utf-8"
+                )
+            match = re.fullmatch(r"/authorize/([A-Za-z0-9_-]{16,64})", path)
+            if match:
+                self.server.app.approval_options(match[1])
+                return self.send_value(
+                    200, authorization_page(match[1]).encode(), "text/html; charset=utf-8"
+                )
+            return self.send_value(200, self.server.app.get(path))
+        except HttpFailure as error:
+            return self.send_failure(error)
+
+    def do_POST(self):
+        if (
+            self.headers.get("Host") != self.server.host_header
+            or self.headers.get("Origin") != self.server.origin
+            or self.headers.get("Content-Type", "").split(";", 1)[0]
+            != "application/json"
+            or self.headers.get("Transfer-Encoding") is not None
+        ):
+            return self.send_value(403, {"error": "request rejected"})
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= MAX_BODY_BYTES:
+                raise HttpFailure(413, "request body rejected")
+            data = json.loads(
+                self.rfile.read(size), object_pairs_hook=unique_object
+            )
+            result = self.server.app.post(urlsplit(self.path).path, data)
+            return self.send_value(200, result)
+        except HttpFailure as error:
+            return self.send_failure(error)
+        except (ValueError, TypeError, KeyError, sqlite3.Error):
+            return self.send_value(400, {"error": "request rejected"})
+
+
+def registration_page(attempt_id):
+    return f"""<!doctype html><html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>パスキー登録 · Orca</title>
+<style>body{{max-width:42rem;margin:6vh auto;padding:0 1rem;font:17px/1.6 system-ui;color:#1a293c}}button{{font:inherit;padding:.7rem 1rem;margin:.3rem}}output{{display:block;margin:1rem 0;white-space:pre-wrap}}</style>
+<h1>この Windows 利用者のパスキーを登録</h1>
+<p>認証先はこの PC の localhost です。登録後も公開候補を送信しません。スマートフォンを優先して表示します。</p>
+<button id="register">パスキー登録を開始</button>
+<button id="cancel">中止</button>
+<output id="status" aria-live="polite">「パスキー登録を開始」を押すまで認証器は起動しません。</output>
+<script>
+const attempt = {json.dumps(attempt_id)};
+const status = document.getElementById('status');
+async function send(path, body) {{
+  const response = await fetch(path, {{method:'POST', headers:{{'Content-Type':'application/json'}}, body:JSON.stringify(body)}});
+  if (!response.ok) throw new Error('登録できませんでした。WSL2 の画面に戻って状態を確認してください。');
+  return response.json();
+}}
+document.getElementById('register').onclick = async () => {{
+  document.getElementById('register').disabled = true;
+  status.textContent = 'パスキー登録を待っています…';
+  try {{
+    const options = await fetch('/api/registration/' + attempt + '/options', {{cache:'no-store'}}).then(r => r.json());
+    const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options.publicKey);
+    publicKey.hints = ['hybrid'];
+    const credential = await navigator.credentials.create({{publicKey}});
+    await send('/api/registration/' + attempt + '/complete', credential.toJSON());
+    status.textContent = '登録が完了しました。このタブを閉じて Windows アプリに戻ってください。';
+  }} catch (_) {{
+    try {{ await send('/api/registration/' + attempt + '/cancel', {{}}); }} catch (_) {{}}
+    status.textContent = '登録を中止しました。登録は完了していません。';
+  }}
+}};
+document.getElementById('cancel').onclick = async () => {{
+  try {{ await send('/api/registration/' + attempt + '/cancel', {{}}); }} catch (_) {{}}
+  status.textContent = '登録を中止しました。登録は完了していません。';
+}};
+</script></html>"""
+
+
+def authorization_page(request_id):
+    return f"""<!doctype html><html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>パスキー本人確認 · Orca</title>
+<style>body{{max-width:42rem;margin:6vh auto;padding:0 1rem;font:17px/1.6 system-ui;color:#1a293c}}button{{font:inherit;padding:.7rem 1rem;margin:.3rem}}output{{display:block;margin:1rem 0;white-space:pre-wrap}}</style>
+<h1>パスキーで本人確認</h1>
+<p>Windows アプリで確認した固定候補を WSL2 側で照合します。候補の差分と本文は認証器へ渡しません。送信は行いません。</p>
+<button id="authenticate">本人確認を開始</button>
+<button id="cancel">中止</button>
+<output id="status" aria-live="polite">「本人確認を開始」を押すまで認証器は起動しません。</output>
+<script>
+const requestId = {json.dumps(request_id)};
+const status = document.getElementById('status');
+async function post(path, body) {{
+  const response = await fetch(path, {{method:'POST', headers:{{'Content-Type':'application/json'}}, body:JSON.stringify(body)}});
+  if (!response.ok) throw new Error('本人確認できませんでした。Windows アプリからやり直してください。');
+  return response.json();
+}}
+document.getElementById('authenticate').onclick = async () => {{
+  document.getElementById('authenticate').disabled = true;
+  status.textContent = '本人確認を待っています…';
+  try {{
+    const options = await fetch('/api/approvals/' + requestId + '/options', {{cache:'no-store'}}).then(r => r.json());
+    const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(options.publicKey);
+    publicKey.hints = ['hybrid'];
+    const credential = await navigator.credentials.get({{publicKey}});
+    const result = await post('/api/approvals/' + requestId + '/complete', credential.toJSON());
+    status.textContent = result.state === 'confirmed' ? '本人確認が完了しました。候補の送信は行っていません。' : '確認結果を照会してください。';
+  }} catch (_) {{
+    try {{ await post('/api/approvals/' + requestId + '/cancel', {{}}); }} catch (_) {{}}
+    status.textContent = '本人確認を中止しました。候補は確定していません。';
+  }}
+}};
+document.getElementById('cancel').onclick = async () => {{
+  try {{ await post('/api/approvals/' + requestId + '/cancel', {{}}); }} catch (_) {{}}
+  status.textContent = '本人確認を中止しました。候補は確定していません。';
+}};
+</script></html>"""
+
+
+def create_server(state_dir):
+    db_path = secure_state_dir(state_dir)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), PublicationHandler)
+    server.daemon_threads = True
+    server.origin = f"http://localhost:{server.server_port}"
+    server.host_header = f"localhost:{server.server_port}"
+    server.app = PublicationService(db_path, server.origin)
+    return server
+
+
+def windows_path(path):
+    result = subprocess.run(
+        ["wslpath", "-w", str(path)], capture_output=True, text=True, check=True
+    )
+    return result.stdout.rstrip("\n")
+
+
+def launch_windows_app(origin, candidate_id):
+    scratch = Path("/tmp/codex")
+    metadata = scratch.lstat()
+    if (
+        scratch.is_symlink()
+        or not scratch.is_dir()
+        or metadata.st_uid != os.getuid()
+        or metadata.st_mode & 0o077
+    ):
+        raise RuntimeError("/tmp/codex must be a private directory owned by this user")
+    result = subprocess.run(
+        ["mktemp", "-d", str(scratch / "orca-publication.XXXXXX")],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    temp_dir = Path(result.stdout.strip())
+    if temp_dir.parent != scratch or temp_dir.is_symlink():
+        raise RuntimeError("temporary app directory escaped /tmp/codex")
+    try:
+        source = windows_path(Path(__file__).with_name("WindowsClient.cs"))
+        executable = windows_path(temp_dir / "OrcaPublication.exe")
+        values = [source, executable, origin, candidate_id]
+        encoded = [
+            base64.b64encode(value.encode("utf-8")).decode("ascii")
+            for value in values
+        ]
+        script = f"""
+$ErrorActionPreference = 'Stop'
+$values = @({', '.join("[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + value + "'))" for value in encoded)})
+$source, $executable, $origin, $candidate = $values
+$compiler = @(
+  "$env:WINDIR\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe",
+  "$env:WINDIR\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe"
+) | Where-Object {{ Test-Path -LiteralPath $_ }} | Select-Object -First 1
+if (-not $compiler) {{ throw 'Windows .NET Framework C# compiler is unavailable.' }}
+& $compiler /nologo /codepage:65001 /target:winexe /out:$executable /r:System.Core.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll $source
+if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}
+$process = Start-Process -FilePath $executable -ArgumentList @($origin, $candidate) -Wait -PassThru
+exit $process.ExitCode
+"""
+        encoded_script = base64.b64encode(script.encode("utf-16le")).decode("ascii")
+        environment = {
+            key: os.environ[key]
+            for key in ("PATH", "WSL_INTEROP", "WSL_DISTRO_NAME", "LANG")
+            if key in os.environ
+        }
+        subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded_script],
+            env=environment,
+            check=True,
+        )
+    finally:
+        if (
+            temp_dir.parent == scratch
+            and not temp_dir.is_symlink()
+            and temp_dir.is_dir()
+            and temp_dir.stat().st_uid == os.getuid()
+        ):
+            shutil.rmtree(temp_dir)
+
+
+def main(arguments=None):
+    arguments = sys.argv[1:] if arguments is None else arguments
+    if "microsoft" not in os.uname().release.lower():
+        raise SystemExit("このコマンドは WSL2 専用です。")
+    candidate_id = arguments[0] if arguments else CANDIDATE["id"]
+    if len(arguments) > 1 or candidate_id != CANDIDATE["id"]:
+        raise SystemExit("使用方法: orca-publication [demo-0096]")
+    state_home = Path.home() / ".local/state/orca-publication"
+    server = create_server(state_home)
+    service_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    service_thread.start()
+    print("WSL2 の localhost 確認サービスを起動しました。", flush=True)
+    try:
+        launch_windows_app(server.origin, candidate_id)
+    finally:
+        server.shutdown()
+        server.server_close()
+        service_thread.join(timeout=5)
+
+
+if __name__ == "__main__":
+    main()

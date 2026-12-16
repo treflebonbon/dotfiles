@@ -1,0 +1,370 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["fido2==2.3.0", "cryptography>=40,<50"]
+# ///
+"""Public HTTP acceptance checks for the fixed Orca publication candidate."""
+
+import importlib.util
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import struct
+import tempfile
+import threading
+import unittest
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+from fido2.cose import ES256
+from fido2.utils import websafe_encode
+from fido2.webauthn import (
+    AttestationObject,
+    AttestedCredentialData,
+    AuthenticatorData,
+)
+
+
+ROOT = Path(__file__).resolve().parents[2]
+SERVER_PATH = ROOT / "private_dot_local/share/orca-publication/server.py"
+SPEC = importlib.util.spec_from_file_location("orca_publication", SERVER_PATH)
+if SPEC is None or SPEC.loader is None:
+    raise RuntimeError("publication service module could not be loaded")
+service = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(service)
+
+
+def p1363_signature(private_key, message):
+    der = private_key.sign(message.encode("ascii"), ec.ECDSA(hashes.SHA256()))
+    r, s = decode_dss_signature(der)
+    return r.to_bytes(32, "big") + s.to_bytes(32, "big")
+
+
+def cng_public_blob(private_key):
+    point = private_key.public_key().public_numbers()
+    return b"ECS1" + struct.pack("<I", 32) + point.x.to_bytes(32, "big") + point.y.to_bytes(32, "big")
+
+
+class VirtualAuthenticator:
+    """Create in-memory WebAuthn responses without touching a hardware key."""
+
+    def __init__(self):
+        self.private_key = None
+        self.credential_id = secrets.token_bytes(32)
+
+    def register(self, options, origin):
+        self.private_key = ec.generate_private_key(ec.SECP256R1())
+        credential = AttestedCredentialData.create(
+            bytes(16),
+            self.credential_id,
+            ES256.from_cryptography_key(self.private_key.public_key()),
+        )
+        client_data = json.dumps(
+            {
+                "type": "webauthn.create",
+                "challenge": options["publicKey"]["challenge"],
+                "origin": origin,
+                "crossOrigin": False,
+            },
+            separators=(",", ":"),
+        ).encode()
+        auth_data = AuthenticatorData.create(
+            hashlib.sha256(b"localhost").digest(),
+            AuthenticatorData.FLAG.UP
+            | AuthenticatorData.FLAG.UV
+            | AuthenticatorData.FLAG.AT,
+            0,
+            bytes(credential),
+        )
+        attestation = AttestationObject.create("none", auth_data, {})
+        return {
+            "id": websafe_encode(self.credential_id),
+            "rawId": websafe_encode(self.credential_id),
+            "type": "public-key",
+            "response": {
+                "clientDataJSON": websafe_encode(client_data),
+                "attestationObject": websafe_encode(bytes(attestation)),
+            },
+        }
+
+    def authenticate(self, options, origin, user_verified=True):
+        client_data = json.dumps(
+            {
+                "type": "webauthn.get",
+                "challenge": options["publicKey"]["challenge"],
+                "origin": origin,
+                "crossOrigin": False,
+            },
+            separators=(",", ":"),
+        ).encode()
+        flags = AuthenticatorData.FLAG.UP
+        if user_verified:
+            flags |= AuthenticatorData.FLAG.UV
+        auth_data = AuthenticatorData.create(
+            hashlib.sha256(b"localhost").digest(),
+            flags,
+            1,
+        )
+        signature = self.private_key.sign(
+            bytes(auth_data) + hashlib.sha256(client_data).digest(),
+            ec.ECDSA(hashes.SHA256()),
+        )
+        return {
+            "id": websafe_encode(self.credential_id),
+            "rawId": websafe_encode(self.credential_id),
+            "type": "public-key",
+            "response": {
+                "clientDataJSON": websafe_encode(client_data),
+                "authenticatorData": websafe_encode(bytes(auth_data)),
+                "signature": websafe_encode(signature),
+                "userHandle": None,
+            },
+        }
+
+
+class PublicationHttpTests(unittest.TestCase):
+    def setUp(self):
+        scratch = os.environ.get("BATS_TEST_TMPDIR", "/tmp/codex")
+        self.state_dir = tempfile.TemporaryDirectory(prefix="publication.", dir=scratch)
+        self.server = service.create_server(Path(self.state_dir.name))
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base_url = f"http://localhost:{self.server.server_port}"
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
+        self.state_dir.cleanup()
+
+    def get_json(self, path):
+        with urlopen(self.base_url + path, timeout=5) as response:
+            return json.load(response)
+
+    def post_json(self, path, body):
+        request = Request(
+            self.base_url + path,
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json", "Origin": self.base_url},
+            method="POST",
+        )
+        try:
+            with urlopen(request, timeout=5) as response:
+                return json.load(response)
+        except HTTPError as error:
+            error.close()
+            raise
+
+    def post_expect_error(self, path, body, status):
+        try:
+            self.post_json(path, body)
+        except HTTPError as error:
+            try:
+                self.assertEqual(error.code, status)
+            finally:
+                error.close()
+        else:
+            self.fail(f"expected HTTP {status} from {path}")
+
+    def register_test_device(self):
+        pc_key = ec.generate_private_key(ec.SECP256R1())
+        public_blob = cng_public_blob(pc_key)
+        user_hash = hashlib.sha256(b"demo-windows-user").hexdigest()
+        key_name = "OrcaPublicationDemo0096"
+        authenticator = VirtualAuthenticator()
+        registration = self.post_json(
+            "/api/registration/start",
+            {
+                "key_name": key_name,
+                "windows_user_hash": user_hash,
+                "windows_public_key": base64.b64encode(public_blob).decode(),
+            },
+        )
+        proof = p1363_signature(pc_key, registration["signature_message"])
+        registration_result = self.post_json(
+            f"/api/registration/{registration['attempt_id']}/proof",
+            {"signature": base64.b64encode(proof).decode()},
+        )
+        registration_page = self.get_text(registration_result["registration_url"])
+        self.assertIn("登録", registration_page)
+        self.assertIn("onclick", registration_page)
+        options = self.get_json(
+            f"/api/registration/{registration['attempt_id']}/options"
+        )
+        result = self.post_json(
+            f"/api/registration/{registration['attempt_id']}/complete",
+            authenticator.register(options, self.base_url),
+        )
+        self.assertEqual(result["state"], "registered")
+        status = self.get_json("/api/registration/status")
+        self.assertTrue(status["registered"])
+        self.assertEqual(status["windows_user_hash"], user_hash)
+        self.assertEqual(status["windows_public_key_hash"], hashlib.sha256(public_blob).hexdigest())
+        return pc_key, public_blob, user_hash, key_name, authenticator
+
+    def start_approval(self, pc_key, public_blob, user_hash, key_name):
+        approval = self.post_json(
+            "/api/approvals/start",
+            {
+                "candidate_id": "demo-0096",
+                "key_name": key_name,
+                "windows_user_hash": user_hash,
+                "windows_public_key_hash": hashlib.sha256(public_blob).hexdigest(),
+            },
+        )
+        proof = p1363_signature(pc_key, approval["signature_message"])
+        authorization = self.post_json(
+            f"/api/approvals/{approval['request_id']}/proof",
+            {"signature": base64.b64encode(proof).decode()},
+        )
+        return approval, authorization
+
+    def test_registered_windows_key_and_one_time_passkey_approval(self):
+        pc_key, public_blob, user_hash, key_name, authenticator = self.register_test_device()
+        candidate_response = self.get_json("/api/candidates/demo-0096")
+        approval, authorization = self.start_approval(
+            pc_key, public_blob, user_hash, key_name
+        )
+        candidate_body = candidate_response["candidate"]["pull_request"]["body"]
+        self.assertNotIn(candidate_body, json.dumps(approval))
+        auth_page = self.get_text(authorization["authorization_url"])
+        self.assertIn("本人確認", auth_page)
+        self.assertIn("onclick", auth_page)
+        options = self.get_json(
+            f"/api/approvals/{approval['request_id']}/options"
+        )
+        self.assertNotIn(candidate_body, json.dumps(options))
+        confirmed = self.post_json(
+            f"/api/approvals/{approval['request_id']}/complete",
+            authenticator.authenticate(options, self.base_url),
+        )
+        self.assertEqual(confirmed["state"], "confirmed")
+        self.assertFalse(confirmed["sent"])
+        self.post_expect_error(
+            f"/api/approvals/{approval['request_id']}/complete",
+            authenticator.authenticate(options, self.base_url),
+            409,
+        )
+
+    def test_unregistered_windows_key_cannot_start_an_approval(self):
+        pc_key = ec.generate_private_key(ec.SECP256R1())
+        self.post_expect_error(
+            "/api/approvals/start",
+            {
+                "candidate_id": "demo-0096",
+                "key_name": "OrcaPublicationDemo0096",
+                "windows_user_hash": hashlib.sha256(b"unregistered").hexdigest(),
+                "windows_public_key_hash": hashlib.sha256(
+                    cng_public_blob(pc_key)
+                ).hexdigest(),
+            },
+            403,
+        )
+
+    def test_duplicate_windows_registration_is_rejected(self):
+        _, public_blob, user_hash, key_name, _ = self.register_test_device()
+        self.post_expect_error(
+            "/api/registration/start",
+            {
+                "key_name": key_name,
+                "windows_user_hash": user_hash,
+                "windows_public_key": base64.b64encode(public_blob).decode(),
+            },
+            409,
+        )
+
+    def test_invalid_windows_key_signature_cannot_start_passkey_registration(self):
+        pc_key = ec.generate_private_key(ec.SECP256R1())
+        public_blob = cng_public_blob(pc_key)
+        registration = self.post_json(
+            "/api/registration/start",
+            {
+                "key_name": "OrcaPublicationDemo0096",
+                "windows_user_hash": hashlib.sha256(b"demo-windows-user").hexdigest(),
+                "windows_public_key": base64.b64encode(public_blob).decode(),
+            },
+        )
+        invalid_signature = bytearray(p1363_signature(pc_key, registration["signature_message"]))
+        invalid_signature[0] ^= 1
+        self.post_expect_error(
+            f"/api/registration/{registration['attempt_id']}/proof",
+            {"signature": base64.b64encode(invalid_signature).decode()},
+            403,
+        )
+        self.assertFalse(self.get_json("/api/registration/status")["registered"])
+
+    def test_cancelled_and_invalid_passkey_proofs_never_confirm(self):
+        pc_key, public_blob, user_hash, key_name, authenticator = self.register_test_device()
+        request, authorization = self.start_approval(
+            pc_key, public_blob, user_hash, key_name
+        )
+        page = self.get_text(authorization["authorization_url"])
+        self.assertIn("本人確認を開始", page)
+        cancelled = self.post_json(
+            f"/api/approvals/{request['request_id']}/cancel", {}
+        )
+        self.assertEqual(cancelled["state"], "cancelled")
+        self.assertFalse(cancelled["sent"])
+        try:
+            self.get_json(f"/api/approvals/{request['request_id']}/options")
+        except HTTPError as error:
+            try:
+                self.assertEqual(error.code, 409)
+            finally:
+                error.close()
+        else:
+            self.fail("cancelled approval unexpectedly returned authenticator options")
+
+        for origin, user_verified in (
+            ("http://localhost:1", True),
+            (self.base_url, False),
+        ):
+            request, _ = self.start_approval(pc_key, public_blob, user_hash, key_name)
+            options = self.get_json(f"/api/approvals/{request['request_id']}/options")
+            invalid = authenticator.authenticate(
+                options, origin, user_verified=user_verified
+            )
+            self.post_expect_error(
+                f"/api/approvals/{request['request_id']}/complete", invalid, 403
+            )
+            status = self.get_json(f"/api/approvals/{request['request_id']}")
+            self.assertEqual(status["state"], "rejected")
+            self.assertFalse(status["sent"])
+
+    def get_text(self, path):
+        with urlopen(self.base_url + path, timeout=5) as response:
+            return response.read().decode()
+
+    def test_opening_the_fixed_candidate_does_not_issue_authentication(self):
+        response = self.get_json("/api/candidates/demo-0096")
+        candidate = response["candidate"]
+        self.assertEqual(candidate["id"], "demo-0096")
+        self.assertIn("ダミー", candidate["destination"])
+        self.assertEqual(candidate["repository"], "treflebonbon/dotfiles")
+        self.assertTrue(candidate["history"])
+        self.assertTrue(candidate["pull_request"]["title"])
+        self.assertTrue(candidate["pull_request"]["body"])
+        canonical = response["canonical_candidate"].encode("utf-8")
+        self.assertEqual(json.loads(canonical), candidate)
+        self.assertEqual(hashlib.sha256(canonical).hexdigest(), response["fingerprint"])
+        self.assertNotIn("challenge", response)
+        self.assertNotIn("options", response)
+        registration = self.get_json("/api/registration/status")
+        self.assertFalse(registration["registered"])
+        self.assertNotIn("options", registration)
+
+    def test_candidate_fingerprint_covers_future_fields(self):
+        candidate = dict(service.CANDIDATE)
+        candidate["future_candidate_field"] = {"nested": ["bound", 1]}
+        extended = service.canonical_candidate(candidate)
+        self.assertEqual(hashlib.sha256(extended).hexdigest(), service.candidate_fingerprint(candidate))
+        self.assertNotEqual(service.candidate_fingerprint(candidate), service.candidate_fingerprint())
+
+
+if __name__ == "__main__":
+    unittest.main()

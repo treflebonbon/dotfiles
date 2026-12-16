@@ -104,6 +104,7 @@
             nodejs-bin
             (callPackage (nixpkgs-language-sources + "/pkgs/by-name/bu/bun/package.nix") { })
             pythonFor.${system}
+            uv
             self.packages.${system}.with-env
             git
           ];
