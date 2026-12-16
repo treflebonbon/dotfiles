@@ -205,6 +205,18 @@ class PublicationHttpTests(unittest.TestCase):
         self.thread.join(timeout=5)
         self.state_dir.cleanup()
 
+    def restart_service(self):
+        candidate_state_home = self.server.app.candidate_state_home
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=5)
+        self.server = service.create_server(
+            Path(self.state_dir.name), self.candidate_id, candidate_state_home
+        )
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base_url = f"http://localhost:{self.server.server_port}"
+
     def get_json(self, path):
         with urlopen(self.base_url + path, timeout=5) as response:
             return json.load(response)
@@ -234,10 +246,21 @@ class PublicationHttpTests(unittest.TestCase):
         else:
             self.fail(f"expected HTTP {status} from {path}")
 
-    def register_test_device(self):
+    def get_expect_error(self, path, status):
+        try:
+            self.get_json(path)
+        except HTTPError as error:
+            try:
+                self.assertEqual(error.code, status)
+            finally:
+                error.close()
+        else:
+            self.fail(f"expected HTTP {status} from {path}")
+
+    def register_test_device(self, identity=b"demo-windows-user"):
         pc_key = ec.generate_private_key(ec.SECP256R1())
         public_blob = cng_public_blob(pc_key)
-        user_hash = hashlib.sha256(b"demo-windows-user").hexdigest()
+        user_hash = hashlib.sha256(identity).hexdigest()
         key_name = service.KEY_NAME
         authenticator = VirtualAuthenticator()
         registration = self.post_json(
@@ -287,6 +310,46 @@ class PublicationHttpTests(unittest.TestCase):
         )
         return approval, authorization
 
+    def confirm_approval(self, approval, pc_key, authenticator, options):
+        request_id = approval["request_id"]
+        result = self.post_json(
+            f"/api/approvals/{request_id}/complete",
+            authenticator.authenticate(options, self.base_url),
+        )
+        self.assertEqual(result["state"], "awaiting_windows_confirmation")
+        confirmation = self.get_json(f"/api/approvals/{request_id}")
+        signature = p1363_signature(pc_key, confirmation["signature_message"])
+        return self.post_json(
+            f"/api/approvals/{request_id}/confirm",
+            {"signature": base64.b64encode(signature).decode()},
+        )
+
+    def interrupt_after_push(self, pc_key, authenticator, approval):
+        options = self.get_json(f"/api/approvals/{approval['request_id']}/options")
+        challenged = self.post_json(
+            f"/api/approvals/{approval['request_id']}/complete",
+            authenticator.authenticate(options, self.base_url),
+        )
+        self.assertEqual(challenged["state"], "awaiting_windows_confirmation")
+        pending = self.get_json(f"/api/approvals/{approval['request_id']}")
+        signature = p1363_signature(pc_key, pending["signature_message"])
+        start_operation = self.server.app.start_send_operation
+
+        def stop_before_pull_request(request_id, candidate, operation):
+            if operation == "pull_request":
+                raise service.HttpFailure(503, "test interruption before remaining operation")
+            return start_operation(request_id, candidate, operation)
+
+        with patch.object(
+            self.server.app, "start_send_operation", side_effect=stop_before_pull_request
+        ):
+            self.post_expect_error(
+                f"/api/approvals/{approval['request_id']}/confirm",
+                {"signature": base64.b64encode(signature).decode()},
+                503,
+            )
+        return approval
+
     def test_registered_windows_key_and_one_time_passkey_approval(self):
         pc_key, public_blob, user_hash, key_name, authenticator = self.register_test_device()
         candidate_response = self.get_json("/api/candidates/demo-0096")
@@ -302,10 +365,7 @@ class PublicationHttpTests(unittest.TestCase):
             f"/api/approvals/{approval['request_id']}/options"
         )
         self.assertNotIn(candidate_body, json.dumps(options))
-        confirmed = self.post_json(
-            f"/api/approvals/{approval['request_id']}/complete",
-            authenticator.authenticate(options, self.base_url),
-        )
+        confirmed = self.confirm_approval(approval, pc_key, authenticator, options)
         self.assertEqual(confirmed["state"], "confirmed")
         self.assertFalse(confirmed["sent"])
         self.post_expect_error(
@@ -324,10 +384,7 @@ class PublicationHttpTests(unittest.TestCase):
             options = self.get_json(
                 f"/api/approvals/{approval['request_id']}/options"
             )
-            result = self.post_json(
-                f"/api/approvals/{approval['request_id']}/complete",
-                authenticator.authenticate(options, self.base_url),
-            )
+            result = self.confirm_approval(approval, pc_key, authenticator, options)
             self.assertEqual(result["state"], "confirmed")
             self.assertFalse(result["sent"])
         self.assertEqual(
@@ -654,10 +711,7 @@ class PublicationHttpTests(unittest.TestCase):
                 pc_key, public_blob, user_hash, key_name, authenticator = self.register_test_device()
                 approval, _ = self.start_approval(pc_key, public_blob, user_hash, key_name)
                 options = self.get_json(f"/api/approvals/{approval['request_id']}/options")
-                sent = self.post_json(
-                    f"/api/approvals/{approval['request_id']}/complete",
-                    authenticator.authenticate(options, self.base_url),
-                )
+                sent = self.confirm_approval(approval, pc_key, authenticator, options)
 
                 self.assertEqual(sent["state"], "sent")
                 self.assertEqual(sent["result"]["push_count"], 1)
@@ -775,10 +829,7 @@ class PublicationHttpTests(unittest.TestCase):
                 options = self.get_json(
                     f"/api/approvals/{approval['request_id']}/options"
                 )
-                sent = self.post_json(
-                    f"/api/approvals/{approval['request_id']}/complete",
-                    authenticator.authenticate(options, self.base_url),
-                )
+                sent = self.confirm_approval(approval, pc_key, authenticator, options)
 
                 self.assertEqual(sent["state"], "sent")
                 self.assertEqual(sent["result"]["pull_request_id"], existing["id"])
@@ -897,10 +948,7 @@ class PublicationHttpTests(unittest.TestCase):
                 pc_key, public_blob, user_hash, key_name, authenticator = self.register_test_device()
                 approval, _ = self.start_approval(pc_key, public_blob, user_hash, key_name)
                 options = self.get_json(f"/api/approvals/{approval['request_id']}/options")
-                sent = self.post_json(
-                    f"/api/approvals/{approval['request_id']}/complete",
-                    authenticator.authenticate(options, self.base_url),
-                )
+                sent = self.confirm_approval(approval, pc_key, authenticator, options)
 
             self.assertEqual(sent["state"], "sent")
             self.assertEqual(sent["result"]["push_count"], 1)
@@ -931,10 +979,7 @@ class PublicationHttpTests(unittest.TestCase):
                 pc_key, public_blob, user_hash, key_name, authenticator = self.register_test_device()
                 approval, _ = self.start_approval(pc_key, public_blob, user_hash, key_name)
                 options = self.get_json(f"/api/approvals/{approval['request_id']}/options")
-                sent = self.post_json(
-                    f"/api/approvals/{approval['request_id']}/complete",
-                    authenticator.authenticate(options, self.base_url),
-                )
+                sent = self.confirm_approval(approval, pc_key, authenticator, options)
 
             self.assertEqual(sent["state"], "sent")
             for _ in range(2):
@@ -950,6 +995,308 @@ class PublicationHttpTests(unittest.TestCase):
                 ).fetchall()
             self.assertEqual([row[0] for row in received], ["pull_request", "push"])
             self.assertEqual({row[1] for row in received}, {approval["request_id"]})
+
+    def test_confirmation_remains_valid_until_600_seconds_after_confirmation(self):
+        scratch = os.environ.get("BATS_TEST_TMPDIR", "/tmp/codex")
+        started_at = int(time.time())
+        clock = [started_at]
+        with tempfile.TemporaryDirectory(prefix="publication-candidate.", dir=scratch) as candidate_dir:
+            candidate_state_home = Path(candidate_dir)
+            candidate = make_candidate("conversation-723-deadline-before")
+            registration_check, candidate_refresh = self.configure_dynamic_candidate(
+                candidate, candidate_state_home
+            )
+            with patch.object(service.time, "time", side_effect=lambda: clock[0]):
+                with registration_check, candidate_refresh:
+                    pc_key, public_blob, user_hash, key_name, authenticator = self.register_test_device()
+                    approval, _ = self.start_approval(pc_key, public_blob, user_hash, key_name)
+                    options = self.get_json(f"/api/approvals/{approval['request_id']}/options")
+                    clock[0] = started_at + 120
+                    start_operation = self.server.app.start_send_operation
+
+                    def expire_before_remaining_operation(request_id, current, operation):
+                        start_operation(request_id, current, operation)
+                        if operation == "push":
+                            clock[0] = started_at + 120 + service.APPROVAL_TTL - 1
+
+                    with patch.object(
+                        self.server.app,
+                        "start_send_operation",
+                        side_effect=expire_before_remaining_operation,
+                    ):
+                        sent = self.confirm_approval(approval, pc_key, authenticator, options)
+
+            self.assertEqual(sent["state"], "sent")
+            self.assertEqual(sent["result"]["push_count"], 1)
+            self.assertEqual(sent["result"]["pull_request_count"], 1)
+
+    def test_expired_confirmation_reconfirms_only_the_unfinished_operation(self):
+        scratch = os.environ.get("BATS_TEST_TMPDIR", "/tmp/codex")
+        started_at = int(time.time())
+        clock = [started_at]
+        with tempfile.TemporaryDirectory(prefix="publication-candidate.", dir=scratch) as candidate_dir:
+            candidate_state_home = Path(candidate_dir)
+            candidate = make_candidate("conversation-723-deadline-exact")
+            registration_check, candidate_refresh = self.configure_dynamic_candidate(
+                candidate, candidate_state_home
+            )
+            with patch.object(service.time, "time", side_effect=lambda: clock[0]):
+                with registration_check, candidate_refresh:
+                    pc_key, public_blob, user_hash, key_name, authenticator = self.register_test_device()
+                    approval, _ = self.start_approval(pc_key, public_blob, user_hash, key_name)
+                    options = self.get_json(f"/api/approvals/{approval['request_id']}/options")
+                    clock[0] = started_at + 120
+                    challenged = self.post_json(
+                        f"/api/approvals/{approval['request_id']}/complete",
+                        authenticator.authenticate(options, self.base_url),
+                    )
+                    self.assertEqual(challenged["state"], "awaiting_windows_confirmation")
+                    pending = self.get_json(f"/api/approvals/{approval['request_id']}")
+                    signature = p1363_signature(pc_key, pending["signature_message"])
+                    start_operation = self.server.app.start_send_operation
+
+                    def expire_at_boundary(request_id, current, operation):
+                        start_operation(request_id, current, operation)
+                        if operation == "push":
+                            clock[0] = started_at + 120 + service.APPROVAL_TTL
+
+                    with patch.object(
+                        self.server.app,
+                        "start_send_operation",
+                        side_effect=expire_at_boundary,
+                    ):
+                        self.post_expect_error(
+                            f"/api/approvals/{approval['request_id']}/confirm",
+                            {"signature": base64.b64encode(signature).decode()},
+                            410,
+                        )
+
+                    partial = self.get_json(f"/api/results/{candidate['id']}")
+                    self.assertEqual(partial["state"], "partial")
+                    self.assertEqual((partial["push_count"], partial["pull_request_count"]), (1, 0))
+                    self.assertEqual(
+                        self.get_json(f"/api/candidates/{candidate['id']}")["remaining_operations"],
+                        ["pull_request"],
+                    )
+
+                    renewed, _ = self.start_approval(pc_key, public_blob, user_hash, key_name)
+                    options = self.get_json(f"/api/approvals/{renewed['request_id']}/options")
+                    sent = self.confirm_approval(renewed, pc_key, authenticator, options)
+
+            self.assertEqual(sent["state"], "sent")
+            self.assertEqual((sent["result"]["push_count"], sent["result"]["pull_request_count"]), (1, 1))
+
+    def test_restart_revocation_and_reregistration_resume_only_the_remaining_operation(self):
+        scratch = os.environ.get("BATS_TEST_TMPDIR", "/tmp/codex")
+        with tempfile.TemporaryDirectory(prefix="publication-candidate.", dir=scratch) as candidate_dir:
+            candidate_state_home = Path(candidate_dir)
+            candidate = make_candidate("conversation-723-restart-revocation")
+            registration_check, candidate_refresh = self.configure_dynamic_candidate(
+                candidate, candidate_state_home
+            )
+            with registration_check, candidate_refresh:
+                pc_key, public_blob, user_hash, key_name, authenticator = self.register_test_device()
+                approval, _ = self.start_approval(pc_key, public_blob, user_hash, key_name)
+                self.interrupt_after_push(pc_key, authenticator, approval)
+                self.assertEqual(
+                    self.get_json(f"/api/results/{candidate['id']}")["state"], "partial"
+                )
+
+                pending, _ = self.start_approval(pc_key, public_blob, user_hash, key_name)
+                with closing(self.server.app.connect()) as connection:
+                    with connection:
+                        connection.execute("DELETE FROM registration WHERE singleton = 1")
+                self.get_expect_error(
+                    f"/api/approvals/{pending['request_id']}/options", 403
+                )
+                self.assertEqual(
+                    self.get_json(f"/api/approvals/{pending['request_id']}")["state"],
+                    "rejected",
+                )
+
+                self.restart_service()
+                self.assertEqual(
+                    self.get_json(f"/api/results/{candidate['id']}")["state"], "partial"
+                )
+                self.assertEqual(
+                    self.get_json(f"/api/candidates/{candidate['id']}")["remaining_operations"],
+                    ["pull_request"],
+                )
+                self.post_expect_error(
+                    "/api/approvals/start",
+                    {
+                        "candidate_id": candidate["id"],
+                        "key_name": key_name,
+                        "windows_user_hash": user_hash,
+                        "windows_public_key_hash": hashlib.sha256(public_blob).hexdigest(),
+                    },
+                    403,
+                )
+
+                new_pc_key, new_public_blob, new_user_hash, new_key_name, new_authenticator = (
+                    self.register_test_device(b"demo-windows-user-reregistered")
+                )
+                renewed, _ = self.start_approval(
+                    new_pc_key, new_public_blob, new_user_hash, new_key_name
+                )
+                options = self.get_json(f"/api/approvals/{renewed['request_id']}/options")
+                sent = self.confirm_approval(
+                    renewed, new_pc_key, new_authenticator, options
+                )
+
+                self.assertEqual(sent["state"], "sent")
+                self.assertEqual(
+                    (sent["result"]["push_count"], sent["result"]["pull_request_count"]),
+                    (1, 1),
+                )
+                with closing(sqlite3.connect(self.server.app.receiver_db_path)) as connection:
+                    received = connection.execute(
+                        "SELECT operation, request_id FROM receipts WHERE candidate_id = ? ORDER BY operation",
+                        (candidate["id"],),
+                    ).fetchall()
+                self.assertEqual([row[0] for row in received], ["pull_request", "push"])
+                self.assertEqual(received[0][1], renewed["request_id"])
+                self.assertEqual(received[1][1], approval["request_id"])
+                with closing(self.server.app.connect()) as connection:
+                    record = connection.execute(
+                        "SELECT * FROM publication_requests WHERE request_id = ?",
+                        (approval["request_id"],),
+                    ).fetchone()
+                self.assertEqual(len(record), 5)
+                self.assertNotIn(candidate["diff"], json.dumps(record))
+                self.assertNotIn(candidate["pull_request"]["body"], json.dumps(record))
+
+    def test_missing_receipt_after_restart_is_unknown_and_blocks_reauthorization(self):
+        scratch = os.environ.get("BATS_TEST_TMPDIR", "/tmp/codex")
+        with tempfile.TemporaryDirectory(prefix="publication-candidate.", dir=scratch) as candidate_dir:
+            candidate_state_home = Path(candidate_dir)
+            candidate = make_candidate("conversation-723-missing-receipt")
+            registration_check, candidate_refresh = self.configure_dynamic_candidate(
+                candidate, candidate_state_home
+            )
+            with registration_check, candidate_refresh:
+                pc_key, public_blob, user_hash, key_name, authenticator = self.register_test_device()
+                approval, _ = self.start_approval(pc_key, public_blob, user_hash, key_name)
+                self.interrupt_after_push(pc_key, authenticator, approval)
+                with closing(sqlite3.connect(self.server.app.receiver_db_path)) as connection:
+                    with connection:
+                        connection.execute(
+                            "DELETE FROM receipts WHERE candidate_id = ? AND operation = 'push'",
+                            (candidate["id"],),
+                        )
+                self.restart_service()
+
+                self.assertEqual(
+                    self.get_json(f"/api/results/{candidate['id']}")["state"], "unknown"
+                )
+                self.post_expect_error(
+                    "/api/approvals/start",
+                    {
+                        "candidate_id": candidate["id"],
+                        "key_name": key_name,
+                        "windows_user_hash": user_hash,
+                        "windows_public_key_hash": hashlib.sha256(public_blob).hexdigest(),
+                    },
+                    409,
+                )
+                with closing(sqlite3.connect(self.server.app.receiver_db_path)) as connection:
+                    self.assertEqual(
+                        connection.execute(
+                            "SELECT operation FROM receipts WHERE candidate_id = ?",
+                            (candidate["id"],),
+                        ).fetchall(),
+                        [],
+                    )
+
+    def test_mismatched_receipt_after_restart_is_unknown_and_blocks_reauthorization(self):
+        scratch = os.environ.get("BATS_TEST_TMPDIR", "/tmp/codex")
+        with tempfile.TemporaryDirectory(prefix="publication-candidate.", dir=scratch) as candidate_dir:
+            candidate_state_home = Path(candidate_dir)
+            candidate = make_candidate("conversation-723-mismatched-receipt")
+            registration_check, candidate_refresh = self.configure_dynamic_candidate(
+                candidate, candidate_state_home
+            )
+            with registration_check, candidate_refresh:
+                pc_key, public_blob, user_hash, key_name, authenticator = self.register_test_device()
+                approval, _ = self.start_approval(pc_key, public_blob, user_hash, key_name)
+                self.interrupt_after_push(pc_key, authenticator, approval)
+                with closing(sqlite3.connect(self.server.app.receiver_db_path)) as connection:
+                    with connection:
+                        connection.execute(
+                            "UPDATE receipts SET payload = '{}' WHERE candidate_id = ? AND operation = 'push'",
+                            (candidate["id"],),
+                        )
+                self.restart_service()
+
+                self.assertEqual(
+                    self.get_json(f"/api/results/{candidate['id']}")["state"], "unknown"
+                )
+                self.post_expect_error(
+                    "/api/approvals/start",
+                    {
+                        "candidate_id": candidate["id"],
+                        "key_name": key_name,
+                        "windows_user_hash": user_hash,
+                        "windows_public_key_hash": hashlib.sha256(public_blob).hexdigest(),
+                    },
+                    409,
+                )
+                with closing(sqlite3.connect(self.server.app.receiver_db_path)) as connection:
+                    received = connection.execute(
+                        "SELECT operation, payload FROM receipts WHERE candidate_id = ?",
+                        (candidate["id"],),
+                    ).fetchall()
+                self.assertEqual(received, [("push", "{}")])
+
+    def test_web_authn_confirmation_requires_a_final_windows_signature(self):
+        scratch = os.environ.get("BATS_TEST_TMPDIR", "/tmp/codex")
+        with tempfile.TemporaryDirectory(prefix="publication-candidate.", dir=scratch) as candidate_dir:
+            candidate_state_home = Path(candidate_dir)
+            candidate = make_candidate("conversation-723-final-signature")
+            registration_check, candidate_refresh = self.configure_dynamic_candidate(
+                candidate, candidate_state_home
+            )
+            with registration_check, candidate_refresh:
+                pc_key, public_blob, user_hash, key_name, authenticator = self.register_test_device()
+                approval, _ = self.start_approval(pc_key, public_blob, user_hash, key_name)
+                options = self.get_json(f"/api/approvals/{approval['request_id']}/options")
+                challenged = self.post_json(
+                    f"/api/approvals/{approval['request_id']}/complete",
+                    authenticator.authenticate(options, self.base_url),
+                )
+                self.assertEqual(challenged["state"], "awaiting_windows_confirmation")
+                with closing(sqlite3.connect(self.server.app.receiver_db_path)) as connection:
+                    self.assertEqual(
+                        connection.execute(
+                            "SELECT COUNT(*) FROM receipts WHERE candidate_id = ?",
+                            (candidate["id"],),
+                        ).fetchone()[0],
+                        0,
+                    )
+
+                pending = self.get_json(f"/api/approvals/{approval['request_id']}")
+                confirmation_message = pending["signature_message"]
+                fields = confirmation_message.split("|")
+                self.assertEqual(fields[0], "orca-approval-confirm-v1")
+                self.assertEqual(fields[1:4], [approval["request_id"], candidate["id"], service.candidate_fingerprint(candidate)])
+                self.assertEqual(int(fields[10]) - int(fields[9]), service.APPROVAL_TTL)
+                self.post_expect_error(
+                    f"/api/approvals/{approval['request_id']}/confirm",
+                    {"signature": base64.b64encode(
+                        p1363_signature(pc_key, confirmation_message + "x")
+                    ).decode()},
+                    403,
+                )
+                sent = self.post_json(
+                    f"/api/approvals/{approval['request_id']}/confirm",
+                    {"signature": base64.b64encode(
+                        p1363_signature(pc_key, confirmation_message)
+                    ).decode()},
+                )
+
+            self.assertEqual(sent["state"], "sent")
+            self.assertEqual(sent["result"]["push_count"], 1)
+            self.assertEqual(sent["result"]["pull_request_count"], 1)
 
     def test_same_conversation_wait_returns_cancelled_and_expired_states(self):
         scratch = os.environ.get("BATS_TEST_TMPDIR", "/tmp/codex")
