@@ -305,7 +305,7 @@ namespace OrcaPublication
                     (string)attributes[0],
                     (string)attributes[1],
                     (string)attributes[2],
-                    (int)attributes[3],
+                    (byte[])attributes[3],
                     (string)attributes[4],
                     (CngKeyUsages)attributes[5],
                     (CngExportPolicies)attributes[6],
@@ -319,6 +319,67 @@ namespace OrcaPublication
             }
         }
 
+        private static byte[] SyntheticPublicBlob(string magic, uint coordinateLength, int coordinateBytes)
+        {
+            var blob = new byte[8 + coordinateBytes];
+            var magicBytes = Encoding.ASCII.GetBytes(magic);
+            if (magicBytes.Length == 4) Buffer.BlockCopy(magicBytes, 0, blob, 0, 4);
+            blob[4] = (byte)(coordinateLength & 0xff);
+            blob[5] = (byte)((coordinateLength >> 8) & 0xff);
+            blob[6] = (byte)((coordinateLength >> 16) & 0xff);
+            blob[7] = (byte)((coordinateLength >> 24) & 0xff);
+            for (var index = 8; index < blob.Length; index++)
+                blob[index] = (byte)(index - 8);
+            return blob;
+        }
+
+        private static bool TrialPublicBlobFormatIsStrict()
+        {
+            var valid = SyntheticPublicBlob("ECS1", 32, 64);
+            if (!PublicationForm.IsTrialP256EcdsaPublicBlob(valid)) return false;
+            var invalid = new[]
+            {
+                (byte[])null,
+                new byte[7],
+                SyntheticPublicBlob("FAKE", 32, 64),
+                SyntheticPublicBlob("ECK1", 32, 64),
+                SyntheticPublicBlob("ECK2", 32, 96),
+                SyntheticPublicBlob("ECS2", 32, 96),
+                SyntheticPublicBlob("ECS3", 48, 96),
+                SyntheticPublicBlob("ECS1", 48, 64),
+                SyntheticPublicBlob("ECS1", 32, 63),
+                SyntheticPublicBlob("ECS1", 32, 65),
+            };
+            foreach (var blob in invalid)
+                if (PublicationForm.IsTrialP256EcdsaPublicBlob(blob)) return false;
+
+            var validAttributes = new object[]
+            {
+                "OrcaPublicationTest714717724",
+                "Microsoft Platform Crypto Provider",
+                "ECDSA",
+                valid,
+                "nistP256",
+                CngKeyUsages.Signing,
+                CngExportPolicies.None,
+                false,
+                false,
+            };
+            var ecdhBlob = SyntheticPublicBlob("ECK1", 32, 64);
+            var invalidAttributes = (object[])validAttributes.Clone();
+            invalidAttributes[3] = ecdhBlob;
+            var error = ValidateTrialKeyAttributeDescriptor(invalidAttributes);
+            if (error == null || error.Failures != TrialKeyAttributeFailures.PublicBlob)
+                return false;
+            var message = PublicationForm.FormatRegistrationFailure(
+                RegistrationFailureStage.KeyValidation,
+                error, TrialKeyCleanupOutcome.Unknown);
+            return message.Contains("公開鍵形式・サイズ")
+                && !message.Contains("ECK1")
+                && !message.Contains(Convert.ToBase64String(ecdhBlob))
+                && !message.Contains(error.Message);
+        }
+
         private static bool TrialKeyAttributeFailuresAreSafe()
         {
             object[] valid =
@@ -326,7 +387,7 @@ namespace OrcaPublication
                 "OrcaPublicationTest714717724",
                 "Microsoft Platform Crypto Provider",
                 "ECDSA",
-                256,
+                SyntheticPublicBlob("ECS1", 32, 64),
                 "nistP256",
                 CngKeyUsages.Signing,
                 CngExportPolicies.None,
@@ -341,7 +402,7 @@ namespace OrcaPublication
                 new { Failure = TrialKeyAttributeFailures.KeyName, Index = 0, Value = (object)"private-key-name-marker", Label = "鍵名", Sensitive = "private-key-name-marker" },
                 new { Failure = TrialKeyAttributeFailures.Provider, Index = 1, Value = (object)"private-provider-marker", Label = "プロバイダー", Sensitive = "private-provider-marker" },
                 new { Failure = TrialKeyAttributeFailures.AlgorithmGroup, Index = 2, Value = (object)"private-algorithm-marker", Label = "アルゴリズム群", Sensitive = "private-algorithm-marker" },
-                new { Failure = TrialKeyAttributeFailures.KeySize, Index = 3, Value = (object)4096, Label = "鍵サイズ", Sensitive = "4096" },
+                new { Failure = TrialKeyAttributeFailures.PublicBlob, Index = 3, Value = (object)SyntheticPublicBlob("ECS2", 32, 96), Label = "公開鍵形式・サイズ", Sensitive = "ECS2" },
                 new { Failure = TrialKeyAttributeFailures.CurveName, Index = 4, Value = (object)"private-curve-marker", Label = "曲線", Sensitive = "private-curve-marker" },
                 new { Failure = TrialKeyAttributeFailures.KeyUsage, Index = 5, Value = (object)(CngKeyUsages)0, Label = "用途", Sensitive = "0" },
                 new { Failure = TrialKeyAttributeFailures.ExportPolicy, Index = 6, Value = (object)CngExportPolicies.AllowExport, Label = "秘密鍵エクスポート設定", Sensitive = CngExportPolicies.AllowExport.ToString() },
@@ -529,6 +590,12 @@ namespace OrcaPublication
                     return 9;
                 }
 
+                if (!TrialPublicBlobFormatIsStrict())
+                {
+                    Console.Error.WriteLine("WINDOWS_TRIAL_PUBLIC_BLOB_FORMAT_REJECTED");
+                    return 11;
+                }
+
                 if (!TrialKeyAttributeFailuresAreSafe())
                 {
                     Console.Error.WriteLine("WINDOWS_TRIAL_KEY_ATTRIBUTE_DIAGNOSTICS_REJECTED");
@@ -541,6 +608,7 @@ namespace OrcaPublication
                 Console.WriteLine("WINDOWS_PREFLIGHT_GATE_OK");
                 Console.WriteLine("WINDOWS_TEST_RECORD_CREATE_NEW_OK");
                 Console.WriteLine("WINDOWS_REGISTRATION_DIAGNOSTICS_OK");
+                Console.WriteLine("WINDOWS_TRIAL_PUBLIC_BLOB_FORMAT_OK");
                 Console.WriteLine("WINDOWS_TRIAL_KEY_ATTRIBUTE_DIAGNOSTICS_OK");
                 return 0;
             }

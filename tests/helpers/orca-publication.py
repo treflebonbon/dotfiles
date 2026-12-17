@@ -485,6 +485,26 @@ class PublicationHttpTests(unittest.TestCase):
             self.assertEqual(launch.call_args.kwargs["test_session_name"], state_dir.name)
             self.assertTrue((state_dir / "publication.sqlite3").is_file())
 
+    def test_windows_app_launcher_waits_only_for_the_client_process(self):
+        temp_dir = Path("/tmp/codex") / f"orca-publication-launch-test.{secrets.token_hex(8)}"
+        self.assertFalse(temp_dir.exists())
+        results = [
+            subprocess.CompletedProcess([], 0, stdout=f"{temp_dir}\n"),
+            subprocess.CompletedProcess([], 0),
+        ]
+        with (
+            patch.object(service, "windows_path", side_effect=lambda path: f"C:\\{Path(path).name}"),
+            patch.object(service.subprocess, "run", side_effect=results) as run,
+        ):
+            service.launch_windows_app("http://localhost:12345", service.CANDIDATE["id"])
+
+        script = base64.b64decode(run.call_args.args[0][-1]).decode("utf-16le")
+        self.assertIn("$process = Start-Process", script)
+        self.assertRegex(script, r"Start-Process[^\r\n]*-PassThru")
+        self.assertNotRegex(script, r"Start-Process[^\r\n]*-Wait(?:\s|$)")
+        self.assertIn("$process.WaitForExit()", script)
+        self.assertIn("exit $process.ExitCode", script)
+
     def test_test_session_sends_dynamic_candidate_to_its_isolated_dummy_receiver(self):
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
@@ -658,6 +678,10 @@ class PublicationHttpTests(unittest.TestCase):
             self.assertIn(hashlib.sha256(public_blob).hexdigest(), script)
             self.assertIn("GetProperty('ECCCurveName'", script)
             self.assertIn("nistP256", script)
+            self.assertIn("$blob.Length -ne 72", script)
+            self.assertIn("[Text.Encoding]::ASCII.GetString($blob, 0, 4) -cne 'ECS1'", script)
+            self.assertIn("[BitConverter]::ToUInt32($blob, 4) -ne 32", script)
+            self.assertNotIn("$key.KeySize -ne 256", script)
             self.assertFalse(state_dir.exists())
             self.assertEqual(keep.read_text(encoding="utf-8"), "keep")
 
@@ -688,6 +712,10 @@ class PublicationHttpTests(unittest.TestCase):
             )
             self.assertIn("Microsoft Platform Crypto Provider", script)
             self.assertIn("ECCCurveName", script)
+            self.assertIn("$blob.Length -ne 72", script)
+            self.assertIn("[Text.Encoding]::ASCII.GetString($blob, 0, 4) -cne 'ECS1'", script)
+            self.assertIn("[BitConverter]::ToUInt32($blob, 4) -ne 32", script)
+            self.assertNotIn("$key.KeySize -ne 256", script)
             self.assertIn("TEST_KEY_REMOVED", script)
             self.assertIn("[IO.File]::Delete($recordPath)", script)
 

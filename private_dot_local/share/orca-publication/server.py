@@ -1982,7 +1982,8 @@ if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}
 if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}
 $arguments = @($origin, $candidate, $peerExecutable)
 if ($testSessionName -ne '') {{ $arguments += @('--fixed-demo-test', $testSessionName) }}
-$process = Start-Process -FilePath $executable -ArgumentList $arguments -Wait -PassThru
+$process = Start-Process -FilePath $executable -ArgumentList $arguments -PassThru
+$process.WaitForExit()
 exit $process.ExitCode
 """
         encoded_script = base64.b64encode(script.encode("utf-16le")).decode("ascii")

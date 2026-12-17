@@ -47,7 +47,7 @@ namespace OrcaPublication
         KeyName = 1,
         Provider = 2,
         AlgorithmGroup = 4,
-        KeySize = 8,
+        PublicBlob = 8,
         CurveName = 16,
         KeyUsage = 32,
         ExportPolicy = 64,
@@ -901,7 +901,7 @@ namespace OrcaPublication
                         publicBlob = key.Export(CngKeyBlobFormat.EccPublicBlob);
                         using (var digest = SHA256.Create())
                             keyHash = Hex(digest.ComputeHash(publicBlob));
-                        if (fixedDemoTest) ValidateTrialKey(key);
+                        if (fixedDemoTest) ValidateTrialKey(key, publicBlob);
                         if (reuseExistingKey
                             && !String.Equals(keyHash, registrationKeyHash, StringComparison.Ordinal))
                             throw new InvalidOperationException("既存 Windows key の fingerprint が一致しません。");
@@ -1445,8 +1445,9 @@ namespace OrcaPublication
                 KeyName, PlatformProvider, CngKeyOpenOptions.Silent))
             using (var digest = SHA256.Create())
             {
-                if (fixedDemoTest) ValidateTrialKey(key);
-                var actualHash = Hex(digest.ComputeHash(key.Export(CngKeyBlobFormat.EccPublicBlob)));
+                var publicBlob = key.Export(CngKeyBlobFormat.EccPublicBlob);
+                if (fixedDemoTest) ValidateTrialKey(key, publicBlob);
+                var actualHash = Hex(digest.ComputeHash(publicBlob));
                 if (!String.Equals(actualHash, expectedHash, StringComparison.Ordinal))
                     throw new InvalidOperationException("Windows key の fingerprint が一致しないため削除しません。");
                 key.Delete();
@@ -1474,7 +1475,7 @@ namespace OrcaPublication
                 throw new InvalidOperationException("作成した Windows key の削除を確認できません。");
         }
 
-        private static void ValidateTrialKey(CngKey key)
+        private static void ValidateTrialKey(CngKey key, byte[] publicBlob)
         {
             var curveName = Encoding.Unicode.GetString(
                 key.GetProperty("ECCCurveName", CngPropertyOptions.None).GetValue());
@@ -1482,7 +1483,7 @@ namespace OrcaPublication
                 key.KeyName,
                 key.Provider.Provider,
                 key.AlgorithmGroup.AlgorithmGroup,
-                key.KeySize,
+                publicBlob,
                 curveName,
                 key.KeyUsage,
                 key.ExportPolicy,
@@ -1491,19 +1492,19 @@ namespace OrcaPublication
         }
 
         internal static void ValidateTrialKeyAttributes(
-            string keyName, string providerName, string algorithmGroup, int keySize,
+            string keyName, string providerName, string algorithmGroup, byte[] publicBlob,
             string curveName, CngKeyUsages keyUsage, CngExportPolicies exportPolicy,
             bool isEphemeral, bool isMachineKey)
         {
             var failures = FindTrialKeyAttributeFailures(
-                keyName, providerName, algorithmGroup, keySize, curveName,
+                keyName, providerName, algorithmGroup, publicBlob, curveName,
                 keyUsage, exportPolicy, isEphemeral, isMachineKey);
             if (failures != TrialKeyAttributeFailures.None)
                 throw new TrialKeyValidationException(failures);
         }
 
         private static TrialKeyAttributeFailures FindTrialKeyAttributeFailures(
-            string keyName, string providerName, string algorithmGroup, int keySize,
+            string keyName, string providerName, string algorithmGroup, byte[] publicBlob,
             string curveName, CngKeyUsages keyUsage, CngExportPolicies exportPolicy,
             bool isEphemeral, bool isMachineKey)
         {
@@ -1512,7 +1513,8 @@ namespace OrcaPublication
             if (providerName != PlatformProvider.Provider) failures |= TrialKeyAttributeFailures.Provider;
             if (algorithmGroup != CngAlgorithmGroup.ECDsa.AlgorithmGroup)
                 failures |= TrialKeyAttributeFailures.AlgorithmGroup;
-            if (keySize != 256) failures |= TrialKeyAttributeFailures.KeySize;
+            if (!IsTrialP256EcdsaPublicBlob(publicBlob))
+                failures |= TrialKeyAttributeFailures.PublicBlob;
             var normalizedCurveName = curveName.TrimEnd('\0');
             if (normalizedCurveName != "nistP256" && normalizedCurveName != "secP256r1")
                 failures |= TrialKeyAttributeFailures.CurveName;
@@ -1521,6 +1523,20 @@ namespace OrcaPublication
             if (isEphemeral) failures |= TrialKeyAttributeFailures.Ephemeral;
             if (isMachineKey) failures |= TrialKeyAttributeFailures.MachineKey;
             return failures;
+        }
+
+        internal static bool IsTrialP256EcdsaPublicBlob(byte[] publicBlob)
+        {
+            return publicBlob != null
+                && publicBlob.Length == 72
+                && publicBlob[0] == (byte)'E'
+                && publicBlob[1] == (byte)'C'
+                && publicBlob[2] == (byte)'S'
+                && publicBlob[3] == (byte)'1'
+                && publicBlob[4] == 32
+                && publicBlob[5] == 0
+                && publicBlob[6] == 0
+                && publicBlob[7] == 0;
         }
 
         private static string CurrentWindowsUserHash()
@@ -1650,7 +1666,7 @@ namespace OrcaPublication
             if ((failures & TrialKeyAttributeFailures.KeyName) != 0) labels.Add("鍵名");
             if ((failures & TrialKeyAttributeFailures.Provider) != 0) labels.Add("プロバイダー");
             if ((failures & TrialKeyAttributeFailures.AlgorithmGroup) != 0) labels.Add("アルゴリズム群");
-            if ((failures & TrialKeyAttributeFailures.KeySize) != 0) labels.Add("鍵サイズ");
+            if ((failures & TrialKeyAttributeFailures.PublicBlob) != 0) labels.Add("公開鍵形式・サイズ");
             if ((failures & TrialKeyAttributeFailures.CurveName) != 0) labels.Add("曲線");
             if ((failures & TrialKeyAttributeFailures.KeyUsage) != 0) labels.Add("用途");
             if ((failures & TrialKeyAttributeFailures.ExportPolicy) != 0) labels.Add("秘密鍵エクスポート設定");

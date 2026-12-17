@@ -141,7 +141,6 @@ try {{
           $key.IsMachineKey -or
           $key.IsEphemeral -or
           $key.AlgorithmGroup.AlgorithmGroup -cne 'ECDSA' -or
-          $key.KeySize -ne 256 -or
           $key.KeyUsage -ne [Security.Cryptography.CngKeyUsages]::Signing -or
           $key.ExportPolicy -ne [Security.Cryptography.CngExportPolicies]::None) {{
         throw 'Dedicated key properties mismatch.'
@@ -150,6 +149,11 @@ try {{
       $curveName = [Text.Encoding]::Unicode.GetString($curveBytes).Trim([char]0)
       if ($curveName -cnotin @('nistP256', 'secP256r1')) {{ throw 'Dedicated key curve mismatch.' }}
       $blob = $key.Export([Security.Cryptography.CngKeyBlobFormat]::EccPublicBlob)
+      if ($blob.Length -ne 72 -or
+          [Text.Encoding]::ASCII.GetString($blob, 0, 4) -cne 'ECS1' -or
+          [BitConverter]::ToUInt32($blob, 4) -ne 32) {{
+        throw 'Dedicated key public blob mismatch.'
+      }}
       $sha = [Security.Cryptography.SHA256]::Create()
       try {{ $actualHash = -join ($sha.ComputeHash($blob) | ForEach-Object {{ $_.ToString('x2') }}) }}
       finally {{ $sha.Dispose() }}
