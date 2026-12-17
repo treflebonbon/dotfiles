@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+# Orca's daemon exports XDG_RUNTIME_DIR=~/.local/run, which makes the sprite CLI hang on its first API call.
+unset XDG_RUNTIME_DIR
 
 fail() {
   printf '[sprites] %s\n' "$*" >&2
@@ -51,8 +53,16 @@ destroy_sprite() {
   *) return 1 ;;
   esac
   sp destroy --force "$name" >/dev/null || return 1
-  list_name && return 1
-  [[ $? == 1 ]]
+  # The listing lags a destroy by a few seconds.
+  local attempt
+  for ((attempt = 0; attempt < 10; attempt++)); do
+    status=0
+    list_name || status=$?
+    [[ $status == 1 ]] && return 0
+    [[ $status == 0 ]] || return 1
+    sleep 2
+  done
+  return 1
 }
 
 cleanup_failed_create() {

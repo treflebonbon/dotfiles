@@ -19,7 +19,8 @@ if [[ $mode == create ]]; then
   git clone --quiet "$ORCA_BUNDLE" "$project"
   # clone leaves branches other than HEAD's as origin/* only; the desktop's local branches must exist here too.
   git -C "$project" fetch --quiet --update-head-ok "$ORCA_BUNDLE" '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
-  rm -- "$ORCA_BUNDLE"
+  # The upload lands in sticky /tmp under another owner, so the Sprite user may be unable to remove it.
+  rm -f -- "$ORCA_BUNDLE" 2>/dev/null || true
   if [[ -n $ORCA_ORIGIN_URL ]]; then
     git -C "$project" remote set-url origin "$ORCA_ORIGIN_URL"
   else
