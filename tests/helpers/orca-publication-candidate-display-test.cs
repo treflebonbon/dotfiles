@@ -297,6 +297,109 @@ namespace OrcaPublication
                     null, new object[] { "期限切れ" }) == "確認中";
         }
 
+        private static TrialKeyValidationException ValidateTrialKeyAttributeDescriptor(object[] attributes)
+        {
+            try
+            {
+                PublicationForm.ValidateTrialKeyAttributes(
+                    (string)attributes[0],
+                    (string)attributes[1],
+                    (string)attributes[2],
+                    (int)attributes[3],
+                    (string)attributes[4],
+                    (CngKeyUsages)attributes[5],
+                    (CngExportPolicies)attributes[6],
+                    (bool)attributes[7],
+                    (bool)attributes[8]);
+                return null;
+            }
+            catch (TrialKeyValidationException error)
+            {
+                return error;
+            }
+        }
+
+        private static bool TrialKeyAttributeFailuresAreSafe()
+        {
+            object[] valid =
+            {
+                "OrcaPublicationTest714717724",
+                "Microsoft Platform Crypto Provider",
+                "ECDSA",
+                256,
+                "nistP256",
+                CngKeyUsages.Signing,
+                CngExportPolicies.None,
+                false,
+                false,
+            };
+            if (ValidateTrialKeyAttributeDescriptor(valid) != null)
+                return false;
+
+            var cases = new[]
+            {
+                new { Failure = TrialKeyAttributeFailures.KeyName, Index = 0, Value = (object)"private-key-name-marker", Label = "鍵名", Sensitive = "private-key-name-marker" },
+                new { Failure = TrialKeyAttributeFailures.Provider, Index = 1, Value = (object)"private-provider-marker", Label = "プロバイダー", Sensitive = "private-provider-marker" },
+                new { Failure = TrialKeyAttributeFailures.AlgorithmGroup, Index = 2, Value = (object)"private-algorithm-marker", Label = "アルゴリズム群", Sensitive = "private-algorithm-marker" },
+                new { Failure = TrialKeyAttributeFailures.KeySize, Index = 3, Value = (object)4096, Label = "鍵サイズ", Sensitive = "4096" },
+                new { Failure = TrialKeyAttributeFailures.CurveName, Index = 4, Value = (object)"private-curve-marker", Label = "曲線", Sensitive = "private-curve-marker" },
+                new { Failure = TrialKeyAttributeFailures.KeyUsage, Index = 5, Value = (object)(CngKeyUsages)0, Label = "用途", Sensitive = "0" },
+                new { Failure = TrialKeyAttributeFailures.ExportPolicy, Index = 6, Value = (object)CngExportPolicies.AllowExport, Label = "秘密鍵エクスポート設定", Sensitive = CngExportPolicies.AllowExport.ToString() },
+                new { Failure = TrialKeyAttributeFailures.Ephemeral, Index = 7, Value = (object)true, Label = "永続性", Sensitive = "True" },
+                new { Failure = TrialKeyAttributeFailures.MachineKey, Index = 8, Value = (object)true, Label = "利用者スコープ", Sensitive = "True" },
+            };
+            foreach (var item in cases)
+            {
+                var input = (object[])valid.Clone();
+                input[item.Index] = item.Value;
+                var error = ValidateTrialKeyAttributeDescriptor(input);
+                if (error == null || error.Failures != item.Failure) return false;
+                var message = PublicationForm.FormatRegistrationFailure(
+                    RegistrationFailureStage.KeyValidation,
+                    error, TrialKeyCleanupOutcome.Unknown);
+                if (!message.Contains("検査拒否（" + item.Label + "）")
+                    || message.Contains(item.Sensitive)
+                    || message.Contains(error.Message))
+                    return false;
+            }
+
+            var trailingNul = (object[])valid.Clone();
+            trailingNul[4] = "nistP256\0";
+            if (ValidateTrialKeyAttributeDescriptor(trailingNul) != null)
+                return false;
+            var alternateCurve = (object[])valid.Clone();
+            alternateCurve[4] = "secP256r1";
+            if (ValidateTrialKeyAttributeDescriptor(alternateCurve) != null)
+                return false;
+            var leadingNul = (object[])valid.Clone();
+            leadingNul[4] = "\0nistP256";
+            var leadingError = ValidateTrialKeyAttributeDescriptor(leadingNul);
+            if (leadingError == null || leadingError.Failures != TrialKeyAttributeFailures.CurveName)
+                return false;
+
+            var multiple = (object[])valid.Clone();
+            multiple[0] = "private-key-name-marker";
+            multiple[1] = "private-provider-marker";
+            multiple[4] = "private-curve-marker";
+            multiple[5] = default(CngKeyUsages);
+            var multipleError = ValidateTrialKeyAttributeDescriptor(multiple);
+            if (multipleError == null || multipleError.Failures != (TrialKeyAttributeFailures.KeyName
+                | TrialKeyAttributeFailures.Provider
+                | TrialKeyAttributeFailures.CurveName
+                | TrialKeyAttributeFailures.KeyUsage)) return false;
+            var multipleMessage = PublicationForm.FormatRegistrationFailure(
+                RegistrationFailureStage.KeyValidation,
+                multipleError, TrialKeyCleanupOutcome.Unknown);
+            return multipleMessage.Contains("鍵名")
+                && multipleMessage.Contains("プロバイダー")
+                && multipleMessage.Contains("曲線")
+                && multipleMessage.Contains("用途")
+                && !multipleMessage.Contains("private-key-name-marker")
+                && !multipleMessage.Contains("private-provider-marker")
+                && !multipleMessage.Contains("private-curve-marker")
+                && !multipleMessage.Contains(multipleError.Message);
+        }
+
         private static bool CandidateLoadFailureClearsDisplay(
             string candidateId, string canonical, string fingerprint,
             JavaScriptSerializer serializer)
@@ -426,12 +529,19 @@ namespace OrcaPublication
                     return 9;
                 }
 
+                if (!TrialKeyAttributeFailuresAreSafe())
+                {
+                    Console.Error.WriteLine("WINDOWS_TRIAL_KEY_ATTRIBUTE_DIAGNOSTICS_REJECTED");
+                    return 10;
+                }
+
                 Console.WriteLine("WINDOWS_API_REQUEST_BOUNDARY_OK");
                 Console.WriteLine("WINDOWS_CANDIDATE_DISPLAY_OK");
                 Console.WriteLine("WINDOWS_CANDIDATE_LOAD_FAILURE_STATE_OK");
                 Console.WriteLine("WINDOWS_PREFLIGHT_GATE_OK");
                 Console.WriteLine("WINDOWS_TEST_RECORD_CREATE_NEW_OK");
                 Console.WriteLine("WINDOWS_REGISTRATION_DIAGNOSTICS_OK");
+                Console.WriteLine("WINDOWS_TRIAL_KEY_ATTRIBUTE_DIAGNOSTICS_OK");
                 return 0;
             }
             catch (TargetInvocationException error)

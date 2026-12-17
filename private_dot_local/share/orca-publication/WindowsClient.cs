@@ -40,6 +40,32 @@ namespace OrcaPublication
         Unknown,
     }
 
+    [Flags]
+    internal enum TrialKeyAttributeFailures
+    {
+        None = 0,
+        KeyName = 1,
+        Provider = 2,
+        AlgorithmGroup = 4,
+        KeySize = 8,
+        CurveName = 16,
+        KeyUsage = 32,
+        ExportPolicy = 64,
+        Ephemeral = 128,
+        MachineKey = 256,
+    }
+
+    internal sealed class TrialKeyValidationException : InvalidOperationException
+    {
+        internal TrialKeyAttributeFailures Failures { get; private set; }
+
+        internal TrialKeyValidationException(TrialKeyAttributeFailures failures)
+            : base("専用試験鍵の属性条件に一致しません。")
+        {
+            Failures = failures;
+        }
+    }
+
     internal static class TestFingerprintRecord
     {
         private const string FileNamePrefix = "OrcaPublicationTest714717724.";
@@ -1451,17 +1477,50 @@ namespace OrcaPublication
         private static void ValidateTrialKey(CngKey key)
         {
             var curveName = Encoding.Unicode.GetString(
-                key.GetProperty("ECCCurveName", CngPropertyOptions.None).GetValue()).TrimEnd('\0');
-            if (key.KeyName != KeyName
-                || key.Provider.Provider != PlatformProvider.Provider
-                || key.AlgorithmGroup.AlgorithmGroup != CngAlgorithmGroup.ECDsa.AlgorithmGroup
-                || key.KeySize != 256
-                || (curveName != "nistP256" && curveName != "secP256r1")
-                || key.KeyUsage != CngKeyUsages.Signing
-                || key.ExportPolicy != CngExportPolicies.None
-                || key.IsEphemeral
-                || key.IsMachineKey)
-                throw new InvalidOperationException("専用試験 Windows key の種類を確認できません。");
+                key.GetProperty("ECCCurveName", CngPropertyOptions.None).GetValue());
+            ValidateTrialKeyAttributes(
+                key.KeyName,
+                key.Provider.Provider,
+                key.AlgorithmGroup.AlgorithmGroup,
+                key.KeySize,
+                curveName,
+                key.KeyUsage,
+                key.ExportPolicy,
+                key.IsEphemeral,
+                key.IsMachineKey);
+        }
+
+        internal static void ValidateTrialKeyAttributes(
+            string keyName, string providerName, string algorithmGroup, int keySize,
+            string curveName, CngKeyUsages keyUsage, CngExportPolicies exportPolicy,
+            bool isEphemeral, bool isMachineKey)
+        {
+            var failures = FindTrialKeyAttributeFailures(
+                keyName, providerName, algorithmGroup, keySize, curveName,
+                keyUsage, exportPolicy, isEphemeral, isMachineKey);
+            if (failures != TrialKeyAttributeFailures.None)
+                throw new TrialKeyValidationException(failures);
+        }
+
+        private static TrialKeyAttributeFailures FindTrialKeyAttributeFailures(
+            string keyName, string providerName, string algorithmGroup, int keySize,
+            string curveName, CngKeyUsages keyUsage, CngExportPolicies exportPolicy,
+            bool isEphemeral, bool isMachineKey)
+        {
+            var failures = TrialKeyAttributeFailures.None;
+            if (keyName != KeyName) failures |= TrialKeyAttributeFailures.KeyName;
+            if (providerName != PlatformProvider.Provider) failures |= TrialKeyAttributeFailures.Provider;
+            if (algorithmGroup != CngAlgorithmGroup.ECDsa.AlgorithmGroup)
+                failures |= TrialKeyAttributeFailures.AlgorithmGroup;
+            if (keySize != 256) failures |= TrialKeyAttributeFailures.KeySize;
+            var normalizedCurveName = curveName.TrimEnd('\0');
+            if (normalizedCurveName != "nistP256" && normalizedCurveName != "secP256r1")
+                failures |= TrialKeyAttributeFailures.CurveName;
+            if (keyUsage != CngKeyUsages.Signing) failures |= TrialKeyAttributeFailures.KeyUsage;
+            if (exportPolicy != CngExportPolicies.None) failures |= TrialKeyAttributeFailures.ExportPolicy;
+            if (isEphemeral) failures |= TrialKeyAttributeFailures.Ephemeral;
+            if (isMachineKey) failures |= TrialKeyAttributeFailures.MachineKey;
+            return failures;
         }
 
         private static string CurrentWindowsUserHash()
@@ -1550,6 +1609,9 @@ namespace OrcaPublication
 
         private static string RegistrationFailureCategory(Exception error)
         {
+            var trialKeyError = error as TrialKeyValidationException;
+            if (trialKeyError != null)
+                return TrialKeyValidationCategory(trialKeyError.Failures);
             var webError = error as WebException;
             if (webError != null)
             {
@@ -1580,6 +1642,23 @@ namespace OrcaPublication
             if (error is ArgumentException) return "要求形式エラー";
             if (error is System.ComponentModel.Win32Exception) return "Windows 操作エラー";
             return "予期しない失敗";
+        }
+
+        private static string TrialKeyValidationCategory(TrialKeyAttributeFailures failures)
+        {
+            var labels = new List<string>();
+            if ((failures & TrialKeyAttributeFailures.KeyName) != 0) labels.Add("鍵名");
+            if ((failures & TrialKeyAttributeFailures.Provider) != 0) labels.Add("プロバイダー");
+            if ((failures & TrialKeyAttributeFailures.AlgorithmGroup) != 0) labels.Add("アルゴリズム群");
+            if ((failures & TrialKeyAttributeFailures.KeySize) != 0) labels.Add("鍵サイズ");
+            if ((failures & TrialKeyAttributeFailures.CurveName) != 0) labels.Add("曲線");
+            if ((failures & TrialKeyAttributeFailures.KeyUsage) != 0) labels.Add("用途");
+            if ((failures & TrialKeyAttributeFailures.ExportPolicy) != 0) labels.Add("秘密鍵エクスポート設定");
+            if ((failures & TrialKeyAttributeFailures.Ephemeral) != 0) labels.Add("永続性");
+            if ((failures & TrialKeyAttributeFailures.MachineKey) != 0) labels.Add("利用者スコープ");
+            return labels.Count == 0
+                ? "検査拒否"
+                : "検査拒否（" + String.Join("、", labels.ToArray()) + "）";
         }
 
         private static string SafeCryptographicHresult(int hresult)
