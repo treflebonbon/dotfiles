@@ -102,9 +102,13 @@ config="$HOME/.config/codex/config.toml"
   grep -oE '/\.orca-remote/orcad-[0-9.]+\+[0-9a-f]{7,40}/out/cli/index\.js' "$launcher" | sort -u
   chezmoi diff --no-pager --color=false --use-builtin-diff --refresh-externals=never "$config" |
     awk '
-      /^(old|new) mode [0-7]{6}$/ { print; next }
+      /^(old|new) mode [0-7]+$/ && length($3) == 6 { print; next }
       /^@@ / { h=1; next }
-      h && /^[+-]"~\/\.orca-remote\/orcad-[0-9.]+\+[0-9a-f]{7,40}\/out\/cli\/index\.js" = "read"$/ { print; next }
+      h && /^[+-]"~\/\.orca-remote\/orcad-[0-9.]+\+[0-9a-f]+\/out\/cli\/index\.js" = "read"$/ {
+        match($0, /\+[0-9a-f]+/)
+        revlen = RLENGTH - 1
+        if (revlen >= 7 && revlen <= 40) { print; next }
+      }
       h && /^-/ { d++ }
       h && /^\+/ { a++ }
       END { print "その他の削除行", d+0, "追加行", a+0 }'
@@ -121,7 +125,7 @@ config="$HOME/.config/codex/config.toml"
 
 1. 外部アプリの設定保存を終える。同期先は `~/.codex` と明示した `CODEX_HOME`（同じ実体なら1か所）。[Codex 管理設定の同期](../runtime/ai-runtimes.md#codex-管理設定の同期)に従い、各同期先で `/hooks` または `hooks/list` の登録元・イベント・有効状態・信頼状態と、`config.toml` の `[hooks.state]` を手元に控える。同期前後で同じ作業ディレクトリを使う。
 2. 同期は `config.toml` をマージし、`hooks.json`・`AGENTS.md`・`rules/default.rules`・`environments/environment.toml` を置換する。各同期先でこの4ファイルを `~/.config/codex/` と比較し、Orca の追加登録以外に差分があれば止める。
-3. 直前に差分を再確認し、各同期先の `hooks.json` を権限 `0600` で退避してから配備する。パス指定の apply では同期用 script が動かないため、同期は明示的に実行する。
+3. 直前に差分を再確認し、各同期先の `hooks.json` を権限 `0600` で退避してから配備する。`/tmp/codex` がなければ作成し、本人所有の権限 `0700` のディレクトリ以外（symlink を含む）なら停止する。パス指定の apply では同期用 script が動かないため、同期は明示的に実行する。
 
 ```bash
 (
@@ -129,6 +133,10 @@ config="$HOME/.config/codex/config.toml"
   [[ $config == "$HOME/.config/codex/config.toml" && -f $config && ! -L $config ]]
   chezmoi verify "$HOME"/.local/bin/{sync-codex-managed-config,sync-skills-plugin}
   chezmoi verify "$HOME"/.config/codex/{AGENTS.md,hooks.json,rules/default.rules,environments/environment.toml}
+  if [[ ! -e /tmp/codex && ! -L /tmp/codex ]]; then
+    mkdir -m 700 /tmp/codex
+  fi
+  [[ $(LC_ALL=C stat -c '%u:%a:%F' /tmp/codex) == "$EUID:700:directory" ]]
   backup=$(mktemp -d /tmp/codex/orca-hooks.XXXXXX)
   printf 'hook 退避先 %s\n' "$backup"
   homes=("$HOME/.codex")
