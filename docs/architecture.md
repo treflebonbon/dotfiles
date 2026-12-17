@@ -54,7 +54,7 @@ HOME 内の廃止 skill 名や Codex native location の重複候補は、名前
 
 ## 配備後の差分確認
 
-対象限定配備の後に `MM` や ` R` が残ったら、配備したホストの通常のターミナルで確認する。配備時と同じ HOME・`CODEX_HOME`・`umask` を使う。`umask 077` を設定したまま `chezmoi verify` を実行すると、期待する権限が変わり差分と判定されることがある。表示を消すための全体 apply、再同期、実行記録の削除は行わない。
+対象限定配備の後に `chezmoi status` の2列目に `M` や `R` が残ったら、配備したホストの通常のターミナルで確認する。配備時と同じ HOME・`CODEX_HOME`・`umask` を使う。`umask 077` を設定したまま `chezmoi verify` を実行すると、期待する権限が変わり差分と判定されることがある。表示を消すための全体 apply、再同期、実行記録の削除は行わない。
 
 ```bash
 live_source=$(chezmoi source-path)
@@ -84,6 +84,100 @@ fi
 - JSON 比較が `1` なら実機だけの設定を保全し、内容と権限の両方を確認する。`2` は描画・読み込み・正規化の失敗。検査に失敗した場合や差分を説明できない場合は判定を保留する。
 
 差分には設定値が含まれ得る。共有するのは判定、権限、変更したキー名や hook のイベント別件数に限り、設定値やコマンド全文は載せない。
+
+### Orca 更新後の `.config/codex/config.toml`（2列目が `M`）
+
+Linux / WSL2 では、[設定テンプレート](../private_dot_config/codex/config.toml.tmpl)が `~/.orca/cli/bin/orca` の参照先から、実在する CLI と Node の読み取り許可を生成する。Orca の更新で CLI のパスが変わると、dotfiles に変更がなくても差分が出る。
+
+#### 差分の切り分け
+
+配備元が受入済みの `main` であることを確認し、以下の手順を同じ Bash で実行する。CLI の許可先とファイル権限だけを表示し、その他の差分は行数で確認する。
+
+```bash
+config="$HOME/.config/codex/config.toml"
+(
+  set -euo pipefail
+  launcher="$HOME/.orca/cli/bin/orca"
+  [[ -f $config && ! -L $config && -f $launcher && ! -L $launcher ]]
+  grep -oE '/\.orca-remote/orcad-[0-9.]+\+[0-9a-f]{7,40}/out/cli/index\.js' "$launcher" | sort -u
+  chezmoi diff --no-pager --color=false --use-builtin-diff --refresh-externals=never "$config" |
+    awk '
+      /^(old|new) mode [0-7]+$/ && length($3) == 6 { print; next }
+      /^@@ / { h=1; next }
+      h && /^[+-]"~\/\.orca-remote\/orcad-[0-9.]+\+[0-9a-f]+\/out\/cli\/index\.js" = "read"$/ {
+        match($0, /\+[0-9a-f]+/)
+        revlen = RLENGTH - 1
+        if (revlen >= 7 && revlen <= 40) { print; next }
+      }
+      h && /^-/ { d++ }
+      h && /^\+/ { a++ }
+      END { print "その他の削除行", d+0, "追加行", a+0 }'
+)
+```
+
+`-` は実機、`+` は配備予定。次の基準で判断する。
+
+- **再配備**は1列目が空白で、旧版の削除と新版の追加が各1行、追加先がランチャーの参照先と一致し、mode 差分がなく、その他が両方0行の場合に限る。
+- **配備済み**で差分がなく `chezmoi verify "$config"` が成功する場合は、先に「完了の確認」へ進む。同期先だけが古ければ、次の手順で再配備を省いて同期する。
+- **保留**は検査失敗、参照先の不一致、実機での編集など、上記以外の場合。実機の変更を保全し、`--force` で上書きしない。
+
+#### 対象限定の再配備と同期
+
+1. 外部アプリの設定保存を終える。同期先は `~/.codex` と明示した `CODEX_HOME`（同じ実体なら1か所）。[Codex 管理設定の同期](../runtime/ai-runtimes.md#codex-管理設定の同期)に従い、各同期先で `/hooks` または `hooks/list` の登録元・イベント・有効状態・信頼状態と、`config.toml` の `[hooks.state]` を手元に控える。同期前後で同じ作業ディレクトリを使う。
+2. 同期は `config.toml` をマージし、`hooks.json`・`AGENTS.md`・`rules/default.rules`・`environments/environment.toml` を置換する。各同期先でこの4ファイルを `~/.config/codex/` と比較し、Orca の追加登録以外に差分があれば止める。
+3. 直前に差分を再確認し、各同期先の `hooks.json` を権限 `0600` で退避してから配備する。`/tmp/codex` がなければ作成し、本人所有の権限 `0700` のディレクトリ以外（symlink を含む）なら停止する。パス指定の apply では同期用 script が動かないため、同期は明示的に実行する。
+
+```bash
+(
+  set -eu
+  [[ $config == "$HOME/.config/codex/config.toml" && -f $config && ! -L $config ]]
+  chezmoi verify "$HOME"/.local/bin/{sync-codex-managed-config,sync-skills-plugin}
+  chezmoi verify "$HOME"/.config/codex/{AGENTS.md,hooks.json,rules/default.rules,environments/environment.toml}
+  if [[ ! -e /tmp/codex && ! -L /tmp/codex ]]; then
+    mkdir -m 700 /tmp/codex
+  fi
+  [[ $(LC_ALL=C stat -c '%u:%a:%F' /tmp/codex) == "$EUID:700:directory" ]]
+  backup=$(mktemp -d /tmp/codex/orca-hooks.XXXXXX)
+  printf 'hook 退避先 %s\n' "$backup"
+  homes=("$HOME/.codex")
+  if [[ -n ${CODEX_HOME:-} && ! $CODEX_HOME -ef ${homes[0]} ]]; then
+    [[ $CODEX_HOME == /* ]]
+    homes+=("$CODEX_HOME")
+  fi
+  for i in "${!homes[@]}"; do
+    hooks="${homes[i]}/hooks.json"
+    [[ -f $hooks && ! -L $hooks ]]
+    install -m 600 "$hooks" "$backup/hooks-$i.json"
+  done
+  state=$(chezmoi status --color=false "$config")
+  if [[ -n $state ]]; then
+    [[ $state == ' M '* ]]
+    chezmoi apply --no-tty --exclude=scripts "$config"
+  fi
+  chezmoi verify "$config"
+  sync-codex-managed-config
+)
+```
+
+**同期が途中で失敗しても**各同期先の `hooks.json` を確認する。`hooks-0.json` は標準、`hooks-1.json` は別途指定した同期先の退避分。Orca の登録が消えた場合は管理 hook を維持し、退避した定義から失われた登録だけを元の位置に戻す。並行変更があれば上書きせず、退避を保持する。
+
+同期前と同じ条件で hook と `[hooks.state]` を照合し、Ponytail の `SessionStart` も確認する。`Modified` や未信頼の hook は自動承認しない。報告には設定全文、hook の引数・ハッシュ値、退避ファイルを含めない。
+
+#### 完了の確認
+
+各同期先の `config.toml` の `[permissions.dotfiles.filesystem]` で、旧 CLI の許可が消え、新 CLI が `read` になったことを確認する。同期を実行した場合は、同期の成功と hook の登録・有効状態・信頼状態・`[hooks.state]` の一致も完了条件に含める。起動中のセッションに古い権限が残る場合があるため、実際の CLI 利用は新規セッションで確認する。
+
+次の各コマンドが成功し、対象の `chezmoi status` が空であることを確認する。手動同期後も `codex-managed-sync.sh` の `R` は残り得る。
+
+```bash
+(
+  set -eu
+  sync-codex-managed-config --verify-only >/dev/null
+  sync-skills-plugin --verify-only >/dev/null
+  chezmoi verify "$config"
+  chezmoi status "$config"
+)
+```
 
 ### 2列目の `R`
 
