@@ -73,6 +73,8 @@ Use the interactive question tool when it is available and a material choice or 
 
 ## Quality
 
+独自実装を検討するとき、新しい認証方式・常駐サービス・永続状態・外部依存の導入を提案するとき、設計の前提が崩れたとき、完了後に改善を提案するときは、`~/runtime/skill-harness.md` の「実装範囲の判断」に従う。
+
 Prefer the smallest change that satisfies the whole task, including known cross-file effects. Avoid unrelated features or refactors, hypothetical abstractions, compatibility shims, and comments on self-evident code. Add validation and comments when the current behavior requires them. Complete required checks and choose further verification in proportion to the change's risk. After checks pass, broaden or repeat them only for new changes, failures, or unresolved concerns.
 
 ## Visualization
