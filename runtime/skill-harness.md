@@ -22,6 +22,12 @@ tags: [skills, apm, mattpocock, playwright, claude-code, antigravity]
 | 公開前の全検証・進捗 | `docs/conventions.md` の「テスト」 | 最終commitでcanonicalを実行し、`verify-canonical.py --status` で保存記録を確認する。 |
 | live配備後の確認 | `docs/architecture.md` の編集・配備ルール、[live 配備後の APM 確認](#live-配備後の-apm-確認) | 対象限定verify・必要な同期・APM管理対象の照合・管理外の報告を終える。 |
 
+## 実装範囲の判断
+
+- 設定変更、公式の標準機能、導入済みツールの順に要件を満たせるか確認し、不足分だけを独自に実装する。
+- 新しい認証方式・常駐サービス・永続状態・外部依存が必要になったときや、実験で前提が崩れたときは、当初の目的に戻る。手動操作を一部残す案も含め、満たせる要件、減る手間、導入・保守の負担を比べる。現状で目的を達成でき、追加開発の効果が小さければ、現状維持を勧める。
+- 合意した完了条件を満たしたら作業を終える。そこで見つかった別の改善は任意の提案に留める。
+
 ## apm 管理の外部 skill
 
 `apm.yml` / `apm.lock.yaml` が外部 skill を `~/.claude/skills/` へ展開する。lockfile の再生成は下記「APM lock の生成」の手順に従う（`apm lock` 単体では不十分）。配備は `apm install --frozen` が `run_onchange_after_apm-install.sh.tmpl` から冪等に走る。

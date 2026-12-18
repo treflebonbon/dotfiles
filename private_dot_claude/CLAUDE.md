@@ -65,6 +65,8 @@ When a choice or clarification is genuinely the user's to make, ask it with the 
 
 ## Quality
 
+独自実装を検討するとき、設計の前提が崩れたとき、完了後に改善を提案するときは、`~/runtime/skill-harness.md` の「実装範囲の判断」に従う。
+
 <avoid_overengineering> Don't over-engineer. Minimum complexity for the current task:
 
 - No features, refactoring, or "improvements" beyond what was asked
