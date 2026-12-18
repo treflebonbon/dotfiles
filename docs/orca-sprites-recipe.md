@@ -26,4 +26,6 @@ tags: [orca, sprites, environment-recipe]
 
 - ローカルの `orca vm env doctor --run-setup` は linked worktree で実行する。primary checkout では `codex-git-read` が fail closed し、`setup.run` が失敗する（[ADR-0044](adr/0044-runtime-owned-worktree-entry-and-codex-activation.md)）。
 - `--provision` は有料。終了後は `destroy` が成功し、Sprite が残っていないことを `sprite list` で確かめる。
-- Orca の CLI に recipe を指定してワークスペースを作る手段はない。Sprite 内の doctor を手動で測るときは、`create` を `ORCA_VM_MODE` / `ORCA_RECIPE_ID` / `ORCA_VM_INSTANCE_ID` 付きで直接実行し、pairing code（秘密値）を画面とログへ出さず、最後に同じ環境変数で `destroy` する。
+- Orca の CLI に recipe を指定してワークスペースを作る手段はない。Sprite 内の doctor を手動で測るときは、同じ worktree で次の順に行う。pairing code（秘密値）は画面とログへ出さず、0600 のファイルへだけ書く。
+  1. `create`: `ORCA_VM_MODE=create ORCA_RECIPE_ID=sprites-wsl ORCA_VM_INSTANCE_ID=<id> ./scripts/orca-vm/sprites-wsl.sh create`
+  2. 後片付け: `ORCA_VM_MODE=destroy`、同じ `ORCA_RECIPE_ID` と `ORCA_VM_INSTANCE_ID` を設定し、標準入力へ `{"schemaVersion":1,"mode":"destroy","recipeId":"sprites-wsl","instanceId":"<id>"}` を渡して `./scripts/orca-vm/sprites-wsl.sh destroy` を実行する。`instanceId` は `ORCA_VM_INSTANCE_ID` と一致させる。入力が空、または `ORCA_VM_MODE` が `create` のままだと拒否され、有料の Sprite が残る。
