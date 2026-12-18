@@ -65,7 +65,7 @@ When a choice or clarification is genuinely the user's to make, ask it with the 
 
 ## Quality
 
-独自実装を検討するとき、設計の前提が崩れたとき、完了後に改善を提案するときは、`~/runtime/skill-harness.md` の「実装範囲の判断」に従う。
+独自実装を検討するとき、新しい認証方式・常駐サービス・永続状態・外部依存の導入を提案するとき、設計の前提が崩れたとき、完了後に改善を提案するときは、`~/runtime/skill-harness.md` の「実装範囲の判断」に従う。
 
 <avoid_overengineering> Don't over-engineer. Minimum complexity for the current task:
 
