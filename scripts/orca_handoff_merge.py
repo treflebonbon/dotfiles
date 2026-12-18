@@ -132,7 +132,6 @@ def inspect_required_checks(root, environment, number):
                 str(number),
                 "--repo",
                 REPOSITORY,
-                "--required",
                 "--json",
                 "bucket,name,workflow,state",
             ],
@@ -158,7 +157,11 @@ def inspect_required_checks(root, environment, number):
         for check in checks
     ):
         raise ValueError("必要な CI の応答が不正です")
-    if result.returncode == 8 or any(check["bucket"] not in ("pass", "skipping") for check in checks):
+    if (
+        result.returncode == 8
+        or not any(check["bucket"] == "pass" for check in checks)
+        or any(check["bucket"] not in ("pass", "skipping") for check in checks)
+    ):
         raise ValueError("必要な CI が成功または通常 skip ではありません")
 
 
@@ -221,23 +224,8 @@ def is_ancestor(root, safe_environment, ancestor, descendant):
     return True
 
 
-def status_flags(root, safe_environment):
-    raw = git_bytes(root, safe_environment, "ls-files", "-v", "-z")
-    for entry in raw.split(b"\0"):
-        if not entry:
-            continue
-        if len(entry) < 3 or entry[1:2] != b" ":
-            raise ValueError("Git index flag の応答が不正です")
-        tag = chr(entry[0])
-        if tag == "S" or tag.islower():
-            raise ValueError("assume-unchanged / skip-worktree の index flag があります")
-
-
-def validate_git_configuration(root, safe_environment, git):
-    settings = git_bytes(root, safe_environment, "config", "--local", "--name-only", "--list", "-z")
-    names = [name.decode("ascii", "ignore").casefold() for name in settings.split(b"\0") if name]
-    if any(name.startswith("filter.") for name in names):
-        raise ValueError("Git filter 設定は個別確認が必要です")
+def validate_git_configuration(root, git, validate_git_state):
+    validate_git_state(root, validate_hooks=False)
     hooks = Path(
         git(root, "rev-parse", "--git-path", "hooks")
     )
@@ -633,6 +621,7 @@ def run_merge(
     publication_environment,
     publication_lock,
     load_publication_state,
+    validate_git_state,
 ):
     if (
         arguments.repo != REPOSITORY
@@ -661,8 +650,7 @@ def run_merge(
     ):
         raise ValueError("配備元 main・比較起点・ローカル状態が指定対象と一致しません")
     check_handoff_execution_code(root, safe_environment, arguments.base, head_before)
-    status_flags(root, safe_environment)
-    validate_git_configuration(root, safe_environment, git)
+    validate_git_configuration(root, git, validate_git_state)
 
     with publication_lock(
         root,
@@ -676,8 +664,7 @@ def run_merge(
             raise ValueError("merge 待機中に配備元 main が変化しました")
         if git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all"):
             raise ValueError("merge 待機中に配備元 main の作業内容が変化しました")
-        status_flags(root, safe_environment)
-        validate_git_configuration(root, safe_environment, git)
+        validate_git_configuration(root, git, validate_git_state)
         from verification_env import write_json
 
         state = load_publication_state(state_path) or {
@@ -703,8 +690,7 @@ def run_merge(
                 or git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
             ):
                 raise ValueError("PR 確認中に配備元 main または作業状態が変化しました")
-            status_flags(root, safe_environment)
-            validate_git_configuration(root, safe_environment, git)
+            validate_git_configuration(root, git, validate_git_state)
             state["merge"] = "started"
             write_json(state_path, state)
             try:
@@ -799,8 +785,7 @@ def run_merge(
             # The target commit is already in a later accepted source head.
             updated = head_before
         else:
-            status_flags(root, safe_environment)
-            validate_git_configuration(root, safe_environment, git)
+            validate_git_configuration(root, git, validate_git_state)
             try:
                 subprocess.run(
                     [

@@ -280,7 +280,10 @@ def local_git_config_keys(root):
         )
     except (OSError, subprocess.SubprocessError) as error:
         raise ValueError("local Git 設定を照合できません") from error
-    return {item.decode("ascii", "ignore").lower() for item in result.stdout.split(b"\0") if item}
+    try:
+        return {item.decode("utf-8").casefold() for item in result.stdout.split(b"\0") if item}
+    except UnicodeDecodeError as error:
+        raise ValueError("local Git 設定名を照合できません") from error
 
 
 def check_hidden_index_flags(root):
@@ -342,22 +345,24 @@ def validate_git_hooks(root):
 
 def validate_git_state(root, *, validate_hooks=True):
     keys = local_git_config_keys(root)
-    blocked_prefixes = ("credential.", "filter.", "include.", "includeif.", "url.")
-    blocked_keys = {
-        "core.attributesfile",
-        "core.autocrlf",
-        "core.excludesfile",
-        "core.fsmonitor",
-        "core.hookspath",
-        "core.sshcommand",
-        "remote.origin.proxy",
-        "remote.origin.pushurl",
-        "remote.origin.receivepack",
-        "remote.origin.uploadpack",
-        "remote.origin.vcs",
+    allowed_keys = {
+        "core.bare",
+        "core.filemode",
+        "core.repositoryformatversion",
+        "core.logallrefupdates",
+        "user.name",
+        "user.email",
+        "remote.origin.url",
+        "remote.origin.fetch",
+        "merge.autostash",
+        "push.autosetupremote",
     }
-    if any(key.startswith(blocked_prefixes) or key in blocked_keys or key.startswith("http.") for key in keys):
-        raise ValueError("危険な local Git 設定は個別確認が必要です")
+    if any(
+        key not in allowed_keys
+        and re.fullmatch(r"branch\..+\.(?:base|merge|remote|vscode-merge-base)", key) is None
+        for key in keys
+    ):
+        raise ValueError("未許可の local Git 設定は個別確認が必要です")
     filemode = subprocess.run(
         ["git", "config", "--bool", "--get", "core.filemode"],
         cwd=root,
@@ -1292,6 +1297,10 @@ def commit_and_verify(
             author_name,
             "--author-email",
             author_email,
+            "--trusted-source-root",
+            str(source_root_path),
+            "--trusted-source-head",
+            source["head"],
             "--receipt",
             str(receipt_path),
         ]
@@ -1590,6 +1599,7 @@ def inspect_review_target(worktree, environment, repo, branch, parent, pr_number
 
 def inspect_review_threads(worktree, environment, repo, pr_number, expected_pr, threads):
     try:
+        # 本文の同一判定には表示用変換前の JSON が必要。
         result = subprocess.run(
             [
                 "gh-review-thread",
@@ -1599,7 +1609,6 @@ def inspect_review_threads(worktree, environment, repo, pr_number, expected_pr, 
                 "--pr",
                 str(pr_number),
                 "--no-diff",
-                "--plain",
             ],
             cwd=worktree,
             env=environment,
@@ -1643,7 +1652,21 @@ def inspect_review_threads(worktree, environment, repo, pr_number, expected_pr, 
 def github_viewer(worktree, environment):
     try:
         result = subprocess.run(
-            ["gh", "api", "user", "--jq", ".login"],
+            [
+                "gh",
+                "pr",
+                "list",
+                "--repo",
+                REPOSITORY,
+                "--author",
+                "@me",
+                "--state",
+                "all",
+                "--limit",
+                "1",
+                "--json",
+                "author",
+            ],
             cwd=worktree,
             env=environment,
             stdin=subprocess.DEVNULL,
@@ -1654,8 +1677,14 @@ def github_viewer(worktree, environment):
         )
     except (OSError, subprocess.SubprocessError):
         return None
-    login = result.stdout.decode("utf-8", "replace").strip()
-    return login if result.returncode == 0 and re.fullmatch(r"[A-Za-z0-9-]+", login) else None
+    try:
+        rows = json.loads(result.stdout)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    row = rows[0] if result.returncode == 0 and isinstance(rows, list) and len(rows) == 1 else None
+    author = row.get("author") if isinstance(row, dict) else None
+    login = author.get("login") if isinstance(author, dict) else None
+    return login if isinstance(login, str) and re.fullmatch(r"[A-Za-z0-9-]+", login) else None
 
 
 def review_reply_body(thread, commit):
@@ -1948,6 +1977,27 @@ def run_review(arguments, threads, expected):
         tree = git(worktree, "rev-parse", "HEAD^{tree}")
         logs = new_runtime("orca-review.")
         published = False
+        selected_fix_ids = {thread["thread_id"] for thread in threads if thread["kind"] == "fix"}
+        failed_fix_ids = {
+            row["thread_id"]
+            for row in [*failed, *classified]
+            if row["status"] == "failed" and row["thread_id"] in selected_fix_ids
+        }
+        if fixes and failed_fix_ids:
+            previous = load_publication_state(state_path)
+            already_published = resumed_commit and isinstance(previous, dict) and previous.get("push") == "succeeded"
+            if resumed_commit and not already_published:
+                already_published = remote_branch_head(worktree, arguments.branch) == local_head
+            if not already_published:
+                results.extend(
+                    {
+                        "thread_id": thread["thread_id"],
+                        "status": "failed",
+                        "reason": "選択した fix thread の照合不一致により、一括公開を保留しました",
+                    }
+                    for thread in fixes
+                )
+                fixes = []
         if fixes:
             prepared = commit_and_verify(
                 arguments,
@@ -2080,6 +2130,8 @@ def main():
     internal.add_argument("--docs", choices=("yes", "no"), required=True)
     internal.add_argument("--author-name", required=True)
     internal.add_argument("--author-email", required=True)
+    internal.add_argument("--trusted-source-root", required=True, type=Path)
+    internal.add_argument("--trusted-source-head", required=True)
     internal.add_argument("--hooks-path")
     internal.add_argument("--receipt", required=True, type=Path)
     arguments = parser.parse_args()
@@ -2106,10 +2158,16 @@ def main():
                 publication_environment=publication_environment,
                 publication_lock=publication_lock,
                 load_publication_state=load_publication_state,
+                validate_git_state=validate_git_state,
             )
         trusted_root = source_root()
         trusted_source = repository_identity(trusted_root)
-        validate_deployed_source(trusted_root)
+        if (
+            not arguments.trusted_source_root.is_absolute()
+            or arguments.trusted_source_root.resolve(strict=True) != trusted_root
+            or trusted_source["head"] != arguments.trusted_source_head
+        ):
+            raise ValueError("保護検証の起動元が受入済み source と一致しません")
         trusted_worktree = worktree_identity(
             trusted_source, arguments.worktree, REPOSITORY, arguments.branch
         )

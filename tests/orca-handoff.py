@@ -124,6 +124,10 @@ class OrcaHandoffTests(unittest.TestCase):
         verifier = [json.loads(line) for line in fixture["verify_log"].read_text().splitlines()]
         self.assertEqual(len(verifier), 1)
         self.assertFalse(verifier[0]["credentials"])
+        self.assertIn("--trusted-source-root", verifier[0]["command"])
+        self.assertIn(str(fixture["source"]), verifier[0]["command"])
+        self.assertIn("--trusted-source-head", verifier[0]["command"])
+        self.assertIn(fixture["head"], verifier[0]["command"])
 
     def test_review_reuses_resolved_replies_without_pushing_again(self):
         fixture = self.make_review_fixture()
@@ -215,6 +219,92 @@ class OrcaHandoffTests(unittest.TestCase):
         self.assertEqual(actions.count("push"), 1)
         self.assertEqual(actions.count("test"), 1)
 
+    def test_review_withholds_new_fix_batch_for_mismatched_thread_and_replies_to_explanation(self):
+        for mismatch in ("absent", "resolved-by-other"):
+            with self.subTest(mismatch=mismatch):
+                fixture = self.make_review_fixture()
+                content = b"after\n"
+                (fixture["worktree"] / "docs/review.md").write_bytes(content)
+                rows = [{"id": "PRRT_FIX", "isResolved": False}, {"id": "PRRT_EXPLAIN", "isResolved": False}]
+                if mismatch == "resolved-by-other":
+                    rows.append({"id": "PRRT_MISMATCH", "isResolved": True})
+                    reply_state_path = Path(fixture["environment"]["HANDOFF_FIXTURE_REPLIES"])
+                    reply_state = json.loads(reply_state_path.read_text())
+                    reply_state["replies"].append({"thread_id": "PRRT_MISMATCH", "body": "別の返信です。", "author": "reviewer"})
+                    reply_state["resolved"].append("PRRT_MISMATCH")
+                    reply_state_path.write_text(json.dumps(reply_state))
+                Path(fixture["environment"]["HANDOFF_FIXTURE_THREADS"]).write_text(json.dumps(rows))
+                manifest = {
+                    "changes": [
+                        {
+                            "path": "docs/review.md",
+                            "mode": "100644",
+                            "sha256": hashlib.sha256(content).hexdigest(),
+                        }
+                    ],
+                    "threads": [
+                        {"thread_id": "PRRT_FIX", "kind": "fix", "summary": "A を修正しました。", "verification": "テスト成功。"},
+                        {"thread_id": "PRRT_MISMATCH", "kind": "fix", "summary": "B を修正しました。", "verification": "テスト成功。"},
+                        {"thread_id": "PRRT_EXPLAIN", "kind": "explanation-only", "answer": "追加変更は不要です。", "evidence": "既存仕様と一致します。"},
+                    ],
+                }
+
+                result = self.review_call(fixture, manifest)
+
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(self.git(fixture["worktree"], "rev-parse", "HEAD"), fixture["head"])
+                receipt = json.loads(result.stdout)
+                statuses = {row["thread_id"]: row["status"] for row in receipt["threads"]}
+                self.assertEqual(statuses["PRRT_FIX"], "failed")
+                self.assertEqual(statuses["PRRT_MISMATCH"], "failed")
+                self.assertEqual(statuses["PRRT_EXPLAIN"], "resolved")
+                actions = [json.loads(line)["action"] for line in fixture["events"].read_text().splitlines()]
+                self.assertNotIn("push", actions)
+                self.assertNotIn("test", actions)
+                self.assertEqual(actions.count("reply"), 1)
+
+    def test_review_resumes_published_fix_after_another_selected_thread_mismatches(self):
+        fixture = self.make_review_fixture()
+        content = b"after\n"
+        (fixture["worktree"] / "docs/review.md").write_bytes(content)
+        fixture["environment"]["HANDOFF_FIXTURE_INTERRUPT_AFTER_REPLY"] = "PRRT_FIX"
+        fixture["environment"]["HANDOFF_FIXTURE_REPLY_FAIL"] = "PRRT_OTHER"
+        fixture["environment"]["HANDOFF_FIXTURE_ADVANCE_PR_AFTER_PUSH"] = "1"
+        Path(fixture["environment"]["HANDOFF_FIXTURE_THREADS"]).write_text(
+            json.dumps([{"id": "PRRT_FIX", "isResolved": False}, {"id": "PRRT_OTHER", "isResolved": False}])
+        )
+        manifest = {
+            "changes": [
+                {
+                    "path": "docs/review.md",
+                    "mode": "100644",
+                    "sha256": hashlib.sha256(content).hexdigest(),
+                }
+            ],
+            "threads": [
+                {"thread_id": "PRRT_FIX", "kind": "fix", "summary": "A を修正しました。", "verification": "テスト成功。"},
+                {"thread_id": "PRRT_OTHER", "kind": "fix", "summary": "B を修正しました。", "verification": "テスト成功。"},
+            ],
+        }
+
+        interrupted = self.review_call(fixture, manifest)
+        reply_state_path = Path(fixture["environment"]["HANDOFF_FIXTURE_REPLIES"])
+        reply_state = json.loads(reply_state_path.read_text())
+        reply_state["replies"].append({"thread_id": "PRRT_OTHER", "body": "別の返信です。", "author": "reviewer"})
+        reply_state["resolved"].append("PRRT_OTHER")
+        reply_state_path.write_text(json.dumps(reply_state))
+        resumed = self.review_call(fixture, manifest)
+
+        self.assertEqual(interrupted.returncode, 1)
+        self.assertEqual(resumed.returncode, 1)
+        self.assertTrue(resumed.stdout, resumed.stderr.decode())
+        receipt = json.loads(resumed.stdout.splitlines()[-1])
+        statuses = {row["thread_id"]: row["status"] for row in receipt["threads"]}
+        self.assertEqual(statuses, {"PRRT_OTHER": "failed", "PRRT_FIX": "resolved"})
+        events = [json.loads(line) for line in fixture["events"].read_text().splitlines()]
+        self.assertEqual([event["action"] for event in events].count("push"), 1)
+        self.assertEqual([event["action"] for event in events].count("test"), 1)
+
     def test_review_resumes_unknown_reply_without_resending_after_pr_head_advances(self):
         fixture = self.make_review_fixture()
         content = b"after\n"
@@ -244,6 +334,13 @@ class OrcaHandoffTests(unittest.TestCase):
         self.assertEqual([event["action"] for event in events].count("push"), 1)
         self.assertEqual([event["reply"] for event in events if event["action"] == "reply"], ["created", "skipped"])
         self.assertEqual([event["action"] for event in events].count("resolved"), 1)
+        viewers = [event for event in events if event["action"] == "viewer"]
+        self.assertEqual(len(viewers), 1)
+        self.assertIn("--author", viewers[0]["args"])
+        self.assertIn("@me", viewers[0]["args"])
+        inspections = [event for event in events if event["action"] == "inspect"]
+        self.assertTrue(inspections)
+        self.assertTrue(all(event["raw_json"] for event in inspections))
         self.assertEqual(json.loads(fixture["pr"].read_text())["headRefOid"], "f" * 40)
 
     def make_review_fixture(self):
@@ -266,6 +363,8 @@ class OrcaHandoffTests(unittest.TestCase):
         reply_path = runtime / "review-state.json"
         verify_log = runtime / "verify.jsonl"
         test_log = runtime / "tests.jsonl"
+        isolated_source = runtime / "isolated-source"
+        isolated_source.mkdir()
 
         publication = scripts / "publish-topic.py"
         publication.write_text(
@@ -420,8 +519,10 @@ class OrcaHandoffTests(unittest.TestCase):
                 #!/usr/bin/env python3
                 import json, os, sys
                 args = sys.argv[1:]
-                if args[:2] == ["api", "user"]:
-                    print("agent")
+                if args[:2] == ["pr", "list"]:
+                    with open(os.environ["HANDOFF_FIXTURE_EVENTS"], "a") as output:
+                        output.write(json.dumps({"action": "viewer", "args": args}) + "\\n")
+                    print(json.dumps([{"author": {"login": "agent"}}]))
                     raise SystemExit(0)
                 if args[:2] != ["pr", "view"]: raise SystemExit(2)
                 with open(os.environ["HANDOFF_FIXTURE_EVENTS"], "a") as output:
@@ -443,13 +544,14 @@ class OrcaHandoffTests(unittest.TestCase):
                 def record(action, **values):
                     with events.open("a") as output: output.write(json.dumps({"action": action, **values}) + "\\n")
                 if args[0] == "inspect":
-                    record("inspect")
+                    if "--plain" in args: raise SystemExit(2)
+                    record("inspect", raw_json=True)
                     state = json.loads(Path(os.environ["HANDOFF_FIXTURE_REPLIES"]).read_text())
                     rows = json.loads(Path(os.environ["HANDOFF_FIXTURE_THREADS"]).read_text())
                     for row in rows:
                         comments = [item for item in state["replies"] if item["thread_id"] == row["id"]]
                         row["isResolved"] = row["id"] in state["resolved"]
-                        row["comments"] = {"nodes": [{"body": item["body"], "author": {"login": "agent"}} for item in comments]}
+                        row["comments"] = {"nodes": [{"body": item["body"], "author": {"login": item.get("author", "agent")}} for item in comments]}
                     print(json.dumps({"pull_request": json.loads(Path(os.environ["HANDOFF_FIXTURE_PR"]).read_text()),
                                       "review_threads": rows}))
                     raise SystemExit(0)
@@ -481,7 +583,14 @@ class OrcaHandoffTests(unittest.TestCase):
         )
         review_cli.chmod(0o755)
         chezmoi = binary / "chezmoi"
-        chezmoi.write_text("#!/bin/sh\nprintf '%s\\n' \"$HANDOFF_FIXTURE_SOURCE\"\n")
+        chezmoi.write_text(
+            "#!/bin/sh\n"
+            "if [ \"$HOME\" = \"$HANDOFF_FIXTURE_HOME\" ]; then\n"
+            "  printf '%s\\n' \"$HANDOFF_FIXTURE_ISOLATED_SOURCE\"\n"
+            "else\n"
+            "  printf '%s\\n' \"$HANDOFF_FIXTURE_SOURCE\"\n"
+            "fi\n"
+        )
         chezmoi.chmod(0o755)
 
         environment = os.environ.copy()
@@ -493,6 +602,7 @@ class OrcaHandoffTests(unittest.TestCase):
             GITHUB_TOKEN="fixture-github-token",
             HANDOFF_FIXTURE_REAL_GIT=real_git,
             HANDOFF_FIXTURE_SOURCE=str(source),
+            HANDOFF_FIXTURE_ISOLATED_SOURCE=str(isolated_source),
             HANDOFF_FIXTURE_HOME=str(runtime / "verified-home"),
             HANDOFF_FIXTURE_VERIFY_LOG=str(verify_log),
             HANDOFF_FIXTURE_TEST_LOG=str(test_log),
@@ -840,7 +950,7 @@ class OrcaHandoffTests(unittest.TestCase):
         self.git(source, "config", "core.hooksPath", ".git/hooks")
         blocked = publish()
         self.assertNotEqual(blocked.returncode, 0)
-        self.assertIn("危険な local Git 設定".encode(), blocked.stderr)
+        self.assertIn("未許可の local Git 設定".encode(), blocked.stderr)
         self.assertEqual(self.git(target, "rev-parse", "HEAD"), head)
         self.git(source, "config", "--unset", "core.hooksPath")
 
@@ -1119,6 +1229,26 @@ class OrcaHandoffTests(unittest.TestCase):
         self.assertEqual(merges[0]["args"][match + 1], fixture["pr_head"])
         self.assertEqual([event["action"] for event in events].count("checks"), 1)
 
+    def test_merge_rejects_unknown_local_git_configuration_before_merging(self):
+        fixture = self.make_merge_fixture()
+        self.git(fixture["source"], "config", "--local", "test.unknown", "enabled")
+
+        result = self.merge_call(fixture)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.git(fixture["source"], "rev-parse", "HEAD"), fixture["base"])
+        events = [json.loads(line) for line in fixture["events"].read_text().splitlines()]
+        self.assertNotIn("merge", [event["action"] for event in events])
+
+    def test_merge_allows_branch_configuration_with_unicode_branch_names(self):
+        fixture = self.make_merge_fixture()
+        self.git(fixture["source"], "config", "--local", "branch.作業.remote", "origin")
+
+        result = self.merge_call(fixture)
+
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        self.assertEqual(self.git(fixture["source"], "rev-parse", "HEAD"), fixture["merge"])
+
     def test_merge_stops_before_source_update_for_unknown_intervening_change(self):
         fixture = self.make_merge_fixture(intermediate_path="docs/conventions.md")
         result = self.merge_call(fixture)
@@ -1331,6 +1461,9 @@ class OrcaHandoffTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr.decode())
         self.assertFalse(Path(fixture["environment"]["HANDOFF_FIXTURE_RAN_HOOK"]).exists())
+        events = [json.loads(line) for line in fixture["events"].read_text().splitlines()]
+        checks = next(event for event in events if event["action"] == "checks")
+        self.assertNotIn("--required", checks["args"])
 
     def test_merge_rejects_unresolved_threads_before_merging(self):
         fixture = self.make_merge_fixture(unresolved=True)
@@ -1347,6 +1480,8 @@ class OrcaHandoffTests(unittest.TestCase):
             ("reviewDecision", "REVIEW_REQUIRED"),
             ("reviewDecision", "CHANGES_REQUESTED"),
             ("mergeable", "UNKNOWN"),
+            ("checks", []),
+            ("checks", [{"bucket": "skipping", "name": "optional-ci"}]),
             ("checks", [{"bucket": "pending", "name": "required-ci"}]),
             ("checks", [{"bucket": "fail", "name": "required-ci"}]),
         ):
