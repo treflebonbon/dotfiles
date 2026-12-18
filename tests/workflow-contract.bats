@@ -32,9 +32,40 @@ setup() {
   done
 
   grep -Fq '`run_after_*` と `run_onchange_*` を実行しない' "$architecture"
-  grep -Fq '`private_dot_config/codex/` を変えた場合は続けて `sync-codex-managed-config`' "$architecture"
-  grep -Fq 'chezmoi apply --force <配備先パス>' "$architecture"
-  grep -Fq 'キャッシュ更新・Codex 同期のうち必要なもの' "$architecture"
+  grep -Fq '`private_dot_config/codex/` の変更では' "$architecture"
+  grep -Fq '`sync-codex-managed-config` が必要になる' "$architecture"
+  grep -Fq '明示了承を得た後に限り、その path だけ `chezmoi apply --force <配備先パス>`' "$architecture"
+  grep -Fq '変更内容に必要なキャッシュ更新・Codex 同期' "$architecture"
+}
+
+@test "normal deployment and Orca handoff have separate scoped procedures" {
+  local architecture="$PROJECT_ROOT/docs/architecture.md"
+  local conventions="$PROJECT_ROOT/docs/conventions.md"
+
+  grep -Fq 'git -C "$source" pull --ff-only' "$architecture"
+  grep -Fq 'chezmoi apply <配備先パス>' "$architecture"
+  grep -Fq '明示了承を得た後に限り、その path だけ `chezmoi apply --force <配備先パス>`' "$architecture"
+  grep -Fq 'python3 -I -B "$source/scripts/orca-handoff.py" merge' "$architecture"
+  grep -Fq '通常配備では live source' "$architecture"
+  grep -Fq '別経路である' "$architecture"
+
+  grep -Fq 'realpath -e --' "$conventions"
+  grep -Fq '各例は全体を `( ... )` の subshell' "$conventions"
+  grep -Fq 'git -C "$source" ls-files -v' "$conventions"
+  grep -Fq 'https://github.com/treflebonbon/dotfiles.git' "$conventions"
+  grep -Fq 'merge-base --is-ancestor "$accepted_main" "$source_head"' "$conventions"
+  grep -Fq 'scripts/orca-handoff.py scripts/orca_handoff_merge.py scripts/verification_env.py' "$conventions"
+  grep -Fq "python3 -I -B \"\$source/scripts/orca-handoff.py\" publish" "$conventions"
+  grep -Fq "python3 -I -B \"\$source/scripts/orca-handoff.py\" review" "$conventions"
+  grep -Fq "python3 -I -B \"\$source/scripts/orca-handoff.py\" merge" "$conventions"
+  grep -Fq "<<'JSON'" "$conventions"
+  grep -Fq '各 path の受入 commit にあるファイル bytes を直接 `sha256sum` した値' "$conventions"
+  grep -Fq 'private_dot_config/codex/config.toml.tmpl' "$conventions"
+  grep -Fq -- '--old-pr 123 --old-branch' "$conventions"
+  grep -Fq 'home_applied' "$conventions"
+  grep -Fq 'home_unapplied' "$conventions"
+  grep -Fq 'pending_follow_up' "$conventions"
+  grep -Fq 'source_before' "$conventions"
 }
 
 @test "grilling uses frontier rounds and waits for human decisions" {
