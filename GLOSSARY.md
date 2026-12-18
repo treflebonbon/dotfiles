@@ -108,6 +108,8 @@
 
 **Phase Boundary**: phase 間だけで選ぶ公式5択。`Continue → /clear → /handoff → Subagent → /compact` の順に、同じ phase の途中では判断しない。`Continue` を最初に検討し、同じ harness / directory の relevant context は `/compact`、portability が必要な場合だけ `/handoff` とする。 _Avoid_: phase 中の compact, handoff の常用
 
+**実機引き継ぎ**: Orca の Codex セッションの権限制約で進められない dotfiles の作業を、依頼者本人が同じホストの通常ターミナルで再開すること。対象と承認範囲は元の依頼から引き継ぐ。 _Avoid_: `/handoff`, 権限昇格
+
 **Prototype Primary Source**: 設計上の state model を検証する single self-contained HTML。build / server 不要で、検証した decision を本実装へ反映した後も、prototype 全体は throwaway branch に primary source として残し、implementation issue から参照する。main branch には決定だけを残す。 _Avoid_: prototype の本番化, モックを仕様の正本にすること
 
 **Ticket Hierarchy**: 親 issue と child ticket の関係。GitHub native subissues を正本とし、ticket 本文の `Parent` は人間向けの写しとして照合に使う。 _Avoid_: Parent link, body hierarchy
