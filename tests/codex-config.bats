@@ -3,9 +3,16 @@
 load codex-skills-fixture
 
 bats_require_minimum_version 1.5.0
-setup() {
+
+setup_file() {
   PROJECT_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
   export PROJECT_ROOT
+  # chezmoi は除外した tmp/ も走査するため、並列テストの撤去と競合しない配備元を使う。
+  export CODEX_RENDER_SOURCE="$BATS_FILE_TMPDIR/render-source"
+  prepare_codex_chezmoi_source "$CODEX_RENDER_SOURCE"
+}
+
+setup() {
   export CODEX_ORCA="$PROJECT_ROOT/private_dot_local/bin/executable_codex-orca"
   export CODEX_CONTEXT="$PROJECT_ROOT/private_dot_local/bin/executable_codex-context"
   export CODEX_WORKTREE="$BATS_TEST_TMPDIR/runtime-bin/codex-worktree"
@@ -351,7 +358,7 @@ stage_codex_managed_config() {
   local home="$1"
   prepare_codex_permission_roots "$home"
   mkdir -p "$home/.config/codex/environments" "$home/.config/codex/rules"
-  render_codex_managed_config "$PROJECT_ROOT" "$home/.config/codex/config.toml" "$home"
+  render_codex_managed_config "$home/.config/codex/config.toml" "$home"
   cp "$PROJECT_ROOT/private_dot_config/codex/hooks.json" "$home/.config/codex/hooks.json"
   cp "$PROJECT_ROOT/private_dot_config/codex/rules/default.rules" "$home/.config/codex/rules/default.rules"
   cp "$PROJECT_ROOT/private_dot_config/codex/environments/environment.toml" "$home/.config/codex/environments/environment.toml"
@@ -451,12 +458,11 @@ PY
 }
 
 render_codex_managed_config() {
-  local source="$1"
-  local destination="$2"
-  local home="${3:-$BATS_TEST_TMPDIR/chezmoi-render-home}"
+  local destination="$1"
+  local home="${2:-$BATS_TEST_TMPDIR/chezmoi-render-home}"
   mkdir -p "$home"
-  env HOME="$home" chezmoi --source "$source" --destination "$home" execute-template \
-    -f "$PROJECT_ROOT/private_dot_config/codex/config.toml.tmpl" \
+  env HOME="$home" chezmoi --source "$CODEX_RENDER_SOURCE" --destination "$home" execute-template \
+    -f "$CODEX_RENDER_SOURCE/private_dot_config/codex/config.toml.tmpl" \
     >"$destination"
 }
 
@@ -466,7 +472,7 @@ render_claude_settings() {
   local config="$BATS_TEST_TMPDIR/claude-template-chezmoi.yaml"
   mkdir -p "$home"
   printf '{}\n' >"$config"
-  env HOME="$home" chezmoi --source "$PROJECT_ROOT" --destination "$home" --config "$config" \
+  env HOME="$home" chezmoi --source "$CODEX_RENDER_SOURCE" --destination "$home" --config "$config" \
     execute-template <"$PROJECT_ROOT/private_dot_claude/settings.json.tmpl" >"$destination"
 }
 
@@ -482,9 +488,22 @@ assert_codex_strict_config() {
   [[ "$output" == *'"config.toml parse": "ok"'* ]]
 }
 
+@test "Codex config renders while another test leaves a dangling link under tmp" {
+  local repo="$BATS_TEST_TMPDIR/repo"
+  local home="$BATS_TEST_TMPDIR/home"
+  prepare_codex_chezmoi_source "$repo"
+  mkdir -p "$repo/tmp/outside-tmpdir.other"
+  printf 'tmp/**\n' >"$repo/.chezmoiignore"
+  ln -s "$BATS_TEST_TMPDIR/removed" "$repo/tmp/outside-tmpdir.other/link"
+
+  local PROJECT_ROOT="$repo"
+  stage_codex_managed_config "$home"
+  grep -q '^model = ' "$home/.config/codex/config.toml"
+}
+
 @test "Codex config managed fragment exists without local state tables" {
   local config="$BATS_TEST_TMPDIR/config.toml"
-  render_codex_managed_config "$PROJECT_ROOT" "$config"
+  render_codex_managed_config "$config"
 
   [ -f "$config" ]
   grep -q '^model = "gpt-6.3-astra"$' "$config"
@@ -537,8 +556,8 @@ assert_codex_strict_config() {
   printf '{}\n' >"$chezmoi_config"
 
   if env HOME="$home" XDG_STATE_HOME=relative-state chezmoi \
-    --source "$PROJECT_ROOT" --destination "$home" --config "$chezmoi_config" \
-    execute-template --file "$PROJECT_ROOT/private_dot_config/codex/config.toml.tmpl" \
+    --source "$CODEX_RENDER_SOURCE" --destination "$home" --config "$chezmoi_config" \
+    execute-template --file "$CODEX_RENDER_SOURCE/private_dot_config/codex/config.toml.tmpl" \
     >"$config" 2>"$error"; then
     return 1
   fi
@@ -795,7 +814,7 @@ EOF
   local codex_path bash_path env_path
   mkdir -p "$workspace" "$home/.codex" "$home/.cache" "$home/.local/bin"
   prepare_codex_permission_roots "$home"
-  render_codex_managed_config "$PROJECT_ROOT" "$home/.codex/config.toml" "$home"
+  render_codex_managed_config "$home/.codex/config.toml" "$home"
   codex_path="$(readlink -f "$(command -v codex)")"
   bash_path="$(command -v bash)"
   env_path="$(command -v env)"
@@ -830,7 +849,7 @@ EOF
   mkdir -p "$workspace" "$codex_home" "$home/.ssh"
   prepare_codex_permission_roots "$home"
   printf 'protected\n' >"$home/.ssh/config"
-  render_codex_managed_config "$PROJECT_ROOT" "$codex_home/config.toml" "$home"
+  render_codex_managed_config "$codex_home/config.toml" "$home"
   assert_managed_permission_profiles "$codex_home/config.toml"
 
   run_codex_with_virtual_home "$home" "$workspace" \
@@ -870,7 +889,7 @@ EOF
   printf '#!/bin/sh\n# %s %s\nexec "%s" "%s" "$@"\n' \
     "$symlink_node" "$node_bin/node" "$node_bin/node" "$cli_entry/index.js" \
     >"$home/.orca/cli/bin/orca"
-  render_codex_managed_config "$PROJECT_ROOT" "$config" "$home"
+  render_codex_managed_config "$config" "$home"
 
   python3 - "$config" <<'PY'
 import platform
@@ -904,7 +923,7 @@ PY
   done
   printf 'unmanaged fixture\n' >"$home/runtime/unmanaged.md"
   printf 'private fixture\n' >"$home/runtime/fixture.key"
-  render_codex_managed_config "$PROJECT_ROOT" "$home/.codex/config.toml" "$home"
+  render_codex_managed_config "$home/.codex/config.toml" "$home"
 
   run_codex_with_virtual_home "$home" "$workspace" \
     sandbox -P dotfiles -C "$workspace" -- \
@@ -933,7 +952,7 @@ PY
 }
 
 @test "managed dependency policy permits official Node.js downloads and rejects lookalike hosts" {
-  render_codex_managed_config "$PROJECT_ROOT" "$BATS_TEST_TMPDIR/config.toml"
+  render_codex_managed_config "$BATS_TEST_TMPDIR/config.toml"
   run python3 - "$BATS_TEST_TMPDIR/config.toml" <<'PY'
 import sys, tomllib
 from pathlib import Path
@@ -957,7 +976,7 @@ PY
   printf 'protected\n' >"$home/other-repo/private.txt"
   printf 'dummy credentials\n' >"$home/.config/gh/hosts.yml"
   printf 'protected fixture\n' >"$home/.config/gh/credentials.json"
-  render_codex_managed_config "$PROJECT_ROOT" "$codex_home/config.toml" "$home"
+  render_codex_managed_config "$codex_home/config.toml" "$home"
   run_codex_with_virtual_home "$home" "$workspace" \
     sandbox -P dotfiles -C "$workspace" -- sh -c 'cat "$HOME/other-repo/private.txt"'
   [ "$status" -ne 0 ]
@@ -984,7 +1003,7 @@ PY
   local path
   mkdir -p "$workspace/one/two/three" "$codex_home"
   prepare_codex_permission_roots "$home"
-  render_codex_managed_config "$PROJECT_ROOT" "$codex_home/config.toml" "$home"
+  render_codex_managed_config "$codex_home/config.toml" "$home"
 
   assert_managed_permission_profiles "$codex_home/config.toml"
   grep -q '^\*\*Environment Contract File\*\*:' "$PROJECT_ROOT/GLOSSARY.md"
@@ -1034,7 +1053,7 @@ PY
   local -a isolated_tmp=()
   mkdir -p "$workspace" "$codex_home"
   prepare_codex_permission_roots "$home"
-  render_codex_managed_config "$PROJECT_ROOT" "$codex_home/config.toml" "$home"
+  render_codex_managed_config "$codex_home/config.toml" "$home"
   assert_codex_managed_values "$codex_home/config.toml"
   assert_managed_permission_profiles "$codex_home/config.toml"
 
@@ -2282,7 +2301,7 @@ SH
     --dir /tmp --dir /tmp/codex \
     --dir /home --dir /home/probe --bind "$fixture_home" /home/probe \
     --dir /work --bind "$workspace" /work \
-    --dir /repo --ro-bind "$PROJECT_ROOT" /repo \
+    --dir /repo --ro-bind "$CODEX_RENDER_SOURCE" /repo \
     --dir /run --dir /run/bin \
     --ro-bind "$probe" /run/plugin-cache-probe.sh \
     --ro-bind "$BATS_TEST_TMPDIR/runtime-bin/sync-skills-plugin" /run/bin/sync-skills-plugin \
