@@ -1,10 +1,9 @@
-"""Orca の setup で、Codex の Nix ローカルストアと Git 読み取りを準備する。"""
+"""Orca の setup で、Codex の Nix ローカルストアを準備する。"""
 
 import json
 import os
 from pathlib import Path
 import re
-import shutil
 import stat
 import subprocess
 import sys
@@ -82,8 +81,11 @@ def read_config(path):
 
 def with_store_permission(original, root):
     expected = tomllib.loads(original)
-    rules = expected.setdefault("permissions", {}).setdefault("dotfiles", {}).setdefault("filesystem", {})
-    registered = False
+    if expected.get("default_permissions", "orca-nix") != "orca-nix":
+        return original
+    profiles = expected.setdefault("permissions", {})
+    # 旧 setup が使った dotfiles の明示拒否は移行時にも尊重する。
+    rules = profiles.get("dotfiles", {}).get("filesystem", {})
     for path, access in rules.items():
         base = Path(os.path.expanduser(path))
         # 管理プロファイルの :root は既定の拒否として使う。
@@ -96,14 +98,19 @@ def with_store_permission(original, root):
             for subpath, mode in scoped.items()
         ) or (base == root and scoped.get(".") != "write"):
             raise ValueError("専用ストアの既存の権限設定と衝突します。")
-        registered = registered or base == root
-    if registered:
-        return original
+    profile = {"extends": ":workspace", "filesystem": {str(root): {".": "write"}}}
+    if "orca-nix" in profiles or "default_permissions" in expected:
+        if profiles.get("orca-nix") == profile and expected.get("default_permissions") == "orca-nix":
+            return original
+        raise ValueError("既存の orca-nix 設定と衝突します。")
 
-    rules[str(root)] = {".": "write"}
+    expected["default_permissions"] = "orca-nix"
+    profiles["orca-nix"] = profile
     newline = "\r\n" if "\r\n" in original else "\n"
-    updated = original + newline + newline.join((
-        f'[permissions."dotfiles".filesystem.{json.dumps(str(root), ensure_ascii=False)}]',
+    updated = 'default_permissions = "orca-nix"' + newline + original + newline + newline.join((
+        '[permissions.orca-nix]',
+        'extends = ":workspace"',
+        f'[permissions.orca-nix.filesystem.{json.dumps(str(root), ensure_ascii=False)}]',
         '"." = "write"',
         "",
     ))
@@ -162,6 +169,3 @@ if __name__ == "__main__":
         configure_nix_store()
     except (OSError, ValueError, AttributeError):
         raise SystemExit("Orca setup: .codex/config.toml のストア設定を安全に更新できませんでした。") from None
-    register = shutil.which("codex-git-read")
-    if register is not None and os.environ.get("TREFLEBONBON_SKILLS_LIB"):
-        raise SystemExit(subprocess.run([register], check=False).returncode)

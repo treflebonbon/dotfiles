@@ -278,6 +278,8 @@ python3 scripts/verify-ai-tools.py "$PWD" --shell wsl --no-codex-build -- \
 
 ## 実機引き継ぎの起動手順
 
+通常の Codex では、まず[コマンドごとの承認と復旧手順](../runtime/skill-harness.md#worktree-の開始と復旧)を使う。起動時の権限表示だけでは引き継ぎを決めない。実際にセッションで続けられない工程だけを、元の依頼範囲で引き継ぐ。承認拒否を別経路で迂回しない。
+
 Orca の Codex から同じホストの通常ターミナルへ引き継ぐ操作は、受入済み live source にある `scripts/orca-handoff.py` から行う。各例は全体を `( ... )` の subshell で実行するため、`set -euo pipefail` や `exit` は対話 shell に残らない。対話 shell の現在 directory に依存せず、事前確認と操作を1回の貼り付けで実行する。値は受入記録と対象 worktree から置き換える。事前確認では live source の物理 path、origin、branch、受入済み `main`、clean state、index の assume-unchanged / skip-worktree flags を調べ、確認に使うコマンドが失敗した場合も停止する。
 
 初回公開と Review Round の例は Linux 用である。WSL2 では両方の `--shell default` を `--shell wsl` に置き換える。マージと配備にはこの指定は不要である。

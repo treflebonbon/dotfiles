@@ -251,7 +251,7 @@ for path in sys.argv[1:]:
 
     assert "sandbox_mode" not in config
     assert "sandbox_workspace_write" not in config
-    assert config["default_permissions"] == "dotfiles"
+    assert config["default_permissions"] == ":workspace"
     assert set(config["permissions"]) == {"dotfiles"}
     profile = config["permissions"]["dotfiles"]
     assert profile["extends"] == ":workspace"
@@ -515,7 +515,7 @@ assert_codex_strict_config() {
   grep -q '^default_tools_approval_mode = "approve"$' "$config"
   grep -q '^destructive_enabled = false$' "$config"
   ! grep -q '^sandbox_mode = ' "$config"
-  grep -q '^default_permissions = "dotfiles"$' "$config"
+  grep -q '^default_permissions = ":workspace"$' "$config"
   grep -q '^\[features\]' "$config"
   grep -q '^hooks = true$' "$config"
   grep -q '^goals = true$' "$config"
@@ -629,7 +629,7 @@ from pathlib import Path
 auth = str(Path(sys.argv[1]).resolve() / "auth.json")
 for path in sys.argv[2:]:
     config = tomllib.loads((Path(path) / "config.toml").read_text())
-    assert config["default_permissions"] == "dotfiles", path
+    assert config["default_permissions"] == ":workspace", path
     assert set(config["permissions"]) == {"dotfiles", "custom"}, path
     assert config["permissions"]["custom"] == {"filesystem": {":root": "deny"}}, path
     profile = config["permissions"]["dotfiles"]

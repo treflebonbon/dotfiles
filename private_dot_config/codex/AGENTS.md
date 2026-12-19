@@ -8,7 +8,7 @@
 
 ## 一時ファイル
 
-セッション間で共有する一時ファイルは `/tmp/codex` 配下に置き、`mktemp -d /tmp/codex/<task>.XXXXXX` で作業ごとに分ける。通常の `/tmp` は共有先として許可していない。機密ファイル名の拒否と raw の隔離境界は `~/runtime/ai-runtimes.md` を参照する。
+セッション間で共有する一時ファイルは `/tmp/codex` 配下に置き、`mktemp -d /tmp/codex/<task>.XXXXXX` で作業ごとに分ける。通常の `/tmp` は共有先として許可していない。通常の `:workspace` では機密ファイル名の拒否を前提にしない。認証ファイルや秘密値を読まない。厳格な設定と raw の隔離境界は `~/runtime/ai-runtimes.md` を参照する。
 
 Codex の同一の実効 permission profile では、具体的な path の規則が祖先 path の規則に優先し、`write` は read も含む。`/tmp` deny と `/tmp/codex` write が併記されている場合、共有先の公開ファイルには後者を適用する。より具体的な機密名 deny と上位 policy の制限は引き続き守り、実際の tool 拒否と未実行の推測を区別する（[公式の優先規則](https://learn.chatgpt.com/docs/permissions)）。
 
@@ -51,6 +51,8 @@ Routine GitHub collaboration writes do not need a second confirmation once the u
 Requests to address pull request review feedback authorize a Review Round. For that workflow, use `gh-review-thread` rather than the GitHub plugin for thread-aware reads and writes. Group the selected threads into one `fix: address PR review feedback` commit, verify the changes, publish with `git-push-topic`, then post a Japanese reply with the short commit SHA, change summary, and verification result to each addressed thread and resolve it. Mark explanation-only threads with `--explanation-only` and do not create an empty commit. Continue after per-thread failures; leave ambiguous, rejected, failed-verification, unpublished, or failed threads open and report why.
 
 When starting implementation, check the current branch. On the default branch, create a topic branch before changing or committing, unless the user explicitly approved committing there.
+
+通常の Codex では Git の参照は sandbox 内で行う。依頼に必要な `git fetch`・`git add`・`git commit` が Git 管理領域の保護に当たる場合は、対象を絞ったコマンドごとに Codex の承認を使う。起動時の書き込み不可だけで作業を引き継がない。承認後も書けない場合や承認が拒否された場合は、制限を迂回せず `~/runtime/skill-harness.md` の「Worktree の開始と復旧」に従う。レビュー役と raw 隔離では各入口の制限を維持する。
 
 Force pushes to the default branch are prohibited (GitHub branch protection enforces this only where the repository configures it; the prohibition applies either way); force pushes to a topic branch are allowed. `git-push-topic` is the preferred way to publish the current topic branch. Use `git-push-reviewed` for a default-branch push only after explicit approval.
 

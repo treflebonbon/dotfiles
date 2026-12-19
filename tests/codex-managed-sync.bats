@@ -701,6 +701,7 @@ for config_path in sys.argv[1:3]:
         / "plugins/cache/treflebonbon/treflebonbon-skills"
     )
     cache_path = str(cache_root / version)
+    assert config["default_permissions"] == ":workspace"
     assert set(config["permissions"]) == {"dotfiles"}
     filesystem = config["permissions"]["dotfiles"]["filesystem"]
     assert filesystem[":root"] == "deny"

@@ -282,7 +282,7 @@ def migrate_retired_profiles(existing: dict[str, Any], managed: dict[str, Any]) 
     legacy = permissions.pop(RETIRED_PROFILE, None)
     if not isinstance(legacy, dict):
         return
-    # Discard stale managed rules before carrying user denials into the new default.
+    # Discard stale managed rules before carrying user denials into the strict profile.
     strip_stale_managed_filesystem_rules({"permissions": {RETIRED_PROFILE: legacy}}, managed)
     daily = permissions.setdefault("dotfiles", {})
     if not isinstance(daily, dict):
@@ -667,8 +667,8 @@ for home, record in zip(requested_homes, records, strict=True):
         raise SystemExit(f"ERROR: managed Codex permissions are missing for {home}")
     if "dotfiles-secure" in permissions:
         raise SystemExit(f"ERROR: retired dotfiles-secure profile remains for {home}")
-    if config.get("default_permissions") != "dotfiles":
-        raise SystemExit(f"ERROR: managed Codex default profile is not dotfiles for {home}")
+    if config.get("default_permissions") != ":workspace":
+        raise SystemExit(f"ERROR: managed Codex default profile is not :workspace for {home}")
     cache_root = home / relative_cache
     broad_roots = {
         home / "plugins",

@@ -20,6 +20,7 @@ setup() {
       (.systemMessage | contains($mode)) and
       (.hookSpecificOutput.additionalContext | contains($mode)) and
       (.hookSpecificOutput.additionalContext | contains("通常のシェルツール")) and
+      (.hookSpecificOutput.additionalContext | contains("起動確認に限り")) and
       (.hookSpecificOutput.additionalContext | contains("Git 管理領域")) and
       (.hookSpecificOutput.additionalContext | contains("Nix ローカルストア")) and
       (.hookSpecificOutput.additionalContext | contains("codex-startup-check"))
@@ -55,8 +56,8 @@ SH
   [ "${lines[0]}" = "Git 参照 失敗（終了コード 128）" ]
   [ "${lines[1]}" = "Nix daemon 情報取得 成功" ]
   [ "${lines[2]}" = "Nix ローカルストア 未設定" ]
-  [ "${lines[3]}" = "Git 管理領域の書き込み 判定不能" ]
-  [ "${lines[4]}" = "コミット・保護付き検証・GitHub 公開は未確認（通常の隔離ではホストの GitHub 認証ファイルを参照不可）" ]
+  [ "${lines[3]}" = "起動時の Git 管理領域の書き込み 判定不能" ]
+  [ "${lines[4]}" = "コミット・保護付き検証・GitHub 公開は未確認" ]
 }
 
 @test "Git が参照できても worktree と共通の管理領域のどちらかが読み取り専用なら書き込み不可" {
@@ -78,12 +79,12 @@ SH
 
   run python3 -I "$STARTUP_CHECK" --check
   [ "$status" -eq 0 ]
-  [ "${lines[3]}" = "Git 管理領域の書き込み 権限あり" ]
-  [ "${lines[4]}" = "コミット・保護付き検証・GitHub 公開は未確認（通常の隔離ではホストの GitHub 認証ファイルを参照不可）" ]
+  [ "${lines[3]}" = "起動時の Git 管理領域の書き込み 権限あり" ]
+  [ "${lines[4]}" = "コミット・保護付き検証・GitHub 公開は未確認" ]
 
   run env REV_PARSE_STATUS=128 python3 -I "$STARTUP_CHECK" --check
   [ "$status" -eq 0 ]
-  [ "${lines[3]}" = "Git 管理領域の書き込み 判定不能" ]
+  [ "${lines[3]}" = "起動時の Git 管理領域の書き込み 判定不能" ]
 
   for dir in "$HOME/git dir" "$HOME/common"; do
     chmod u-w "$dir"
@@ -91,7 +92,7 @@ SH
     chmod u+w "$dir"
     [ "$status" -eq 0 ]
     [ "${lines[0]}" = "Git 参照 成功" ]
-    [ "${lines[3]}" = "Git 管理領域の書き込み 不可" ]
+    [ "${lines[3]}" = "起動時の Git 管理領域の書き込み 不可" ]
   done
 }
 
@@ -120,7 +121,7 @@ SH
     [ "${lines[0]}" = "Git 参照 成功" ]
     [ "${lines[1]}" = "Nix ローカルストア 情報取得 成功" ]
     [ "${lines[2]}" = "Nix daemon 対象外（ローカルストアを使用）" ]
-    [ "${lines[3]}" = "Git 管理領域の書き込み 判定不能" ]
+    [ "${lines[3]}" = "起動時の Git 管理領域の書き込み 判定不能" ]
     [ "$(cat "$NIX_STORE_LOG")" = "$store" ]
   done
 

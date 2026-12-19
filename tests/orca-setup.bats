@@ -11,7 +11,6 @@ setup() {
   cd "$BATS_TEST_TMPDIR/worktree"
   git init --quiet
   printf '.codex\n' >.gitignore
-  stub_cmd codex-git-read
   stub_cmd bun
   SETUP_COMMAND=$(sed -n 's/^  setup: //p' "$SOURCE/orca.yaml")
   mkdir scripts
@@ -38,9 +37,11 @@ make_dedicated_store() {
 path = sys.argv[1]
 with open(".codex/config.toml", "rb") as config:
     assert tomllib.load(config) == {
-        "permissions": {"dotfiles": {"filesystem": {
-            ":root": "deny", "~/.local/share/nix": "read", path: {".": "write"},
-        }}},
+        "default_permissions": "orca-nix",
+        "permissions": {
+            "dotfiles": {"filesystem": {":root": "deny", "~/.local/share/nix": "read"}},
+            "orca-nix": {"extends": ":workspace", "filesystem": {path: {".": "write"}}},
+        },
         "shell_environment_policy": {"set": {"NIX_REMOTE": "local?root=" + path}},
     }' "$store_root"
   cp .codex/config.toml expected
@@ -64,6 +65,28 @@ with open(".codex/config.toml", "rb") as config:
   assert_success
   sed 's|/chosen|/other|' expected >expected-other
   cmp expected-other .codex/config.toml
+}
+
+@test "Orca setup は利用者が選んだ権限プロファイルを上書きしない" {
+  make_dedicated_store
+  mkdir .codex
+  printf 'default_permissions = ":read-only"\n' >.codex/config.toml
+  run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+  assert_success
+  grep -Fxq 'default_permissions = ":read-only"' .codex/config.toml
+  run grep -F 'orca-nix' .codex/config.toml
+  assert_failure 1
+}
+
+@test "Orca setup は同名の独自プロファイルを有効化しない" {
+  make_dedicated_store
+  mkdir .codex
+  printf '[permissions.orca-nix]\nextends = ":read-only"\n' >expected
+  cp expected .codex/config.toml
+  run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+  assert_failure
+  cmp expected .codex/config.toml
+  refute_log_contains "bun install"
 }
 
 @test "Orca setup は専用ストアの既存の拒否設定を上書きしない" {
@@ -108,7 +131,7 @@ with open(".codex/config.toml", "rb") as config:
     data = tomllib.load(config)
 uri = data["shell_environment_policy"]["set"]["NIX_REMOTE"]
 assert parse_qs(urlsplit(uri).query, strict_parsing=True) == {"root": [path]}, uri
-assert data["permissions"]["dotfiles"]["filesystem"] == {path: {".": "write"}}' "$store_root"
+assert data["permissions"]["orca-nix"]["filesystem"] == {path: {".": "write"}}' "$store_root"
 }
 
 @test "Orca setup は空白を含む専用ストアの明示 URI をそのまま使う" {
@@ -129,7 +152,7 @@ for config, store in [("host-config.toml", host_store), (".codex/config.toml", w
     with open(config, "rb") as file:
         data = tomllib.load(file)
     assert data["shell_environment_policy"]["set"]["NIX_REMOTE"] == store
-    assert data["permissions"]["dotfiles"]["filesystem"] == {root: {".": "write"}}' \
+    assert data["permissions"]["orca-nix"]["filesystem"] == {root: {".": "write"}}' \
     "$store_root" "$host_store" "$worktree_store"
 }
 
@@ -159,41 +182,15 @@ for config, store in [("host-config.toml", host_store), (".codex/config.toml", w
   [ ! -e .codex ]
 }
 
-@test "Orca setup はローカルストアと Git の設定を準備してから依存を導入する" {
+@test "Orca setup は Git の読み取りを登録せずにストア設定と依存導入を行う" {
+  stub_cmd codex-git-read 1
   run env TREFLEBONBON_SKILLS_LIB=/fixture/lib/bun NIX_REMOTE='local?root=/test/store with space' \
     bash -e -c "$SETUP_COMMAND"
   assert_success
-  assert_log_contains "codex-git-read"
+  refute_log_contains "codex-git-read"
   assert_log_contains "bun install --frozen-lockfile"
   [ "$(cat .codex/config.toml)" = $'[shell_environment_policy.set]\nNIX_REMOTE = "local?root=/test/store with space"' ]
   grep -Fxq 'setupAgentStartupPolicy: wait-for-setup' "$SOURCE/orca.yaml"
-}
-
-@test "Orca setup は Git の登録に失敗した場合に依存を導入しない" {
-  stub_cmd codex-git-read 1
-  run env TREFLEBONBON_SKILLS_LIB=/fixture/lib/bun NIX_REMOTE=daemon bash -e -c "$SETUP_COMMAND"
-  assert_failure
-  assert_log_contains "codex-git-read"
-  refute_log_contains "bun install"
-}
-
-@test "Orca setup は codex-git-read が未導入の環境でも依存を導入する" {
-  mv "$TEST_BIN_DIR/codex-git-read" "$BATS_TEST_TMPDIR/"
-  ln -s "$(command -v python3)" "$TEST_BIN_DIR/python3"
-  run env PATH="$TEST_BIN_DIR" TREFLEBONBON_SKILLS_LIB=/fixture/lib/bun NIX_REMOTE=daemon \
-    "$(command -v bash)" -e -c "$SETUP_COMMAND"
-  assert_success
-  assert_log_contains "bun install --frozen-lockfile"
-}
-
-@test "Orca setup は固定版ライブラリの指定がなければ Git 登録を省略して依存を導入する" {
-  cp "$SOURCE/private_dot_local/bin/executable_codex-git-read" "$TEST_BIN_DIR/codex-git-read"
-  run env -u TREFLEBONBON_SKILLS_LIB NIX_REMOTE=daemon bash -e -c "$SETUP_COMMAND"
-  assert_success
-  run env TREFLEBONBON_SKILLS_LIB= NIX_REMOTE=daemon bash -e -c "$SETUP_COMMAND"
-  assert_success
-  [ ! -e .codex ]
-  [ "$(grep -Fxc -- "$TEST_BIN_DIR/bun install --frozen-lockfile" "$TEST_LOG")" -eq 2 ]
 }
 
 @test "Orca setup は既存の TOML の対象キーと同じ行の値だけを更新する" {

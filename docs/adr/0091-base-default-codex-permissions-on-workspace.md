@@ -9,6 +9,16 @@ status: accepted
 
 # 日常の Codex 権限を標準の workspace から継承する
 
+## 2026-12-19　通常起動を組み込みの `:workspace` に戻す
+
+CLI と Desktop の既定を [公式の `:workspace`](https://learn.chatgpt.com/docs/permissions) にする。Orca でも Git の個別登録を廃止する。対話 Bash の引数追加とプロジェクト設定への Git 管理パスの書き込みは不要になる。標準の [Git 管理領域の保護](https://learn.chatgpt.com/docs/agent-approvals-security)と操作ごとの承認を使い、[ADR-0046 の追記](0046-separate-orca-native-worktree-entry.md)に従う。
+
+WSL2 の Codex CLI 0.177.3 で、使い捨ての linked worktree を用い、ネットワーク名前空間を作れない環境で比較用に通信を有効化した。`:workspace` を継承した設定では Git の登録なしで状態を参照でき、`git add` は `index.lock` の作成を拒否された。`:root` を拒否すると参照に失敗し、Git common dir の読み取りを加えると復旧した。組み込み設定そのものの実行は、この環境の `NETLINK_ROUTE` 制限で Git の起動前に止まった。
+
+[ADR-0051](0051-sync-codex-managed-settings-as-a-set.md) の旧認証ファイルと [ADR-0074](0074-allow-codex-tmp-workspace.md) の一時領域を含め、`dotfiles` の拒否はそのプロファイルを選ぶ場合に限り有効になる。通常起動の前提、非開示が必要な作業の分離、既存設定の扱いは[運用手順](../../runtime/ai-runtimes.md#claude-code--codex-マルチランタイム)に従う。専用の Nix ストアを使う Orca の例外は、`:workspace` にそのストアだけの書き込みを加える。raw とレビュー役は引き続き `dotfiles` を選択する。
+
+以下は変更前の経緯を記録する。
+
 ## 厳格なプロファイルへの移行
 
 [#668](https://github.com/treflebonbon/dotfiles/issues/668) で、同じ厳格な設定を `dotfiles` と `dotfiles-secure` の両方に生成する。workspace 外の既定拒否、許可パス、一時領域、通信 allowlist、固定版 skills の読み取り許可を共有する。`dotfiles` が以前から持つ認証ファイルの明示拒否を引き継ぎ、同期では広い checkout ツリーを走査していた旧管理ルールだけを取り除く。
