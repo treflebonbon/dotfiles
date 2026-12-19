@@ -1,5 +1,6 @@
 """Merge one reviewed PR and advance the live source only to its squash commit."""
 
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -8,6 +9,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 
 REPOSITORY = "treflebonbon/dotfiles"
 ORIGIN = "https://github.com/treflebonbon/dotfiles"
@@ -69,7 +71,7 @@ def require_pr_identity(pr, number, head):
 
 def inspect_pr(root, environment, number):
     fields = (
-        "number,url,state,isDraft,headRefOid,headRefName,baseRefName,headRepository,"
+        "number,url,state,isDraft,headRefOid,headRefName,baseRefName,baseRefOid,headRepository,"
         "headRepositoryOwner,isCrossRepository,reviewDecision,mergeable,mergedAt,mergeCommit"
     )
     return run_json(
@@ -299,13 +301,17 @@ def check_squash_change(root, safe_environment, merge_oid, expected):
     ).decode().split()
     if len(parents) != 1:
         raise ValueError("squash commit の親を一意に照合できません")
-    actual_paths = set(changed_paths(root, safe_environment, parents[0], merge_oid))
+    check_manifest(root, safe_environment, parents[0], merge_oid, expected)
+    return parents[0]
+
+
+def check_manifest(root, safe_environment, parent, tree, expected):
+    actual_paths = set(changed_paths(root, safe_environment, parent, tree))
     if actual_paths != set(expected):
         raise ValueError("squash commit の path が承認済み manifest と一致しません")
     for path, value in expected.items():
-        if tree_change(root, safe_environment, merge_oid, path) != value:
+        if tree_change(root, safe_environment, tree, path) != value:
             raise ValueError(f"squash commit の内容・Git mode が一致しません: {path}")
-    return parents[0]
 
 
 def check_handoff_execution_code(root, safe_environment, base, head):
@@ -522,7 +528,26 @@ def has_local_changes(root, home, safe_environment, target, statuses):
     return False
 
 
-def deploy_home(root, expected, ignored, safe_environment):
+@contextmanager
+def deployment_source(root, commit, safe_environment):
+    from verification_env import new_runtime
+
+    runtime = new_runtime("orca-handoff-source.")
+    try:
+        source = runtime / "source"
+        source.mkdir()
+        # live source の index や並行する fast-forward に依存しない。
+        def snapshot_environment():
+            return dict(safe_environment(), GIT_INDEX_FILE=str(runtime / "index"))
+
+        git_bytes(root, snapshot_environment, "read-tree", commit)
+        git_bytes(root, snapshot_environment, "checkout-index", "--all", f"--prefix={source}/")
+        yield source
+    finally:
+        shutil.rmtree(runtime)
+
+
+def deploy_home(root, expected, ignored, safe_environment, receipt):
     home_value = os.environ.get("HOME")
     if not home_value:
         raise ValueError("配備先 HOME を確認できません")
@@ -544,10 +569,12 @@ def deploy_home(root, expected, ignored, safe_environment):
         if parent != home and parent.is_relative_to(home)
     }
     unrelated = sorted(set(statuses) - requested_targets - requested_parents)
-    applied = []
-    verified = []
-    blocked = []
+    receipt["deferred_paths"] = [{"path": path, "reason": deferred[path]} for path in sorted(deferred)]
+    receipt["unrelated_diffs"] = unrelated
+    receipt["home_unstarted"] = list(targets)
     for path, target in targets.items():
+        receipt["home_unstarted"].remove(path)
+        receipt["failed_path"] = path
         target_key = str(target)
         diff = run_chezmoi(
             root,
@@ -560,14 +587,15 @@ def deploy_home(root, expected, ignored, safe_environment):
             raise ValueError(f"chezmoi diff に失敗しました: {path}")
         current = run_chezmoi(root, home, safe_environment, "verify", "--parent-dirs", target_key)
         if current.returncode == 0:
-            verified.append(path)
+            receipt["home_verified"].append(path)
             continue
         if current.returncode != 1:
             raise ValueError(f"chezmoi verify を確認できません: {path}")
         latest_status = chezmoi_status(root, home, safe_environment)
         if has_local_changes(root, home, safe_environment, target, latest_status):
-            blocked.append(path)
+            receipt["home_unapplied"].append(path)
             continue
+        receipt["home_unconfirmed"] = [path]
         result = run_chezmoi(
             root,
             home,
@@ -590,25 +618,35 @@ def deploy_home(root, expected, ignored, safe_environment):
         )
         if verified_result.returncode:
             raise ValueError(f"chezmoi apply 後の verify に失敗しました: {path}")
-        applied.append(path)
+        receipt["home_applied"].append(path)
+        receipt["home_unconfirmed"].clear()
+    receipt.pop("failed_path", None)
 
-    complete = set(applied) | set(verified)
-    follow_up = []
-    if any(path.startswith("private_dot_config/nix-devshell/") for path in complete):
-        follow_up.append("refresh_nix_devshell_cache")
-    if any(path.startswith("private_dot_config/codex/") for path in complete):
-        follow_up.append("sync-codex-managed-config")
-    return {
-        "home_applied": applied,
-        "home_verified": verified,
-        "home_unapplied": sorted(blocked),
-        "deferred_paths": [
-            {"path": path, "reason": deferred[path]}
-            for path in sorted(deferred)
-        ],
-        "unrelated_diffs": unrelated,
-        "pending_follow_up": follow_up,
-    }
+
+def follow_up(paths):
+    actions = []
+    if any(path.startswith("private_dot_config/nix-devshell/") for path in paths):
+        actions.append("refresh_nix_devshell_cache")
+    if any(path.startswith("private_dot_config/codex/") for path in paths):
+        actions.append("sync-codex-managed-config")
+    return actions
+
+
+def fetch(root, publication_environment, *refs):
+    environment = publication_environment()
+    environment.update(
+        GIT_CONFIG_COUNT="5",
+        GIT_CONFIG_KEY_4="credential.https://github.com.helper",
+        GIT_CONFIG_VALUE_4="!gh auth git-credential",
+    )
+    try:
+        subprocess.run(
+            ["git", "-c", "core.fsmonitor=false", "fetch", "--no-tags", "origin", *refs],
+            cwd=root, env=environment, stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300, check=True,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        raise ValueError("Git の fetch に失敗しました。source は更新していません") from error
 
 
 def run_merge(
@@ -682,8 +720,18 @@ def run_merge(
                 raise ValueError("merge の成否が不明です。PR 状態を手動で確認してから再開してください")
             validate_merge_eligibility(pr, arguments.pr, arguments.head)
             inspect_threads_and_checks(root, environment, arguments.pr, pr)
+            base = pr.get("baseRefOid")
+            if not isinstance(base, str) or not HEX40.fullmatch(base):
+                raise ValueError("PR の base commit を確認できません")
+            fetch(root, publication_environment, base, arguments.head)
+            predecessors = linear_paths(root, safe_environment, arguments.base, base)
+            validate_intervening(predecessors, expected, excluded_paths(root, safe_environment, predecessors))
+            preview = git(root, "merge-tree", "--write-tree", base, arguments.head)
+            check_manifest(root, safe_environment, base, preview, expected)
             latest = inspect_pr(root, environment, arguments.pr)
             validate_merge_eligibility(latest, arguments.pr, arguments.head)
+            if latest.get("baseRefOid") != base:
+                raise ValueError("照合中にマージ先 main が変化しました")
             if (
                 git(root, "branch", "--show-current") != "main"
                 or git(root, "rev-parse", "HEAD") != head_before
@@ -723,35 +771,7 @@ def run_merge(
         state.update(merge="verified", merge_commit=merge_oid)
         write_json(state_path, state)
 
-        git_environment = publication_environment()
-        git_environment.update(
-            GIT_CONFIG_COUNT="5",
-            GIT_CONFIG_KEY_4="credential.https://github.com.helper",
-            GIT_CONFIG_VALUE_4="!gh auth git-credential",
-        )
-        try:
-            fetched = subprocess.run(
-                [
-                    "git",
-                    "-c",
-                    "core.fsmonitor=false",
-                    "fetch",
-                    "--no-tags",
-                    "origin",
-                    "refs/heads/main:refs/remotes/origin/main",
-                ],
-                cwd=root,
-                env=git_environment,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                timeout=300,
-                check=False,
-            )
-        except (OSError, subprocess.SubprocessError) as error:
-            raise ValueError("main の fetch に失敗しました。source は更新していません") from error
-        if fetched.returncode:
-            raise ValueError("main の fetch に失敗しました。source は更新していません")
+        fetch(root, publication_environment, "refs/heads/main:refs/remotes/origin/main")
         remote_head = git(root, "rev-parse", "refs/remotes/origin/main")
         if git(root, "rev-parse", "FETCH_HEAD") != remote_head:
             raise ValueError("FETCH_HEAD と fetch 済み origin/main が一致しません")
@@ -769,7 +789,7 @@ def run_merge(
         later_paths = []
         if is_ancestor(root, safe_environment, merge_oid, head_before):
             later_paths = linear_paths(root, safe_environment, merge_oid, head_before)
-        ignored = excluded_paths(root, safe_environment, set(expected) | set(base_paths) | set(later_paths))
+        ignored = excluded_paths(root, safe_environment, set(base_paths) | set(later_paths))
         validate_intervening(base_paths, expected, ignored)
         validate_intervening(later_paths, expected, ignored)
 
@@ -802,6 +822,7 @@ def run_merge(
                         "merge.autoStash=false",
                         "merge",
                         "--ff-only",
+                        "--no-overwrite-ignore",
                         merge_oid,
                     ],
                     cwd=root,
@@ -822,25 +843,8 @@ def run_merge(
             ):
                 raise ValueError("配備元 main が対象 squash commit 以外へ進みました")
 
-        excluded = set(expected).issubset(ignored)
-        deployment = (
-            deploy_home(root, expected, ignored, safe_environment)
-            if not excluded
-            else {
-                "home_applied": [],
-                "home_verified": [],
-                "home_unapplied": [],
-                "deferred_paths": [],
-                "unrelated_diffs": [],
-                "pending_follow_up": [],
-            }
-        )
-        incomplete = any(
-            deployment[key]
-            for key in ("home_unapplied", "deferred_paths", "pending_follow_up")
-        )
         receipt = {
-            "status": "excluded_only" if excluded else ("deployment_incomplete" if incomplete else "deployed"),
+            "status": "deployment_failed",
             "repo": REPOSITORY,
             "pr": arguments.pr,
             "head": arguments.head,
@@ -848,9 +852,35 @@ def run_merge(
             "merge_commit": merge_oid,
             "source_before": head_before,
             "source_after": updated,
-            "excluded_paths": sorted(set(expected) & ignored),
-            "regular_deploy_paths": sorted(set(expected) - ignored),
-            **deployment,
+            "home_applied": [],
+            "home_verified": [],
+            "home_unapplied": [],
+            "home_unconfirmed": [],
+            "home_unstarted": sorted(expected),
+            "deferred_paths": [],
+            "unrelated_diffs": [],
         }
+        try:
+            with deployment_source(root, updated, safe_environment) as source:
+                ignored = excluded_paths(source, safe_environment, expected)
+                receipt["excluded_paths"] = sorted(ignored)
+                receipt["regular_deploy_paths"] = sorted(set(expected) - ignored)
+                receipt["home_unstarted"] = receipt["regular_deploy_paths"].copy()
+                if receipt["regular_deploy_paths"]:
+                    deploy_home(source, expected, ignored, safe_environment, receipt)
+            if git(root, "rev-parse", "HEAD") != updated or git(root, "branch", "--show-current") != "main":
+                raise ValueError("配備中に live source が変化しました。配備した版を確認してください")
+        finally:
+            pending = follow_up(receipt["home_applied"])
+            manual = [item for item in follow_up(receipt["home_verified"]) if item not in pending]
+            receipt.update(pending_follow_up=pending, manual_verification_required=manual)
+            if sys.exc_info()[0] is not None:
+                print(json.dumps(receipt, ensure_ascii=False))
+        if receipt["home_unapplied"] or receipt["deferred_paths"] or pending:
+            receipt["status"] = "deployment_incomplete"
+        elif manual:
+            receipt["status"] = "manual_verification_required"
+        else:
+            receipt["status"] = "deployed" if receipt["regular_deploy_paths"] else "excluded_only"
         print(json.dumps(receipt, ensure_ascii=False))
-        return 2 if incomplete else 0
+        return 2 if receipt["status"] in ("deployment_incomplete", "manual_verification_required") else 0

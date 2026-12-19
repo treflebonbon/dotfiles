@@ -7,6 +7,7 @@ import subprocess
 import sys
 import textwrap
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,6 +17,11 @@ from verification_env import new_runtime
 
 
 class OrcaHandoffTests(unittest.TestCase):
+    def setUp(self):
+        settings = patch.dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+        settings.start()
+        self.addCleanup(settings.stop)
+
     def test_publish_rejects_invalid_manifest_before_checking_the_worktree(self):
         result = subprocess.run(
             [
@@ -343,6 +349,74 @@ class OrcaHandoffTests(unittest.TestCase):
         self.assertTrue(all(event["raw_json"] for event in inspections))
         self.assertEqual(json.loads(fixture["pr"].read_text())["headRefOid"], "f" * 40)
 
+    def review_fix(self, fixture):
+        content = b"after\n"
+        (fixture["worktree"] / "docs/review.md").write_bytes(content)
+        return {
+            "changes": [{"path": "docs/review.md", "mode": "100644", "sha256": hashlib.sha256(content).hexdigest()}],
+            "threads": [{"thread_id": "PRRT_FIX", "kind": "fix", "summary": "修正しました。", "verification": "検証成功。"}],
+        }
+
+    def test_review_deletion_requires_absence_even_when_parent_disappears(self):
+        fixture = self.make_review_fixture()
+        manifest = self.review_fix(fixture)
+        manifest["changes"][0].update(mode="000000", sha256=None)
+        self.git(fixture["worktree"], "commit", "-qam", "fix: address PR review feedback")
+        self.assertNotEqual(self.review_call(fixture, manifest).returncode, 0)
+        self.assertFalse(fixture["events"].exists())
+
+        fixture = self.make_review_fixture()
+        docs = fixture["worktree"] / "docs"
+        (docs / "review.md").unlink()
+        docs.rmdir()
+        result = self.review_call(fixture, manifest)
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+
+    def test_review_retries_after_commit_fails_and_preserves_other_staging(self):
+        for failure in ("reject", "stage-other"):
+            fixture = self.make_review_fixture()
+            manifest = self.review_fix(fixture)
+            fixture["environment"]["HANDOFF_FIXTURE_COMMIT_FAIL"] = failure
+            self.assertNotEqual(self.review_call(fixture, manifest).returncode, 0)
+            staged = self.git(fixture["worktree"], "diff", "--cached", "--name-only")
+            if failure == "stage-other":
+                self.assertIn("other", staged)
+                continue
+            self.assertEqual(staged, "")
+            del fixture["environment"]["HANDOFF_FIXTURE_COMMIT_FAIL"]
+            resumed = self.review_call(fixture, manifest)
+            self.assertEqual(resumed.returncode, 0, resumed.stderr.decode())
+
+    def test_review_confirms_interrupted_push_from_advanced_pr_history(self):
+        fixture = self.make_review_fixture()
+        manifest = self.review_fix(fixture)
+        env = fixture["environment"]
+        env.update(HANDOFF_FIXTURE_ADVANCE_PR_AFTER_PUSH="1", HANDOFF_FIXTURE_PUSH_FAIL="1")
+        self.assertEqual(self.review_call(fixture, manifest).returncode, 1)
+        commits = Path(env["HANDOFF_FIXTURE_PR_COMMITS"])
+        saved = commits.read_text()
+        commits.write_text("[]")
+        self.assertEqual(self.review_call(fixture, manifest).returncode, 1)
+        commits.write_text(saved)
+        result = self.review_call(fixture, manifest)
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        events = [json.loads(line)["action"] for line in fixture["events"].read_text().splitlines()]
+        self.assertEqual(events.count("push"), 1)
+        self.assertEqual(events.count("reply"), 1)
+
+    def test_review_continues_explanations_if_worktree_changes_after_push(self):
+        fixture = self.make_review_fixture()
+        manifest = self.review_fix(fixture)
+        manifest["threads"].append({
+            "thread_id": "PRRT_EXPLAIN", "kind": "explanation-only", "answer": "仕様です。", "evidence": "仕様書",
+        })
+        fixture["environment"]["HANDOFF_FIXTURE_DIRTY_AFTER_PUSH"] = "1"
+        result = self.review_call(fixture, manifest)
+        self.assertEqual(result.returncode, 1)
+        receipt = json.loads(result.stdout)
+        self.assertEqual(receipt["status"], "partial")
+        self.assertEqual([row["status"] for row in receipt["threads"]], ["failed", "resolved"])
+
     def make_review_fixture(self):
         runtime = new_runtime("test-orca-review.")
         self.addCleanup(shutil.rmtree, runtime)
@@ -378,6 +452,8 @@ class OrcaHandoffTests(unittest.TestCase):
                 repo = args[args.index("--repo") + 1]
                 head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
                 branch = subprocess.check_output(["git", "branch", "--show-current"], text=True).strip()
+                assert args[args.index("--expected-branch") + 1] == branch
+                assert args[args.index("--expected-head") + 1] == head
                 (record / "publication.json").write_text(json.dumps({"repo": repo, "branch": branch, "head": head, "push": {"status": "succeeded"}}))
                 Path(os.environ["HANDOFF_FIXTURE_REMOTE_BRANCH"]).write_text(head)
                 Path(os.environ["HANDOFF_FIXTURE_PR_COMMITS"]).write_text(json.dumps([head]))
@@ -385,7 +461,10 @@ class OrcaHandoffTests(unittest.TestCase):
                     pr_path = Path(os.environ["HANDOFF_FIXTURE_PR"])
                     pr = json.loads(pr_path.read_text()); pr["headRefOid"] = "f" * 40
                     pr_path.write_text(json.dumps(pr))
+                    Path(os.environ["HANDOFF_FIXTURE_REMOTE_BRANCH"]).write_text(pr["headRefOid"])
                 with open(os.environ["HANDOFF_FIXTURE_EVENTS"], "a") as output: output.write(json.dumps({"action": "push"}) + "\\n")
+                if os.environ.get("HANDOFF_FIXTURE_PUSH_FAIL"): raise SystemExit(1)
+                if os.environ.get("HANDOFF_FIXTURE_DIRTY_AFTER_PUSH"): Path("other").touch()
                 """
             )
         )
@@ -502,6 +581,12 @@ class OrcaHandoffTests(unittest.TestCase):
                 #!/usr/bin/env python3
                 import os, subprocess, sys
                 args = sys.argv[1:]
+                failure = os.environ.get("HANDOFF_FIXTURE_COMMIT_FAIL")
+                if failure and "commit" in args:
+                    if failure == "stage-other":
+                        open("other", "w").close()
+                        subprocess.run([os.environ["HANDOFF_FIXTURE_REAL_GIT"], "add", "other"], check=True)
+                    raise SystemExit(1)
                 if "ls-remote" in args:
                     ref = args[-1]
                     value = os.environ["HANDOFF_FIXTURE_REMOTE_MAIN"] if ref == "refs/heads/main" else open(os.environ["HANDOFF_FIXTURE_REMOTE_BRANCH"]).read().strip()
@@ -527,7 +612,10 @@ class OrcaHandoffTests(unittest.TestCase):
                 if args[:2] != ["pr", "view"]: raise SystemExit(2)
                 with open(os.environ["HANDOFF_FIXTURE_EVENTS"], "a") as output:
                     output.write(json.dumps({"action": "pr-view"}) + "\\n")
-                print(open(os.environ["HANDOFF_FIXTURE_PR"]).read())
+                pr = json.load(open(os.environ["HANDOFF_FIXTURE_PR"]))
+                if "commits" in args[-1].split(","):
+                    pr["commits"] = [{"oid": oid} for oid in json.load(open(os.environ["HANDOFF_FIXTURE_PR_COMMITS"]))]
+                print(json.dumps(pr))
                 """
             )
         )
@@ -551,7 +639,7 @@ class OrcaHandoffTests(unittest.TestCase):
                     for row in rows:
                         comments = [item for item in state["replies"] if item["thread_id"] == row["id"]]
                         row["isResolved"] = row["id"] in state["resolved"]
-                        row["comments"] = {"nodes": [{"body": item["body"], "author": {"login": item.get("author", "agent")}} for item in comments]}
+                        row["comments"] = {"nodes": [{"body": item["body"].replace("\\n", "\\r\\n"), "author": {"login": item.get("author", "agent")}} for item in comments]}
                     print(json.dumps({"pull_request": json.loads(Path(os.environ["HANDOFF_FIXTURE_PR"]).read_text()),
                                       "review_threads": rows}))
                     raise SystemExit(0)
@@ -781,6 +869,7 @@ class OrcaHandoffTests(unittest.TestCase):
             "        from pathlib import Path\n"
             "        branches = json.loads(Path(os.environ['HANDOFF_FIXTURE_REMOTE_BRANCHES']).read_text())\n"
             "        branch = ref.removeprefix('refs/heads/')\n"
+            "        if os.environ.get('HANDOFF_FIXTURE_DIRTY_BEFORE_PUSH'): Path('local-change').touch()\n"
             "        if branch in branches: print(branches[branch] + '\\t' + ref)\n"
             "    raise SystemExit(0)\n"
             "if 'switch' in args and ('--create' in args or '-c' in args) and os.environ.get('HANDOFF_FIXTURE_STOP_AFTER_BRANCH') == '1':\n"
@@ -980,6 +1069,12 @@ class OrcaHandoffTests(unittest.TestCase):
         self.assertEqual(self.git(target, "status", "--porcelain"), "")
 
         environment.pop("HANDOFF_FIXTURE_TEST_FAIL")
+        environment["HANDOFF_FIXTURE_DIRTY_BEFORE_PUSH"] = "1"
+        blocked = publish()
+        self.assertNotEqual(blocked.returncode, 0)
+        self.assertIn("公開直前".encode(), blocked.stderr)
+        (target / "local-change").unlink()
+        del environment["HANDOFF_FIXTURE_DIRTY_BEFORE_PUSH"]
         environment["HANDOFF_FIXTURE_CREATE_LOST"] = "1"
         resumed = publish()
         self.assertEqual(resumed.returncode, 0, resumed.stderr.decode())
@@ -1017,11 +1112,11 @@ class OrcaHandoffTests(unittest.TestCase):
         self.assertTrue(all(not row.get("has_auth", False) for row in events))
         self.assertFalse((target / "should-not-run").exists())
         verifier_rows = [json.loads(line) for line in (runtime / "verifier.jsonl").read_text().splitlines()]
-        self.assertEqual(len(verifier_rows), 4)
+        self.assertEqual(len(verifier_rows), 5)
         self.assertTrue(all(not row["credentials"] for row in verifier_rows))
         self.assertTrue(all(not row["hooks_override"] for row in verifier_rows))
         test_rows = [json.loads(line) for line in (runtime / "tests.jsonl").read_text().splitlines()]
-        self.assertEqual(test_rows, [["docs/conventions.md"]] * 4)
+        self.assertEqual(test_rows, [["docs/conventions.md"]] * 5)
         pr = json.loads(pr_file.read_text())
         pr["baseRefName"] = "develop"
         pr_file.write_text(json.dumps(pr))
@@ -1077,6 +1172,10 @@ class OrcaHandoffTests(unittest.TestCase):
 
         old_pr["state"] = "CLOSED"
         old_pr["mergedAt"] = "2026-12-18T00:00:00Z"
+        old_pr_path.write_text(json.dumps(old_pr))
+        closed = publish(old_target, "fresh-topic", old_head, pending, 42, "old-topic", start_point)
+        self.assertNotEqual(closed.returncode, 0)
+        old_pr["state"] = "MERGED"
         old_pr["headRefOid"] = "0" * 40
         old_pr_path.write_text(json.dumps(old_pr))
         mismatched_old_head = publish(old_target, "fresh-topic", old_head, pending, 42, "old-topic", start_point)
@@ -1162,7 +1261,7 @@ class OrcaHandoffTests(unittest.TestCase):
         self.assertEqual(published["headRefOid"], new_head)
         self.assertEqual(
             [json.loads(line) for line in (runtime / "tests.jsonl").read_text().splitlines()],
-            [["docs/conventions.md"]] * 6,
+            test_rows + [["docs/conventions.md"]] * 2,
         )
 
         conflict_target = runtime / "conflict-task"
@@ -1257,7 +1356,56 @@ class OrcaHandoffTests(unittest.TestCase):
         self.assertIn("影響を判定できません".encode(), result.stderr)
         self.assertEqual(self.git(fixture["source"], "rev-parse", "HEAD"), fixture["base"])
         events = [json.loads(line) for line in fixture["events"].read_text().splitlines()]
-        self.assertEqual([event["action"] for event in events].count("merge"), 1)
+        self.assertEqual([event["action"] for event in events].count("merge"), 0)
+
+    def test_merge_rejects_manifest_mismatch_before_merging(self):
+        fixture = self.make_merge_fixture()
+        fixture["target_path"] = "docs/other.md"
+        result = self.merge_call(fixture)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("manifest".encode(), result.stderr)
+        self.assertNotIn('"action": "merge"', fixture["events"].read_text())
+
+    def test_merge_checks_new_excluded_paths_in_updated_source(self):
+        fixture = self.make_merge_fixture(target_path="scripts/new.sh")
+        result = self.merge_call(fixture)
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        self.assertEqual(json.loads(result.stdout)["excluded_paths"], ["scripts/new.sh"])
+
+    def test_merge_keeps_ignored_untracked_file_on_fast_forward(self):
+        fixture = self.make_merge_fixture(target_path="scripts/new.sh")
+        source = fixture["source"]
+        (source / ".git/info/exclude").write_text("scripts/new.sh\n")
+        (source / "scripts/new.sh").write_text("local")
+        result = self.merge_call(fixture)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(b"fast-forward", result.stderr)
+        self.assertEqual((source / "scripts/new.sh").read_text(), "local")
+        self.assertEqual(self.git(source, "rev-parse", "HEAD"), fixture["base"])
+
+    def test_merge_reports_partial_apply_and_resumes_from_verified_files(self):
+        fixture = self.make_merge_fixture(target_path="dot_first", extra_paths=("dot_second", "dot_third"))
+        fixture["environment"]["HANDOFF_FIXTURE_FAIL_TARGET"] = ".second"
+        result = self.merge_call(fixture)
+        self.assertEqual(result.returncode, 1, result.stderr.decode())
+        receipt = json.loads(result.stdout)
+        self.assertEqual(receipt["source_after"], fixture["merge"])
+        self.assertEqual(receipt["home_applied"], ["dot_first"])
+        self.assertEqual(receipt["failed_path"], "dot_second")
+        self.assertEqual(receipt["home_unconfirmed"], ["dot_second"])
+        self.assertEqual(receipt["home_unstarted"], ["dot_third"])
+        del fixture["environment"]["HANDOFF_FIXTURE_FAIL_TARGET"]
+        resumed = self.merge_call(fixture)
+        self.assertEqual(resumed.returncode, 0, resumed.stderr.decode())
+        self.assertEqual(json.loads(resumed.stdout)["home_applied"], ["dot_second", "dot_third"])
+
+    def test_merge_applies_pinned_bytes_if_live_source_changes(self):
+        fixture = self.make_merge_fixture(target_path="dot_pinned")
+        fixture["environment"]["HANDOFF_FIXTURE_CHANGE_LIVE"] = "dot_pinned"
+        result = self.merge_call(fixture)
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        self.assertEqual((fixture["source"] / "dot_pinned").read_text(), "later")
+        self.assertEqual((fixture["home"] / ".pinned").read_text(), "after\n")
 
     def test_merge_applies_only_requested_regular_file_and_reports_codex_sync(self):
         fixture = self.make_merge_fixture(target_path="private_dot_config/codex/config.toml")
@@ -1290,6 +1438,9 @@ class OrcaHandoffTests(unittest.TestCase):
         receipt = json.loads(second.stdout)
         self.assertEqual(receipt["home_applied"], [])
         self.assertEqual(receipt["home_verified"], ["private_dot_config/codex/config.toml"])
+        self.assertEqual(receipt["status"], "manual_verification_required")
+        self.assertEqual(receipt["pending_follow_up"], [])
+        self.assertEqual(receipt["manual_verification_required"], ["sync-codex-managed-config"])
         applies = [
             json.loads(line)
             for line in fixture["events"].read_text().splitlines()
@@ -1501,6 +1652,7 @@ class OrcaHandoffTests(unittest.TestCase):
         *,
         intermediate_path=("scripts/orca-vm/sprites-remote.sh", "scripts/orca-vm/sprites-wsl.sh"),
         target_path="docs/architecture.md",
+        extra_paths=(),
         pr_state="OPEN",
         unresolved=False,
     ):
@@ -1561,19 +1713,22 @@ class OrcaHandoffTests(unittest.TestCase):
         self.git(pr_head_work, "config", "user.name", "PR Test")
         self.git(pr_head_work, "config", "user.email", "pr@example.invalid")
         target_content = b"after\n"
-        pr_file = pr_head_work / target_path
-        pr_file.parent.mkdir(parents=True, exist_ok=True)
-        pr_file.write_bytes(target_content)
-        self.git(pr_head_work, "add", "--", target_path)
+        for path in (target_path, *extra_paths):
+            pr_file = pr_head_work / path
+            pr_file.parent.mkdir(parents=True, exist_ok=True)
+            pr_file.write_bytes(target_content)
+        self.git(pr_head_work, "add", "--", target_path, *extra_paths)
         self.git(pr_head_work, "commit", "--quiet", "-m", "docs: change deployment source")
         pr_head = self.git(pr_head_work, "rev-parse", "HEAD")
+        self.git(pr_head_work, "push", "--quiet", "origin", "HEAD:refs/pull/728/head")
 
         # Create the fixture's squash commit and a later main commit without moving source/main.
         merge_parent = self.git(work, "rev-parse", "HEAD")
-        target_file = work / target_path
-        target_file.parent.mkdir(parents=True, exist_ok=True)
-        target_file.write_bytes(target_content)
-        self.git(work, "add", "--", target_path)
+        for path in (target_path, *extra_paths):
+            target_file = work / path
+            target_file.parent.mkdir(parents=True, exist_ok=True)
+            target_file.write_bytes(target_content)
+        self.git(work, "add", "--", target_path, *extra_paths)
         self.git(work, "commit", "--quiet", "-m", "docs: change deployment source")
         merge = self.git(work, "rev-parse", "HEAD")
         self.git(work, "push", "--quiet", str(remote), "HEAD:main")
@@ -1591,6 +1746,7 @@ class OrcaHandoffTests(unittest.TestCase):
             "state": pr_state,
             "isDraft": False,
             "headRefOid": pr_head,
+            "baseRefOid": merge_parent,
             "headRefName": "update-deployment-source",
             "baseRefName": "main",
             "headRepository": {"name": "dotfiles"},
@@ -1641,6 +1797,11 @@ class OrcaHandoffTests(unittest.TestCase):
                     print(os.environ["HANDOFF_FIXTURE_SOURCE"])
                     raise SystemExit(0)
                 if "apply" in args:
+                    if os.path.basename(args[-1]) == os.environ.get("HANDOFF_FIXTURE_FAIL_TARGET"):
+                        raise SystemExit(1)
+                    if os.environ.get("HANDOFF_FIXTURE_CHANGE_LIVE"):
+                        with open(os.path.join(os.environ["HANDOFF_FIXTURE_SOURCE"], os.environ["HANDOFF_FIXTURE_CHANGE_LIVE"]), "w") as file:
+                            file.write("later")
                     with open(os.environ["HANDOFF_FIXTURE_EVENTS"], "a") as output:
                         output.write(json.dumps({{"action": "chezmoi-apply", "args": args}}) + "\\n")
                 os.execv({real_chezmoi!r}, [{real_chezmoi!r}, *args])
@@ -1731,6 +1892,7 @@ class OrcaHandoffTests(unittest.TestCase):
             "pr_path": pr_path,
             "pr_head": pr_head,
             "target_path": target_path,
+            "extra_paths": extra_paths,
             "events": events,
             "environment": environment,
         }
@@ -1740,10 +1902,11 @@ class OrcaHandoffTests(unittest.TestCase):
             {
                 "changes": [
                     {
-                        "path": fixture["target_path"],
+                        "path": path,
                         "mode": "100644",
                         "sha256": hashlib.sha256(b"after\n").hexdigest(),
                     }
+                    for path in (fixture["target_path"], *fixture["extra_paths"])
                 ]
             }
         ).encode()

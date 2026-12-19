@@ -552,12 +552,12 @@ def status_entries(root):
 def file_state(root, relative):
     path = root.joinpath(*relative.split("/"))
     current = root
-    for part in relative.split("/")[:-1]:
-        current = current / part
-        metadata = current.lstat()
-        if not stat.S_ISDIR(metadata.st_mode):
-            raise ValueError(f"変更 path の親 directory が不正です: {relative}")
     try:
+        for part in relative.split("/")[:-1]:
+            current = current / part
+            metadata = current.lstat()
+            if not stat.S_ISDIR(metadata.st_mode):
+                raise ValueError(f"変更 path の親 directory が不正です: {relative}")
         metadata = path.lstat()
     except FileNotFoundError:
         return {"mode": "000000", "sha256": None}
@@ -620,9 +620,13 @@ def commit_matches(root, branch, parent, message, expected):
     if paths != set(expected):
         return False
     for path, value in expected.items():
+        tree_entry = git(root, "--literal-pathspecs", "ls-tree", "--full-tree", head, "--", path)
         if value["mode"] == "000000":
+            if tree_entry:
+                return False
             continue
-        tree_entry = git(root, "ls-tree", "-r", "--full-tree", head, "--", path)
+        if not tree_entry:
+            return False
         mode, object_type, oid = tree_entry.split(maxsplit=3)[:3]
         if object_type != "blob":
             return False
@@ -738,6 +742,7 @@ def protected_commit_and_test(
         check_pending_changes(root, expected)
         validate_raw_git_blobs(root, expected)
         git(root, "--literal-pathspecs", "add", "--", *expected.keys(), capture=False)
+        staged = git(root, "write-tree")
         try:
             command = ["git", "-c", f"user.name={author_name}", "-c", f"user.email={author_email}"]
             if hooks_path:
@@ -745,6 +750,12 @@ def protected_commit_and_test(
             command.extend(("--literal-pathspecs", "commit", "--only", "-m", message, "--", *expected.keys()))
             subprocess.run(command, cwd=root, env=safe_environment(), stdin=subprocess.DEVNULL, check=True, timeout=180)
         except (OSError, subprocess.SubprocessError) as error:
+            if (
+                git(root, "branch", "--show-current") == branch
+                and git(root, "rev-parse", "HEAD") == head
+                and git(root, "write-tree") == staged
+            ):
+                git(root, "--literal-pathspecs", "restore", "--staged", f"--source={head}", "--", *expected)
             raise ValueError("指定変更の commit に失敗しました") from error
     elif not commit_matches(root, branch, expected_head, message, expected):
         raise ValueError("既存 HEAD は指定変更の単一 commit と一致しません")
@@ -1027,7 +1038,7 @@ def inspect_merged_pr(number, worktree, repo, branch, head):
         or type(pr.get("number")) is not int
         or pr.get("number") != number
         or pr.get("url") != f"https://github.com/{repo}/pull/{number}"
-        or pr.get("state") != "CLOSED"
+        or pr.get("state") != "MERGED"
         or not isinstance(pr.get("mergedAt"), str)
         or not pr["mergedAt"]
         or pr.get("headRefName") != branch
@@ -1416,8 +1427,6 @@ def run_publish_locked(
             if remote not in (None, head):
                 raise ValueError("origin の branch が公開対象 HEAD と一致しません")
             if remote is None:
-                state["push"] = "started"
-                write_json(state_path, state)
                 check_publish_target(
                     worktree,
                     arguments.branch,
@@ -1425,11 +1434,15 @@ def run_publish_locked(
                     tree,
                     expected_hook_binary=identity["hook_binary"],
                 )
+                state["push"] = "started"
+                write_json(state_path, state)
                 result = run_topic_helper(
                     publication_script,
                     worktree,
                     environment,
                     "push",
+                    "--expected-branch", arguments.branch,
+                    "--expected-head", head,
                     "--repo",
                     arguments.repo,
                     "--record",
@@ -1560,6 +1573,8 @@ def run_publish_locked(
 
 def inspect_review_target(worktree, environment, repo, branch, parent, pr_number, *, allow_advanced):
     fields = "number,url,state,headRefName,headRefOid,headRepository,headRepositoryOwner,isCrossRepository,baseRefName"
+    if allow_advanced:
+        fields += ",commits"
     try:
         result = subprocess.run(
             ["gh", "pr", "view", str(pr_number), "--repo", repo, "--json", fields],
@@ -1703,7 +1718,9 @@ def matching_review_reply(row, body, viewer):
     nodes = comments.get("nodes") if isinstance(comments, dict) else None
     if not isinstance(nodes, list):
         return False, False
-    normalize = lambda text: text.rstrip("\r\n")
+    def normalize(text):
+        return text.replace("\r\n", "\n").replace("\r", "\n").rstrip("\n")
+
     indexes = [
         index
         for index, comment in enumerate(nodes)
@@ -1784,7 +1801,16 @@ def classify_review_threads(active, state, viewer, commit):
     return actions, results
 
 
-def push_review_commit(source_root_path, worktree, environment, repo, branch, parent, head, tree, state, state_path, logs):
+def review_commit_visible(pr, remote, head):
+    commits = pr.get("commits")
+    return remote == head or (
+        remote == pr["headRefOid"]
+        and isinstance(commits, list)
+        and any(isinstance(row, dict) and row.get("oid") == head for row in commits)
+    )
+
+
+def push_review_commit(source_root_path, worktree, environment, repo, branch, parent, head, tree, state, state_path, logs, pr):
     from verification_env import write_json
 
     if state.get("push") == "succeeded":
@@ -1792,16 +1818,12 @@ def push_review_commit(source_root_path, worktree, environment, repo, branch, pa
     if state.get("push") not in ("not_started", "started"):
         raise ValueError("Review Round の push 状態が不正です")
     remote = remote_branch_head(worktree, branch)
+    if review_commit_visible(pr, remote, head):
+        state["push"] = "succeeded"
+        write_json(state_path, state)
+        return True, None
     if state["push"] == "started":
-        if remote != head:
-            return False, "push の成否が不明なため再送しません"
-        state["push"] = "succeeded"
-        write_json(state_path, state)
-        return True, None
-    if remote == head:
-        state["push"] = "succeeded"
-        write_json(state_path, state)
-        return True, None
+        return False, "push の成否が不明なため再送しません"
     if remote != parent:
         return False, "origin の branch が期待 HEAD から進んでいるため push しません"
 
@@ -1826,6 +1848,8 @@ def push_review_commit(source_root_path, worktree, environment, repo, branch, pa
         worktree,
         environment,
         "push",
+        "--expected-branch", branch,
+        "--expected-head", head,
         "--repo",
         repo,
         "--record",
@@ -1987,7 +2011,9 @@ def run_review(arguments, threads, expected):
             previous = load_publication_state(state_path)
             already_published = resumed_commit and isinstance(previous, dict) and previous.get("push") == "succeeded"
             if resumed_commit and not already_published:
-                already_published = remote_branch_head(worktree, arguments.branch) == local_head
+                already_published = review_commit_visible(
+                    pr, remote_branch_head(worktree, arguments.branch), local_head
+                )
             if not already_published:
                 results.extend(
                     {
@@ -2026,6 +2052,7 @@ def run_review(arguments, threads, expected):
                     state,
                     state_path,
                     logs,
+                    pr,
                 )
             else:
                 push_error = "検証に失敗しました"
@@ -2043,7 +2070,14 @@ def run_review(arguments, threads, expected):
         actions = [*actions, *explanations]
         for index, thread in enumerate(actions, 1):
             if thread["kind"] == "fix":
-                check_publish_target(worktree, arguments.branch, commit, tree)
+                try:
+                    check_publish_target(worktree, arguments.branch, commit, tree)
+                except (OSError, ValueError, subprocess.SubprocessError):
+                    results.append({
+                        "thread_id": thread["thread_id"], "status": "failed",
+                        "reason": "公開後に対象を再照合できず、返信と resolve を保留しました",
+                    })
+                    continue
             body = review_reply_body(thread, commit)
             thread_state["threads"][thread["thread_id"]] = {
                 "kind": thread["kind"],

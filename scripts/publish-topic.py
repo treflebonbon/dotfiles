@@ -201,13 +201,13 @@ def locked_record(directory):
         os.close(descriptor)
 
 
-def push(source, repo, directory):
+def push(source, repo, directory, *, expected_branch=None, expected_head=None):
     valid_repo(repo)
     with locked_record(directory) as path:
-        return _push(source, repo, path)
+        return _push(source, repo, path, expected_branch, expected_head)
 
 
-def _push(source, repo, path):
+def _push(source, repo, path, expected_branch, expected_head):
     """新規の公開記録に状態を保存し、clean な topic を一度だけ push する。"""
     if path.exists():
         raise ValueError(
@@ -217,6 +217,8 @@ def _push(source, repo, path):
         raise ValueError("新しい空の記録 directory を指定してください")
     context, public = dependencies()
     identity = topic_identity(source, repo)
+    if (expected_branch, expected_head) not in ((None, None), (identity["branch"], identity["head"])):
+        raise ValueError("公開対象が指定された branch・HEAD と一致しません")
     environment = context.git_environment()
     if subprocess.check_output(
         ["git", "status", "--porcelain"],
@@ -249,6 +251,8 @@ def _push(source, repo, path):
         (path.parent / "push.stdout.log").open("w") as output,
         (path.parent / "push.stderr.log").open("w") as error,
     ):
+        if topic_identity(source, repo) != identity:
+            raise ValueError("push 直前に公開対象が変化しました")
         result = subprocess.run(
             [str(public / "bin/git-push-topic")],
             cwd=identity["source"],
@@ -361,6 +365,8 @@ def main():
     inspection.add_argument("--pr", type=int, help="照合する PR（省略時は branch から検索）")
     publish = commands.add_parser("push", help="topic を1回だけ push して記録する")
     publish.add_argument("--repo", required=True)
+    publish.add_argument("--expected-branch")
+    publish.add_argument("--expected-head")
     publish.add_argument(
         "--record", type=Path, help="空の private directory（省略時は作成）"
     )
@@ -380,7 +386,10 @@ def main():
             return 0 if result["status"] in ("confirmed", "not_created") else 1
         if arguments.command == "push":
             directory = arguments.record or new_runtime("topic-publication.")
-            return push(Path.cwd(), arguments.repo, directory)
+            return push(
+                Path.cwd(), arguments.repo, directory,
+                expected_branch=arguments.expected_branch, expected_head=arguments.expected_head,
+            )
         return verify(arguments.record, arguments.pr, arguments.timeout)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(f"公開処理を停止しました: {error}", file=sys.stderr)
