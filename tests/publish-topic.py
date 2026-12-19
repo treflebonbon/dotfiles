@@ -371,6 +371,15 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(self.receipt()["push"]["status"], "failed")
         self.assertEqual(self.pushes, 1)
 
+    def test_expected_topic_and_head_must_both_match_before_push(self):
+        with patch.object(publication.subprocess, "run", side_effect=self.command):
+            for branch, head in (("other", self.head), ("topic", "0" * 40), ("topic", None)):
+                with self.assertRaisesRegex(ValueError, "branch・HEAD"):
+                    publication.push(
+                        self.work, "fixture/repo", self.record, expected_branch=branch, expected_head=head
+                    )
+        self.assertEqual(self.pushes, 0)
+
     def test_uncommitted_changes_are_rejected_before_push(self):
         (self.work / "untracked").write_text("fixture")
         with patch.object(publication.subprocess, "run", side_effect=self.command):

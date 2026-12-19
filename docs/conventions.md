@@ -276,6 +276,134 @@ python3 scripts/verify-ai-tools.py "$PWD" --shell wsl --no-codex-build -- \
 
 `publication.json` の `push` と `verification` は別の結果とする。同じ記録に対するpush・verifyは排他実行し、先行処理が終了してから最新の記録を読む。観測したHEAD・branch・stateは `observations` に残る。観測が0件の間は、誤指定したPR番号を同じ記録で訂正できる。観測後は照合先を固定し、別PRの履歴を混ぜない。確認が期限切れでもpushの成功は保持し、exit 2で照合待ちを示す。APIエラー・異なるbranch・閉じたPRは別の状態で停止する。`verify` を同じ記録で再開してもpushを実行しない。既存記録での `push` は拒否する。pushの実行上限は1800秒とし、超過時は成否不明の `started` を維持する。中断等で `push.status=started` が残る場合も、読取りで確認し、pushの終了状態を成功へ書き換えない。PR本文更新・返信・resolveは、公開確認後に既存の手順と `gh-review-thread` を使う。
 
+## 実機引き継ぎの起動手順
+
+Orca の Codex から同じホストの通常ターミナルへ引き継ぐ操作は、受入済み live source にある `scripts/orca-handoff.py` から行う。各例は全体を `( ... )` の subshell で実行するため、`set -euo pipefail` や `exit` は対話 shell に残らない。対話 shell の現在 directory に依存せず、事前確認と操作を1回の貼り付けで実行する。値は受入記録と対象 worktree から置き換える。事前確認では live source の物理 path、origin、branch、受入済み `main`、clean state、index の assume-unchanged / skip-worktree flags を調べ、確認に使うコマンドが失敗した場合も停止する。
+
+初回公開と Review Round の例は Linux 用である。WSL2 では両方の `--shell default` を `--shell wsl` に置き換える。マージと配備にはこの指定は不要である。
+
+### 初回公開
+
+```bash
+(
+  set -euo pipefail
+  accepted_source='/受入記録にあるlive sourceの物理path'
+  accepted_main='受入済みmainの40桁commit OID'
+  source="$(realpath -e -- "$(command chezmoi source-path)")"
+  accepted_source="$(realpath -e -- "$accepted_source")"
+  test "$source" = "$accepted_source"
+  test "$(realpath -e -- "$(git -C "$source" rev-parse --show-toplevel)")" = "$source"
+  test "$(git -C "$source" remote get-url origin)" = 'https://github.com/treflebonbon/dotfiles.git'
+  test "$(git -C "$source" branch --show-current)" = main
+  source_head="$(git -C "$source" rev-parse HEAD)"
+  upstream="$(git -C "$source" rev-parse refs/remotes/origin/main)"
+  test "$source_head" = "$accepted_main"
+  test "$upstream" = "$source_head"
+  source_status="$(git -C "$source" status --porcelain=v1 --untracked-files=all)"
+  test -z "$source_status"
+  index_entries="$(git -C "$source" ls-files -v)"
+  hidden_flags="$(printf '%s\n' "$index_entries" | awk '$1 ~ /^[a-zS]$/')"
+  test -z "$hidden_flags" || { printf '%s\n' "$hidden_flags" >&2; exit 1; }
+  git -C "$source" log -1 --format='受入済みsource: %H %D %s'
+
+  worktree="$(realpath -e -- '/validated-task-worktreeの絶対path')"
+  test "$(realpath -e -- "$(git -C "$worktree" rev-parse --show-toplevel)")" = "$worktree"
+  git -C "$worktree" status --short
+  python3 -I -B "$source/scripts/orca-handoff.py" publish \
+    --shell default --repo treflebonbon/dotfiles --worktree "$worktree" \
+    --branch 'docs/update-runtime-guidance' --head 'worktree開始時の40桁HEAD' \
+    --message 'docs: update runtime guidance' <<'JSON'
+{"changes":[{"path":"docs/architecture.md","mode":"100644","sha256":"対象ファイルbytesの64桁SHA-256"}],"body":"公開するPR本文"}
+JSON
+)
+```
+
+### Review Round
+
+```bash
+(
+  set -euo pipefail
+  accepted_source='/受入記録にあるlive sourceの物理path'
+  accepted_main='受入済みmainの40桁commit OID'
+  source="$(realpath -e -- "$(command chezmoi source-path)")"
+  accepted_source="$(realpath -e -- "$accepted_source")"
+  test "$source" = "$accepted_source"
+  test "$(realpath -e -- "$(git -C "$source" rev-parse --show-toplevel)")" = "$source"
+  test "$(git -C "$source" remote get-url origin)" = 'https://github.com/treflebonbon/dotfiles.git'
+  test "$(git -C "$source" branch --show-current)" = main
+  source_head="$(git -C "$source" rev-parse HEAD)"
+  upstream="$(git -C "$source" rev-parse refs/remotes/origin/main)"
+  test "$source_head" = "$accepted_main"
+  test "$upstream" = "$source_head"
+  source_status="$(git -C "$source" status --porcelain=v1 --untracked-files=all)"
+  test -z "$source_status"
+  index_entries="$(git -C "$source" ls-files -v)"
+  hidden_flags="$(printf '%s\n' "$index_entries" | awk '$1 ~ /^[a-zS]$/')"
+  test -z "$hidden_flags" || { printf '%s\n' "$hidden_flags" >&2; exit 1; }
+  git -C "$source" log -1 --format='受入済みsource: %H %D %s'
+
+  worktree="$(realpath -e -- '/validated-task-worktreeの絶対path')"
+  test "$(realpath -e -- "$(git -C "$worktree" rev-parse --show-toplevel)")" = "$worktree"
+  git -C "$worktree" status --short
+  python3 -I -B "$source/scripts/orca-handoff.py" review \
+    --shell default --repo treflebonbon/dotfiles --worktree "$worktree" \
+    --branch 'review-fix-branch' --head '対象PRの40桁HEAD' --pr 123 <<'JSON'
+{"changes":[{"path":"docs/architecture.md","mode":"100644","sha256":"対象ファイルbytesの64桁SHA-256"}],"threads":[{"thread_id":"PRRT_example","kind":"fix","summary":"変更の要約","verification":"検証結果"}]}
+JSON
+)
+```
+
+説明だけの指摘では `changes` を `[]` にし、thread の `kind` を `explanation-only`、内容を `answer` と `evidence` にする。修正の返信・解決は検証・公開の確認後に限る。以前の PR が merge 済みで同じ公開 branch を引き継ぐ場合は、publish に `--old-pr 123 --old-branch '旧branch' --start-point "$accepted_main"` を追加し、旧 PR の番号・branch・受入済み起点を指定する。
+
+### 明示依頼後のマージと配備
+
+初回と再実行のどちらも、事前確認と操作を subshell で実行する。初回は `source_head` が受入済み main と一致する。source が前回の試行で更新済みなら、受入済み起点が現在の main の祖先であり、handoff の3つの実行 module がその起点から変化していないことを確認してから再開する。これにより merge 後の main でも同じ受入済み起点を使える。
+
+```bash
+(
+  set -euo pipefail
+  accepted_source='/受入記録にあるlive sourceの物理path'
+  accepted_main='受入済みmainの40桁commit OID'
+  source="$(realpath -e -- "$(command chezmoi source-path)")"
+  accepted_source="$(realpath -e -- "$accepted_source")"
+  test "$source" = "$accepted_source"
+  test "$(realpath -e -- "$(git -C "$source" rev-parse --show-toplevel)")" = "$source"
+  test "$(git -C "$source" remote get-url origin)" = 'https://github.com/treflebonbon/dotfiles.git'
+  test "$(git -C "$source" branch --show-current)" = main
+  source_head="$(git -C "$source" rev-parse HEAD)"
+  upstream="$(git -C "$source" rev-parse refs/remotes/origin/main)"
+  git -C "$source" merge-base --is-ancestor "$accepted_main" "$source_head"
+  git -C "$source" merge-base --is-ancestor "$source_head" "$upstream"
+  git -C "$source" diff --quiet "$accepted_main" "$source_head" -- \
+    scripts/orca-handoff.py scripts/orca_handoff_merge.py scripts/verification_env.py
+  source_status="$(git -C "$source" status --porcelain=v1 --untracked-files=all)"
+  test -z "$source_status"
+  index_entries="$(git -C "$source" ls-files -v)"
+  hidden_flags="$(printf '%s\n' "$index_entries" | awk '$1 ~ /^[a-zS]$/')"
+  test -z "$hidden_flags" || { printf '%s\n' "$hidden_flags" >&2; exit 1; }
+  git -C "$source" log -1 --format='現在の受入済みsource: %H %D %s'
+
+  python3 -I -B "$source/scripts/orca-handoff.py" merge \
+    --repo treflebonbon/dotfiles --pr 123 \
+    --head '対象PRの40桁HEAD' --base "$accepted_main" <<'JSON'
+{"changes":[{"path":"private_dot_config/codex/config.toml.tmpl","mode":"100644","sha256":"templateファイルbytesの64桁SHA-256"}]}
+JSON
+)
+```
+
+`changes` の `sha256` は diff 全体でなく、各 path の受入 commit にあるファイル bytes を直接 `sha256sum` した値である。mode も Git tree の値を入れる。PR が以前の PR の squash merge 後に作られた場合、`--base` はその受入済み `main` の commit OID にする。manifest の path は source の path で、例の `private_dot_config/codex/config.toml.tmpl` が `~/.config/codex/config.toml` に render される。
+
+merge は manifest に列挙した通常 file のみを `chezmoi target-path` で物理 HOME 内へ解決し、同じ通常 `umask` で path ごとに `diff`・`verify`・必要な apply・再 verify を行う。対象と親 directory の実際の物理 path が期待 path と一致しない場合は拒否する。内容と mode が既に一致する path は apply しない。未管理の既存 file、ローカル変更、symlink parent、削除、Claude 設定の取り込みが要る path は保持して未配備として報告する。対象外の `chezmoi status` 差分も path を報告するが apply しない。`run_*`、Nix cache 更新、`sync-codex-managed-config` は自動実行しない。
+
+結果の `source_before` / `source_after` は live source の更新位置を示す。HOME については、適用後の検証に成功した `home_applied`、既に一致した `home_verified`、ローカル変更を保全した `home_unapplied` を確認する。途中で失敗した場合（exit 1）は `failed_path`、適用を試みたが結果を確認できない `home_unconfirmed`、未着手の `home_unstarted` を確認する。原因を解消したら同じ manifest と起点で再実行する。
+
+exit 2 の場合は `status` を確認する。
+
+- `deployment_incomplete` では保留した配備先と、今回の適用で必要になった `pending_follow_up` を確認する。
+- `manual_verification_required` では HOME は一致している。Nix cache 更新や Codex 同期の実施結果は [配備手順](architecture.md) に従って別途確認する。CLI は再実行しても後続処理の完了を判定しない。手動で検証済みの処理を exit 2 だけを理由に繰り返さない。
+
+`python3 -I` は script directory を import path に加えないため、CLI は自身の物理 script directory を import path に加えて sibling module を読み込む。標準入力の JSON は引用した heredoc からデータとして渡し、コマンド置換、任意のスクリプト、credential は含めない。CLI は子 process に標準入力を渡さない。以前の一時ファイルの作成や対話 shell での `cd` は不要である.
+
 ## 言語バージョンの更新
 
 変更前に、更新対象の汎用ランタイムと言語テンプレートを漏れなく確認し、公式安定版・採用する Nix revision の実解決版・lint/LSP の互換性・環境間の版差・採否理由を照合する。公式リリースの安定性と Nix チャンネルへの収録状況は別々に判断し、既存の配布経路を維持するかは現在の依頼と照らして決める。
