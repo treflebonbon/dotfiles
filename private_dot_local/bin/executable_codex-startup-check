@@ -61,8 +61,8 @@ def check_tools():
     else:
         print("Nix ローカルストア 未設定")
     access = git_write_access() if git_ok else "判定不能"
-    print(f"Git 管理領域の書き込み {access}")
-    print("コミット・保護付き検証・GitHub 公開は未確認（通常の隔離ではホストの GitHub 認証ファイルを参照不可）")
+    print(f"起動時の Git 管理領域の書き込み {access}")
+    print("コミット・保護付き検証・GitHub 公開は未確認")
     return 0 if git_ok and nix_ok else 1
 
 
@@ -90,9 +90,9 @@ def session_start():
             "additionalContext": (
                 "このターンの最初に、セッションの作業ディレクトリで通常のシェルツールを使い、"
                 '`python3 -I "$HOME/.local/bin/codex-startup-check" --check` '
-                "を一度実行する。権限昇格を要求しない。"
+                "を一度実行する。この起動確認に限り権限昇格を要求しない。"
                 f"承認モード（{mode}）と Git 参照・Git 管理領域の書き込み・Nix 情報取得の結果、未確認の工程を"
-                "ユーザーに短く表示してから依頼を続ける。"
+                "ユーザーに短く表示してから依頼を続ける。起動時の書き込み不可だけで、承認後の Git 操作も不可と判断しない。"
                 "Nix ローカルストアを指定していない場合は daemon の利用可否を表示する。"
                 "終了コードが非0でもすべての検査結果を読む。コマンドが起動しない場合は、そのエラーを伝える。"
             ),

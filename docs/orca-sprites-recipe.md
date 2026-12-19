@@ -24,7 +24,6 @@ tags: [orca, sprites, environment-recipe]
 
 ## 検証の注意
 
-- ローカルの `orca vm env doctor --run-setup` は linked worktree で実行する。primary checkout では `codex-git-read` が fail closed し、`setup.run` が失敗する（[ADR-0044](adr/0044-runtime-owned-worktree-entry-and-codex-activation.md)）。
 - `--provision` は有料。終了後は `destroy` が成功し、Sprite が残っていないことを `sprite list` で確かめる。
 - Orca の CLI に recipe を指定してワークスペースを作る手段はない。Sprite 内の doctor を手動で測るときは、同じ worktree で次の順に行う。pairing code（秘密値）は画面とログへ出さず、0600 のファイルへだけ書く。
   1. `create`: `ORCA_VM_MODE=create ORCA_RECIPE_ID=sprites-wsl ORCA_VM_INSTANCE_ID=<id> ./scripts/orca-vm/sprites-wsl.sh create`

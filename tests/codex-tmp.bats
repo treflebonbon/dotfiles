@@ -108,9 +108,11 @@ codex_probe() {
   [ "$(cat "$OUTSIDE_TMP/public.txt")" = outside-public ]
 }
 
-@test "Codex dotfiles worktree Git grant is read-only and preserves configured child denies" {
+@test "Codex の既定は Git の個別登録なしで linked worktree を参照し、管理領域の書き込みを拒否する" {
   [ "$(uname -s)" = Linux ] || skip "Linux sandbox の設定マージを確認する"
-  FIXTURE_MOUNT=/run/codex-git-read-fixture
+  FIXTURE_MOUNT=/run/codex-worktree-fixture
+  local profile
+  profile="$(python3 -c 'import sys, tomllib; print(tomllib.load(sys.stdin.buffer)["default_permissions"])' <"$FIXTURE_HOME/.codex/config.toml")"
 
   run codex_probe bash -c '
     set -eu
@@ -125,32 +127,23 @@ codex_probe() {
     cd "$workspace"
     common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
     git_dir="$(git rev-parse --absolute-git-dir)"
-    for dir in "$git_dir" "$common_dir"; do
-      printf "fixture\n" >"$dir/restricted.txt"
-      printf "\n[permissions.\"dotfiles\".filesystem.\"%s\"]\n\"restricted.txt\" = \"deny\"\n" \
-        "$dir" >>"$CODEX_HOME/config.toml"
-    done
-
-    permissions="$("$TREFLEBONBON_SKILLS_LIB/run" run "$2" "$TREFLEBONBON_SKILLS_LIB")"
-    test -n "$permissions"
-    codex sandbox -P dotfiles -c "$permissions" -C "$workspace" -- \
-      bash -c "$3" _ "$git_dir" "$common_dir"
-  ' _ "$FIXTURE_MOUNT" "$PROJECT_ROOT/private_dot_config/bash/codex-git-metadata.ts" '
+    codex sandbox -P "$3" -C "$workspace" -- \
+      bash -c "$2" _ "$git_dir" "$common_dir"
+  ' _ "$FIXTURE_MOUNT" '
     set -eu
     git --no-optional-locks status --short --branch
     git rev-parse HEAD
+    printf "fixture\n" >sample
+    if git add -- sample; then exit 1; fi
+    git diff --cached --quiet
     for dir in "$@"; do
       head -c 1 "$dir/HEAD" >/dev/null
       if (: >>"$dir/HEAD") 2>/dev/null; then
         printf "Git metadata is writable\n" >&2
         exit 1
       fi
-      if head -c 1 "$dir/restricted.txt" >/dev/null 2>&1; then
-        printf "configured child deny was lost\n" >&2
-        exit 1
-      fi
     done
-  '
+  ' "$profile"
 
   [ "$status" -eq 0 ] || printf '%s\n' "$output" >&3
   [ "$status" -eq 0 ]

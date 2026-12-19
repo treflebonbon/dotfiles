@@ -9,6 +9,12 @@ status: accepted
 
 # Orca native worktree を built-in agent launch と組み合わせる
 
+## 2026-12-19 追記　通常の Codex の Git 操作
+
+以下の決定のうち、Codex で Yolo を標準とした部分を改める。Orca が起動と権限モードを所有する点は維持し、CLI・Desktop と同じく [sandbox とコマンドごとの承認](https://learn.chatgpt.com/docs/agent-approvals-security)を優先する。起動時に Git 管理領域が読み取り専用でも、必要な操作の承認を求められる。承認が通ってもホスト側の読み取り専用マウントは残り得るため、各操作の結果で[実機引き継ぎ](0095-resume-orca-codex-work-on-host.md)の要否を決める。
+
+固定版 skills の `codex-worktree` は公開入力を複製し、初期化前からホストの秘密を隔離する。Git 書き込みはその複製に限定し、`codex-reviewer` は読み取り専用を維持する。どちらも通常起動の権限を補うために呼び出さない。公開時は [ADR-0030](0030-preauthorize-routine-github-writes.md) の `git-push-topic` を維持する。コマンド名の許可だけでは、リモートの既定ブランチやマージ済み PR の履歴を照合できないためである。
+
 ## Context
 
 [ADR-0044](0044-runtime-owned-worktree-entry-and-codex-activation.md) は `/to-worktree` を全 runtime 共通の Worktree Entry Point とし、Orca の新規 worktree が必要な場合は agent session 内から `orca-cli` の native create / full handoff を呼ぶ契約にした。また Orca native Codex にも repository-owned `codex-orca` / `codex-worktree` adapter を使わせた。しかし Orca は agent 起動前に worktree、working directory、agent command、permission mode を所有できる。agent session から ownership を戻したり、Orca の built-in integration を repository wrapper で置き換えたりすると、Orca の公式経路と責務が重複する。

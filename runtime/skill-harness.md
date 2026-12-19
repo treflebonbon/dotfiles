@@ -87,6 +87,8 @@ topic_push_dir="$(mktemp -d /tmp/codex/topic-push.XXXXXX)" &&
   git-push-topic >"$topic_push_log" 2>&1
 ```
 
+通常の Codex でも公開には上記の `git-push-topic` を使い、`git push` の包括許可を追加しない。raw では[登録済みの公開先](shell-environment.md#隔離内の管理-mcp-と-github)だけを使う。
+
 dotfiles の公開補助入口は `scripts/publish-topic.py`。pushと読取り専用の確認を分け、確認待ちからの再開でpushを繰り返さない。認証selectorの引継ぎと記録の扱いは [公開手順](../docs/conventions.md#topic-branch-の公開と確認)を読む。
 
 ### 検証用の実行境界
@@ -105,13 +107,19 @@ Worktree Entry Point は、対象 task worktree を確認して作業を始め�
 
 - **Herdr App**: connected machine の standard worktree を App から開き、validated linked worktree の terminal で `codex-worktree` または `codex-reviewer` を起動する。`--no-daemon` と親側の `hc` orchestration を含む詳細は [AI runtime guide](ai-runtimes.md#windows-herdr-app-と-wsl2-core) を参照する。
 - **Herdr TUI**: WSL2 の TUI で標準の worktree 作成・再利用を行い、validated linked worktree のペインで `codex-worktree` または `codex-reviewer` を起動する。[TUI の起動と worktree の手順](ai-runtimes.md#wsl2-の-herdr-tui)
-- **Orca**: native worktree と Agent Picker の built-in agent 起動を使い、permission mode は Orca に委ねる。自律 workflow は shipped Yolo、確認を残す場合は Manual と Orca Source Control を使う。Orca native Codex は `codex-orca` / `codex-worktree` を使わない。worktree は review / recovery の境界であり OS sandbox ではないため、Yolo は信頼できる repository / host に限る。runtime 自己認識で Orca を識別し、`ORCA_*` environment の汎用判定は導入しない。Orca primary checkout からの実装は native worktree の新しい agent session で開始する。
+- **Orca**: native worktree と Agent Picker の built-in agent 起動を使い、permission mode は Orca に委ねる。Codex では sandbox と承認を有効にした通常起動を優先する。Orca native Codex は `codex-orca` / `codex-worktree` を使わない。worktree は review / recovery の境界であり OS sandbox ではないため、Yolo は信頼できる repository / host に限る。runtime 自己認識で Orca を識別し、`ORCA_*` environment の汎用判定は導入しない。Orca primary checkout からの実装は native worktree の新しい agent session で開始する。
 - **読み取り専用レビュー役の Codex**: App/core terminal では validated linked worktree を cwd にした shell から `codex-reviewer --no-daemon [codex の引数]` で起動する。reviewer は対象 worktree の Git dir と Git common dir を read だけで加えるので、Git 書込みや別 worktree は扱えず、raw 実装役と同じ秘密隔離も提供しない（[ADR-0080](../docs/adr/0080-grant-reviewer-codex-read-only-git-metadata.md)）。
 - **Claude Code / Codex**: Claude Code は `EnterWorktree`、Codex app は native worktree、Codex CLI の新規作成は導入版の `codex --help` に従い `--worktree` を使う。native 作成と隔離起動は別の責務。raw Codex の秘密隔離が必要な場合は、作成済み linked worktree で既存 `codex-worktree` を使い、その公開入力登録・trust・返却契約に従う。
 
 依頼された工程に必要な実行環境を着手時に確かめる。
 
-Codex で実装に着手するときだけ、コミット・検証・公開のうち依頼された工程について、[既存の隔離入口](shell-environment.md#raw-codex-のプロジェクト開発環境)を使える条件を確認する。通常の権限は維持し、登録や起動は自動で行わない。
+通常の Codex（CLI・Desktop・Orca）では [公式の sandbox と承認](https://learn.chatgpt.com/docs/agent-approvals-security) を使う。起動確認が示すのはその時点の権限だけで、承認後のコマンドの成否は別に確認する。
+
+- `git --no-optional-locks status`・`git diff`・`git rev-parse` は sandbox 内で実行する。標準の `workspace-write` は `.git` と gitfile の参照先を保護する。
+- 作業に必要な `git fetch`、対象パスを指定した `git add -- …`、差分確認後の `git commit` は、保護に当たるコマンドだけを個別に承認へ回す。承認対象には Git が実行する hook も含まれる。検証用の保護や破壊操作の事前確認を維持し、Git 全般の常時許可や `.git` の書き込み登録は追加しない。
+- 書き込みができない場合も、`git ls-remote --symref origin HEAD` で得た既定ブランチの SHA とローカルの `origin/<default>`・HEAD が一致すれば、参照の更新が不要な作業を続けられる。不一致なら古い参照を起点にしない。承認拒否は迂回せず、承認後もホストの制限が残る場合は、完了した工程と未完了の操作を分けて下記の手順で引き継ぐ。Orca では必要な検証を満たせる場合に Source Control も使える。
+
+公開入力だけを使う隔離が必要なときは、[raw の隔離入口](shell-environment.md#raw-codex-のプロジェクト開発環境) を選ぶ。通常起動の Git 権限不足を理由に登録や起動を自動で行わない。
 
 - ホストで[起動前の条件](../docs/conventions.md#引継ぎからの再開)、対象 topic、index と HEAD の一致を確かめる。人間による repo の `trust` と、到達可能な履歴・公開入力の確認に基づく worktree ごとの `admit` が必要。検証には flake の参照先・hook・テストの入力も含める。
 - 公開を依頼された場合は、起動前に公開 repo の対象 topic に [GitHub policy](shell-environment.md#隔離内の管理-mcp-と-github) が登録されているか確認する。確認済みの `.github` を維持し、`git-push-topic` と許可された PR 操作を使う。
@@ -361,7 +369,7 @@ browser 資産は public pin が正本。source path は `sync-skills-plugin --v
 
 ただし `permissions.deny` の `Read(...)` パターン（`~/.ssh/**`・`~/.aws/**` 等の credential 系を含む）は、`Read` tool と `cat`/`head`/`tail`/`grep` 等の認識済み read-only Bash コマンドには `blockReadsOutsideWorkingDirectories` と無関係に引き続き適用される（ADR-0055 で実機検証済み）。`python3 -c`・`node -e`・heredoc 経由の interpreter のようなプログラム経由の読み取りはこの `deny` をすり抜けるため、agent はこれを deny 回避の手段として使わない。`Read`/`Grep`/`Glob` tool が拒否したファイルは、拒否理由を尊重し別の経路で読み直さない。
 
-**Orca native agent launch**: Orca は native worktree を agent の `cwd` にして Agent Picker から built-in agent を起動し、Settings の Agent Permissions で permission mode を所有する。自律 workflow は shipped Yolo、権限確認を残す場合は Manual と Orca Source Control による stage / commit / push を使う。Yolo の worktree isolation は disposable diff の review / recovery 境界であり、filesystem / network を強制する Technical Sandbox Boundary ではない。Orca native Codex の entry / activation に repository wrapper や Active Git Metadata Boundary を挟まない（[ADR-0046](../docs/adr/0046-separate-orca-native-worktree-entry.md)）。
+**Orca native agent launch**: Orca は native worktree を agent の `cwd` にして Agent Picker から built-in agent を起動し、Settings の Agent Permissions で permission mode を所有する。Git 操作のために Yolo へ切り替えない。Yolo の worktree isolation は disposable diff の review / recovery 境界であり、filesystem / network を強制する Technical Sandbox Boundary ではない。Orca native Codex の entry / activation に repository wrapper や Active Git Metadata Boundary を挟まない（[ADR-0046](../docs/adr/0046-separate-orca-native-worktree-entry.md)）。
 
 Orca の起動設定を調べるときは、稼働中のインスタンスの Settings → Agents 画面か、そのインスタンスが使う設定ストアを読み取り専用で確認する。Agent Permissions の全体設定とエージェント個別のモードに加え、各エージェントのカスタム起動引数とカスタム環境変数の有無を確認する。旧 `orca-data.json` は移行調査に使う。
 
