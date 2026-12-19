@@ -122,6 +122,7 @@ Codex で実装に着手するときだけ、コミット・検証・公開の�
 - **変更・全 Bats** は上の手順で task worktree を照合し、全 Bats に使う前節の保護付き入口から最初の Nix 評価に進めるか確認する。Nix のストア情報を読めることと、評価の成功は別に記録する。
 - **PR 操作** は依頼に必要な GitHub 操作と認証の可否を確認する。**配備** は `chezmoi source-path` が指す live source に到達でき、受入済みの変更を取り込めることを [編集・配備ルール](../docs/architecture.md#architecture) で確かめる。**Agent Picker の受入** は実際に起動するホストで Orca ランタイムに到達できることを確認する。
 - このセッションで実行できない工程はホストの通常ターミナルに引き継ぐ。対象の物理 root・ブランチ・HEAD、完了済みの工程とログ、再開を妨げたエラーを記録し、最初の未完了工程を再開するコマンドを一つ添える。残りが全 Bats なら、例えば Linux では `cd <確認済みの物理root> && python3 scripts/verify-ai-tools.py "$PWD" --shell default --no-codex-build -- lefthook run test` で再開する。
+- **dotfiles** の初回公開・Review Round・明示依頼後のマージと配備を Orca の Codex から同じホストの通常ターミナルに引き継ぐ場合は、[実機引き継ぎの起動手順](../docs/conventions.md#実機引き継ぎの起動手順)に従い、配備元の受入済み `main` にある `scripts/orca-handoff.py` を使う。
 
 ローカル変更につながる診断・実装を Orca の Git task worktree で監督する場合は、着手前に後述の「Orca worktree の準備確認」を行い、照合成功まで worker の診断・編集を待たせます。
 

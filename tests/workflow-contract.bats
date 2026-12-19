@@ -49,6 +49,8 @@ setup() {
   grep -Fq '通常配備では live source' "$architecture"
   grep -Fq '別経路である' "$architecture"
 
+  grep -Fq '](../docs/conventions.md#実機引き継ぎの起動手順)' "$RUNTIME"
+  grep -Fxq '## 実機引き継ぎの起動手順' "$conventions"
   grep -Fq 'realpath -e --' "$conventions"
   grep -Fq '各例は全体を `( ... )` の subshell' "$conventions"
   grep -Fq 'git -C "$source" ls-files -v' "$conventions"
