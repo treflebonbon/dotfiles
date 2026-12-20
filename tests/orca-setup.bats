@@ -94,6 +94,26 @@ assert tomllib.loads(Path(".codex/config.toml").read_text()) == expected' "$stor
   grep -Fqx "sandbox_workspace_write = { writable_roots = [\"$store_root\",\"/existing\"], network_access = false }" .codex/config.toml
 }
 
+@test "Orca setup はインラインテーブルやドットキーの Auto 設定に書き込み先を追加する" {
+  make_dedicated_store
+  mkdir .codex
+  for rule in 'sandbox_workspace_write = { network_access = false }' \
+    'sandbox_workspace_write.network_access = false'; do
+    printf '%s\n' "$rule" >.codex/config.toml
+    run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+    assert_success
+    python3 -I -c 'import sys, tomllib
+with open(".codex/config.toml", "rb") as config:
+    assert tomllib.load(config)["sandbox_workspace_write"] == {
+        "network_access": False, "writable_roots": [sys.argv[1]]
+    }' "$store_root"
+    cp .codex/config.toml expected
+    run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+    assert_success
+    cmp expected .codex/config.toml
+  done
+}
+
 @test "Orca setup は Auto の書き込み先を安全に更新できなければ設定を保持して停止する" {
   make_dedicated_store
   mkdir .codex

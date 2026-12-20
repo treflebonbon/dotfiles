@@ -55,13 +55,17 @@ def updated_config(original, store):
 
     settings[KEY] = store
     # shortcut: 通常のテーブルと1行の文字列を扱う。別形式が必要になったら TOML 編集ライブラリを使う。
+    return matching_config(candidates, expected, "NIX_REMOTE の行だけを安全に変更できません。")
+
+
+def matching_config(candidates, expected, error):
     for candidate in candidates:
         try:
             if tomllib.loads(candidate) == expected:
                 return candidate
         except tomllib.TOMLDecodeError:
             continue
-    raise ValueError("NIX_REMOTE の行だけを安全に変更できません。")
+    raise ValueError(error)
 
 
 def read_config(path):
@@ -126,21 +130,28 @@ def with_store_permission(original, root):
     roots = sandbox.get("writable_roots", [])
     if not isinstance(roots, list) or not all(isinstance(item, str) for item in roots):
         raise ValueError("writable_roots がパスの配列ではありません。")
+    candidates = []
     if "writable_roots" not in sandbox:
-        updated = re.sub(
-            r"(?m)^[ \t]*\[[ \t]*sandbox_workspace_write[ \t]*\][ \t]*(?:#[^\r\n]*)?(?=\r?$)",
-            lambda m: m[0] + newline + f"writable_roots = [{path}]", updated, count=1,
-        )
+        assignment = f"writable_roots = [{path}]"
+        key = r"""(?:sandbox_workspace_write|"sandbox_workspace_write"|'sandbox_workspace_write')"""
+        header = rf"(?m)^[ \t]*\[[ \t]*{key}[ \t]*\][ \t]*(?:#[^\r\n]*)?(?=\r?$)"
+        for match in re.finditer(header, updated):
+            end = match.end()
+            candidates.append(updated[:end] + newline + assignment + updated[end:])
+        for match in re.finditer(rf"(?m)^[ \t]*{key}[ \t]*=[ \t]*\{{[ \t]*", updated):
+            end = match.end()
+            separator = ", " if sandbox else ""
+            candidates.append(updated[:end] + assignment + separator + updated[end:])
+        candidates.append(f"sandbox_workspace_write.{assignment}" + newline + updated)
         sandbox["writable_roots"] = [str(root)]
     elif str(root) not in roots:
-        updated = re.sub(
-            r"(?m)(?:^|[.{,])[ \t]*writable_roots[ \t]*=[ \t]*\[",
-            lambda m: m[0] + path + ("," if roots else ""), updated, count=1,
-        )
+        for match in re.finditer(r"(?m)(?:^|[.{,])[ \t]*writable_roots[ \t]*=[ \t]*\[", updated):
+            end = match.end()
+            candidates.append(updated[:end] + path + ("," if roots else "") + updated[end:])
         roots.insert(0, str(root))
-    if tomllib.loads(updated) != expected:
-        raise ValueError("専用ストアの書き込み許可だけを安全に追加できません。")
-    return updated
+    else:
+        candidates.append(updated)
+    return matching_config(candidates, expected, "専用ストアの書き込み許可だけを安全に追加できません。")
 
 
 def configure_nix_store():
