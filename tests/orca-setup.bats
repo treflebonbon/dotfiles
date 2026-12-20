@@ -38,6 +38,7 @@ path = sys.argv[1]
 with open(".codex/config.toml", "rb") as config:
     assert tomllib.load(config) == {
         "default_permissions": "orca-nix",
+        "sandbox_workspace_write": {"writable_roots": [path]},
         "permissions": {
             "dotfiles": {"filesystem": {":root": "deny", "~/.local/share/nix": "read"}},
             "orca-nix": {"extends": ":workspace", "filesystem": {path: {".": "write"}}},
@@ -48,6 +49,85 @@ with open(".codex/config.toml", "rb") as config:
   run env NIX_REMOTE="local?root=$store_root" bash -e -c "$SETUP_COMMAND"
   assert_success
   cmp expected .codex/config.toml
+}
+
+@test "Orca setup は既存の orca-nix に Auto 用の許可を一度だけ加え、他の設定を保つ" {
+  make_dedicated_store
+  mkdir .codex
+  cat >.codex/config.toml <<TOML
+default_permissions = "orca-nix"
+[shell_environment_policy.set]
+NIX_REMOTE = "local?root=$store_root"
+[permissions.orca-nix]
+extends = ":workspace"
+[permissions.orca-nix.filesystem."$store_root"]
+"." = "write"
+TOML
+  cp .codex/config.toml previous
+  for sandbox in '' $'[sandbox_workspace_write]\nnetwork_access = false' \
+    $'[sandbox_workspace_write]\nwritable_roots = []' \
+    $'[sandbox_workspace_write]\nwritable_roots = [\n  "/existing", # keep\n]'; do
+    cp previous .codex/config.toml
+    printf '%s\n' "$sandbox" >>.codex/config.toml
+    cp .codex/config.toml before
+    run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+    assert_success
+    python3 -I -c 'from pathlib import Path
+import sys, tomllib
+expected = tomllib.loads(Path("before").read_text())
+roots = expected.setdefault("sandbox_workspace_write", {}).setdefault("writable_roots", [])
+roots.insert(0, sys.argv[1])
+assert tomllib.loads(Path(".codex/config.toml").read_text()) == expected' "$store_root"
+    cp .codex/config.toml expected
+    run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+    assert_success
+    cmp expected .codex/config.toml
+  done
+}
+
+@test "Orca setup はインラインの Auto 設定でも既存の書き込み先を保持する" {
+  make_dedicated_store
+  mkdir .codex
+  printf '%s\n' 'sandbox_workspace_write = { writable_roots = ["/existing"], network_access = false }' >.codex/config.toml
+  run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+  assert_success
+  grep -Fqx "sandbox_workspace_write = { writable_roots = [\"$store_root\",\"/existing\"], network_access = false }" .codex/config.toml
+}
+
+@test "Orca setup はインラインテーブルやドットキーの Auto 設定に書き込み先を追加する" {
+  make_dedicated_store
+  mkdir .codex
+  for rule in 'sandbox_workspace_write = { network_access = false }' \
+    'sandbox_workspace_write.network_access = false'; do
+    printf '%s\n' "$rule" >.codex/config.toml
+    run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+    assert_success
+    python3 -I -c 'import sys, tomllib
+with open(".codex/config.toml", "rb") as config:
+    assert tomllib.load(config)["sandbox_workspace_write"] == {
+        "network_access": False, "writable_roots": [sys.argv[1]]
+    }' "$store_root"
+    cp .codex/config.toml expected
+    run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+    assert_success
+    cmp expected .codex/config.toml
+  done
+}
+
+@test "Orca setup は Auto の書き込み先を安全に更新できなければ設定を保持して停止する" {
+  make_dedicated_store
+  mkdir .codex
+  for rule in 'sandbox_workspace_write = false' \
+    $'[sandbox_workspace_write]\nwritable_roots = "/existing"' \
+    'sandbox_workspace_write = { writable_roots = [false] }'; do
+    printf '%s\n' "$rule" >expected
+    cp expected .codex/config.toml
+    run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+    assert_failure
+    assert_output --partial "安全に更新できませんでした"
+    cmp expected .codex/config.toml
+    refute_log_contains "bun install"
+  done
 }
 
 @test "Orca setup は専用ストアの自動設定より worktree とホストの明示指定を優先する" {
@@ -67,6 +147,20 @@ with open(".codex/config.toml", "rb") as config:
   cmp expected-other .codex/config.toml
 }
 
+@test "Orca setup は別ストアへの切替で既存の許可を移さず、再選択で重複させない" {
+  make_dedicated_store
+  run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
+  assert_success
+  cp .codex/config.toml expected
+  run env NIX_REMOTE=/other bash -e -c "$SETUP_COMMAND"
+  assert_success
+  sed 's|^NIX_REMOTE = .*|NIX_REMOTE = "/other"|' expected >expected-other
+  cmp expected-other .codex/config.toml
+  run env NIX_REMOTE="local?root=$store_root" bash -e -c "$SETUP_COMMAND"
+  assert_success
+  cmp expected .codex/config.toml
+}
+
 @test "Orca setup は利用者が選んだ権限プロファイルを上書きしない" {
   make_dedicated_store
   mkdir .codex
@@ -74,7 +168,7 @@ with open(".codex/config.toml", "rb") as config:
   run env -u NIX_REMOTE bash -e -c "$SETUP_COMMAND"
   assert_success
   grep -Fxq 'default_permissions = ":read-only"' .codex/config.toml
-  run grep -F 'orca-nix' .codex/config.toml
+  run grep -E 'orca-nix|sandbox_workspace_write' .codex/config.toml
   assert_failure 1
 }
 

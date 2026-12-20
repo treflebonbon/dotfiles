@@ -55,13 +55,17 @@ def updated_config(original, store):
 
     settings[KEY] = store
     # shortcut: 通常のテーブルと1行の文字列を扱う。別形式が必要になったら TOML 編集ライブラリを使う。
+    return matching_config(candidates, expected, "NIX_REMOTE の行だけを安全に変更できません。")
+
+
+def matching_config(candidates, expected, error):
     for candidate in candidates:
         try:
             if tomllib.loads(candidate) == expected:
                 return candidate
         except tomllib.TOMLDecodeError:
             continue
-    raise ValueError("NIX_REMOTE の行だけを安全に変更できません。")
+    raise ValueError(error)
 
 
 def read_config(path):
@@ -99,24 +103,55 @@ def with_store_permission(original, root):
         ) or (base == root and scoped.get(".") != "write"):
             raise ValueError("専用ストアの既存の権限設定と衝突します。")
     profile = {"extends": ":workspace", "filesystem": {str(root): {".": "write"}}}
-    if "orca-nix" in profiles or "default_permissions" in expected:
-        if profiles.get("orca-nix") == profile and expected.get("default_permissions") == "orca-nix":
-            return original
-        raise ValueError("既存の orca-nix 設定と衝突します。")
-
-    expected["default_permissions"] = "orca-nix"
-    profiles["orca-nix"] = profile
     newline = "\r\n" if "\r\n" in original else "\n"
-    updated = 'default_permissions = "orca-nix"' + newline + original + newline + newline.join((
-        '[permissions.orca-nix]',
-        'extends = ":workspace"',
-        f'[permissions.orca-nix.filesystem.{json.dumps(str(root), ensure_ascii=False)}]',
-        '"." = "write"',
-        "",
-    ))
-    if tomllib.loads(updated) != expected:
-        raise ValueError("専用ストアの書き込み許可だけを安全に追加できません。")
-    return updated
+    updated = original
+    path = json.dumps(str(root), ensure_ascii=False)
+    if "orca-nix" in profiles or "default_permissions" in expected:
+        if profiles.get("orca-nix") != profile or expected.get("default_permissions") != "orca-nix":
+            raise ValueError("既存の orca-nix 設定と衝突します。")
+    else:
+        expected["default_permissions"] = "orca-nix"
+        profiles["orca-nix"] = profile
+        updated = 'default_permissions = "orca-nix"' + newline + original + newline + newline.join((
+            '[permissions.orca-nix]',
+            'extends = ":workspace"',
+            f'[permissions.orca-nix.filesystem.{path}]',
+            '"." = "write"',
+            "",
+        ))
+
+    # Orca Auto が workspace-write を明示すると、名前付きプロファイルは選択されない。
+    sandbox = expected.get("sandbox_workspace_write")
+    if sandbox is None:
+        updated += newline + "[sandbox_workspace_write]" + newline
+        sandbox = expected["sandbox_workspace_write"] = {}
+    if not isinstance(sandbox, dict):
+        raise ValueError("sandbox_workspace_write がテーブルではありません。")
+    roots = sandbox.get("writable_roots", [])
+    if not isinstance(roots, list) or not all(isinstance(item, str) for item in roots):
+        raise ValueError("writable_roots がパスの配列ではありません。")
+    candidates = []
+    if "writable_roots" not in sandbox:
+        assignment = f"writable_roots = [{path}]"
+        key = r"""(?:sandbox_workspace_write|"sandbox_workspace_write"|'sandbox_workspace_write')"""
+        header = rf"(?m)^[ \t]*\[[ \t]*{key}[ \t]*\][ \t]*(?:#[^\r\n]*)?(?=\r?$)"
+        for match in re.finditer(header, updated):
+            end = match.end()
+            candidates.append(updated[:end] + newline + assignment + updated[end:])
+        for match in re.finditer(rf"(?m)^[ \t]*{key}[ \t]*=[ \t]*\{{[ \t]*", updated):
+            end = match.end()
+            separator = ", " if sandbox else ""
+            candidates.append(updated[:end] + assignment + separator + updated[end:])
+        candidates.append(f"sandbox_workspace_write.{assignment}" + newline + updated)
+        sandbox["writable_roots"] = [str(root)]
+    elif str(root) not in roots:
+        for match in re.finditer(r"(?m)(?:^|[.{,])[ \t]*writable_roots[ \t]*=[ \t]*\[", updated):
+            end = match.end()
+            candidates.append(updated[:end] + path + ("," if roots else "") + updated[end:])
+        roots.insert(0, str(root))
+    else:
+        candidates.append(updated)
+    return matching_config(candidates, expected, "専用ストアの書き込み許可だけを安全に追加できません。")
 
 
 def configure_nix_store():
