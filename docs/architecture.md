@@ -68,9 +68,9 @@ chezmoi status
 
 ### `MM .claude/settings.json`
 
-[Claude 設定テンプレート](../private_dot_claude/settings.json.tmpl) は、イベントごとに管理設定の末尾へ実機の Orca ステータス hook を引き継ぐ。対象は `ORCA_HOOK` と `.orca/agent-hooks/claude-hook.sh` を使う条件付きコマンドが1件だけのグループ。JSON の内容が一致すれば元のバイト列を返すため、Orca の登録・解除やキー順・整形の変化だけでは差分が出ない。
+[Claude 設定テンプレート](../private_dot_claude/settings.json.tmpl) は、イベントごとに管理設定の末尾へ実機の Orca ステータス hook を引き継ぐ。実機の各イベントの末尾1グループを `mustToJson` で正規化し、SHA-256 が[イベント別の許可リスト](../.chezmoitemplates/claude-orca-hooks.json)と一致した場合だけ保持する。JSON の内容が一致すれば元のバイト列を返すため、Orca の登録・解除やキー順・整形の変化だけでは差分が出ない。
 
-差分が出たら通常ファイルであることを確認し、`chezmoi verify` で権限を含む配備状態を調べる。`settings-diff.sh` は比較対象を同じテンプレートへ標準入力で渡し、JSON の内容だけを比較する。Orca の登録形式が変わった場合は、差分を確認するまで上書きを保留する。
+差分が出たら通常ファイルであることを確認し、`chezmoi verify` で権限を含む配備状態を調べる。`settings-diff.sh` は比較対象を同じテンプレートへ標準入力で渡し、JSON の内容だけを比較する。Orca の更新で差分が出たら配備を保留する。登録元とグループ全体（コマンド、matcher、timeout など）を確認し、Orca の変更と確認できたイベントだけ許可リストを更新する。実機のコマンドはリポジトリに保存しない。
 
 ```bash
 settings="$HOME/.claude/settings.json"
@@ -86,7 +86,7 @@ fi
 ```
 
 - 両方が `0` なら再配備は不要。
-- 配備状態が非ゼロで JSON 比較が `0` でも、権限差分は残り得る。`chezmoi diff "$settings" | grep -E '^(old|new) mode [0-7]{6}$'` で権限の変更行だけを確認する。`old mode 100666`（実機）と `new mode 100644`（配備予定）なら権限の修正が必要。出力が空でも一致とは断定せず、種類・権限が一致し、整形・キー順・Orca 管理の hook だけが違うと確認できた場合に限り、現状を維持する。
+- 配備状態が非ゼロで JSON 比較が `0` でも、権限差分は残り得る。`chezmoi diff "$settings" | grep -E '^(old|new) mode [0-7]{6}$'` で権限の変更行だけを確認する。`old mode 100666`（実機）と `new mode 100644`（配備予定）なら権限の修正が必要。権限差分が見つからなければ、ファイルの種類と `chezmoi verify` が失敗した原因を確認するまで配備を保留する。
 - JSON 比較が `1` なら実機だけの設定を保全し、内容と権限の両方を確認する。`2` は描画・読み込み・正規化の失敗。検査に失敗した場合や差分を説明できない場合は判定を保留する。
 
 差分には設定値が含まれ得る。共有するのは判定、権限、変更したキー名や hook のイベント別件数に限り、設定値やコマンド全文は載せない。

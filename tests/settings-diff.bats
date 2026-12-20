@@ -17,26 +17,38 @@ setup() {
 }
 
 @test "settings-diff ignores hooks that Orca registers" {
+  deploy_fixture
   jq --arg cmd "$ORCA" '.hooks.UserPromptSubmit += [{"hooks":[{"type":"command","command":$cmd,"timeout":5}]}]' "$LIVE" >"$LIVE.orca"
-  run "$PROJECT_ROOT/scripts/settings-diff.sh" "$LIVE.orca"
+  run "$src/scripts/settings-diff.sh" "$LIVE.orca"
   [ "$status" -eq 0 ]
 }
 
 @test "Orca に似た名前の別コマンドや混在するグループを隠さない" {
+  deploy_fixture
   jq --arg cmd "$ORCA" '.hooks.Stop += [
     {"hooks":[{"type":"command","command":"orca-notify"}]},
     {"hooks":[{"type":"command","command":$cmd,"timeout":5},{"type":"command","command":"echo extra"}]}
-  ]' "$LIVE" >"$LIVE.other"
-  run "$PROJECT_ROOT/scripts/settings-diff.sh" "$LIVE.other"
+  ] | .hooks.UserPromptSubmit = [{"hooks":[{"type":"command","command":($cmd + "; echo custom"),"timeout":5}]}]' "$LIVE" >"$LIVE.other"
+  run "$src/scripts/settings-diff.sh" "$LIVE.other"
   [ "$status" -eq 1 ]
+  [[ "$output" == *"echo custom"* ]]
   [[ "$output" == *"orca-notify"* && "$output" == *"echo extra"* ]]
 }
 
 deploy_fixture() {
-  local src="$BATS_TEST_TMPDIR/source"
+  src="$BATS_TEST_TMPDIR/source"
   mkdir -p "$src/private_dot_claude" "$src/private_dot_config/nix-devshell"
   cp "$PROJECT_ROOT/private_dot_claude/settings.json.tmpl" "$src/private_dot_claude/"
   cp "$PROJECT_ROOT/private_dot_config/nix-devshell/skills-plugin.json" "$src/private_dot_config/nix-devshell/"
+  mkdir -p "$src/scripts" "$src/.chezmoitemplates"
+  cp "$PROJECT_ROOT/scripts/settings-diff.sh" "$src/scripts/"
+  # 実機のコマンドを保存せず、テスト用の登録だけを許可する。
+  jq -n --arg cmd "$ORCA" '
+    {hooks:[{type:"command",command:$cmd,timeout:5}]} as $group
+    | {UserPromptSubmit:$group, Stop:($group | .hooks[0].async = true), PermissionRequest:($group + {matcher:"*"})}' |
+    chezmoi execute-template --with-stdin \
+      '{{ $known := dict }}{{ range $event, $group := mustFromJson .chezmoi.stdin }}{{ $_ := set $known $event (mustToJson $group | sha256sum) }}{{ end }}{{ mustToJson $known }}' \
+      >"$src/.chezmoitemplates/claude-orca-hooks.json"
   CM=(chezmoi --no-tty --source "$src" --destination "$HOME" --persistent-state "$BATS_TEST_TMPDIR/state")
   settings="$HOME/.claude/settings.json"
   "${CM[@]}" apply --parent-dirs "$settings"
@@ -62,7 +74,7 @@ deploy_fixture() {
     cmp "$file" "$settings"
   done
 
-  local source="$BATS_TEST_TMPDIR/source/private_dot_claude/settings.json.tmpl"
+  local source="$src/private_dot_claude/settings.json.tmpl"
   sed 's/"editorMode": "normal"/"editorMode": "vim"/' "$source" >"$source.next"
   mv "$source.next" "$source"
   run "${CM[@]}" verify "$settings"

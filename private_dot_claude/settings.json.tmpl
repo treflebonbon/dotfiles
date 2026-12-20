@@ -286,15 +286,13 @@
 {{- else -}}
   {{- $live := mustFromJson $raw -}}
   {{- $target := mustFromJson $base -}}
-  {{- /* Orca は各イベントの末尾に専用のグループを登録する。 */ -}}
+  {{- $known := mustFromJson (include ".chezmoitemplates/claude-orca-hooks.json") -}}
+  {{- /* イベントごとに末尾の1グループだけを照合し、追加のコマンドや matcher の変更は差分に残す。 */ -}}
   {{- range $event, $groups := get $live "hooks" | default dict -}}
-    {{- range $group := $groups -}}
-      {{- if eq (len $group.hooks) 1 -}}
-        {{- $hook := first $group.hooks -}}
-        {{- if and (eq $hook.type "command") (hasPrefix "if " $hook.command)
-                  (contains "ORCA_HOOK" $hook.command) (contains "/.orca/agent-hooks/claude-hook.sh\"" $hook.command) -}}
-          {{- $_ := set $target.hooks $event (append (get $target.hooks $event | default list) $group) -}}
-        {{- end -}}
+    {{- if and $groups (hasKey $known $event) -}}
+      {{- $group := mustLast $groups -}}
+      {{- if eq (mustToJson $group | sha256sum) (get $known $event) -}}
+        {{- $_ := set $target.hooks $event (append (get $target.hooks $event | default list) $group) -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}
