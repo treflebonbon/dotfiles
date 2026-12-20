@@ -181,6 +181,8 @@ Linux／WSL2 の dotfiles では、実行ホストに本人所有で mode `700` 
 
 初期化済みの専用ストアを選んだ場合、setup は `:workspace` を継承する `orca-nix` と `[sandbox_workspace_write].writable_roots` の両方に専用ストアだけを追加する。Orca Auto が `workspace-write` を明示すると、Codex は後者を使う。既存の書き込み先を保ち、通信や Git の書き込み許可は追加しない。別の `default_permissions` を選んだプロジェクトではどちらの許可も追加しない。
 
+専用ストアの情報取得に失敗し、DB のあるファイルシステムが読み取り専用なら、起動確認に新規セッションの案内が出る。設定変更前の会話を再開すると、Orca の再起動後も Codex が以前の権限を復元することがある。同じ worktree で新しい Codex チャットを開き、起動確認の結果を比べる。新規チャットでも失敗する場合は、worktree の信頼設定、専用ストアの書き込み許可、ホスト側のマウント状態を確認する。
+
 既存の dotfiles worktree ではルートで `python3 -I scripts/setup-orca-nix.py` を再実行できる。設定を安全に編集できない場合は更新前に停止する。別ストアへ切り替えても、手動設定と区別できない既存の許可は残る。専用ストアを使わなくなったら、`orca-nix` と `writable_roots` の両方を確認する。信頼済みの worktree で新しい Codex セッションを開始し、専用ストア利用時は `Nix ローカルストア 情報取得 成功` と `nix develop .#default --command true` の結果を確認する。[Orca の環境変数](https://api.onorca.dev/docs/model/secrets-and-environment) · [Orca の setup](https://api.onorca.dev/docs/model/orca-yaml)
 
 `dotfiles` は workspace 外の既定拒否と通信 allowlist を適用する。`dotfiles` は `~/.config/gh/hosts.yml` と管理対象 Codex home の認証ファイルの明示拒否も引き継ぐ。
