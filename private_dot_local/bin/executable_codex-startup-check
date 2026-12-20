@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import unquote_to_bytes
 
 
 def check(command):
@@ -43,6 +44,20 @@ def git_write_access():
     return "権限あり" if all(os.access(p, os.W_OK | os.X_OK) for p in paths) else "不可"
 
 
+def dedicated_db_read_only(store):
+    location, _, query = store.partition("?")
+    if location not in ("local", "local://") or "&" in query or "#" in query:
+        return False
+    key, _, value = os.fsencode(query).partition(b"=")
+    try:
+        root = Path.home().resolve() / ".local/share/nix/codex-dotfiles"
+        if unquote_to_bytes(key) != b"root" or Path(os.fsdecode(unquote_to_bytes(value))) != root:
+            return False
+        return bool(os.statvfs(root / "nix/var/nix/db").f_flag & os.ST_RDONLY)
+    except (OSError, RuntimeError):
+        return False
+
+
 def check_tools():
     nix_store = os.environ.get("NIX_REMOTE", "")
     store_location = nix_store.partition("?")[0]
@@ -58,6 +73,11 @@ def check_tools():
     print(f"{store_name} 情報取得 {nix_message}")
     if local_store:
         print("Nix daemon 対象外（ローカルストアを使用）")
+        if not nix_ok and dedicated_db_read_only(store):
+            print(
+                "Nix 専用ストアの DB は読み取り専用です。設定変更前の会話を再開した場合は、"
+                "同じ worktree で新しい Codex セッションを開始してください。"
+            )
     else:
         print("Nix ローカルストア 未設定")
     access = git_write_access() if git_ok else "判定不能"
@@ -94,6 +114,7 @@ def session_start():
                 f"承認モード（{mode}）と Git 参照・Git 管理領域の書き込み・Nix 情報取得の結果、未確認の工程を"
                 "ユーザーに短く表示してから依頼を続ける。起動時の書き込み不可だけで、承認後の Git 操作も不可と判断しない。"
                 "Nix ローカルストアを指定していない場合は daemon の利用可否を表示する。"
+                "専用ストアが読み取り専用なら、出力された対処方法も伝える。"
                 "終了コードが非0でもすべての検査結果を読む。コマンドが起動しない場合は、そのエラーを伝える。"
             ),
         },
