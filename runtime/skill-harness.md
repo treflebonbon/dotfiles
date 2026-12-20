@@ -239,6 +239,20 @@ installが新規配備時にdeployed_files / deployed_file_hashesをlockへ追�
 
 最終的な `apm.lock.yaml` は、検証用の一時 pin を外した `apm.yml` から生成し、APM の出力形式を保つ。APM 0.35.0 では、この manifest でコミットを固定した依存だけに `resolved_ref` が付き、SHA は引用符なしで出力される。`~/.agents/skills` / `~/.claude/skills` は直接変更しない。lock を oxfmt で再整形すると、APM が配備時に書き戻して chezmoi との差分が残るため、`lefthook.yml` で整形対象から除外している。
 
+### `bin/` を持つ外部 skill の制約
+
+`tt-a1i/archify` の `archify` と `archify-pr` は `bin/` に CLI 本体を持つが、`apm install --frozen --target claude,codex --https` は `bin/` を `~/.claude/skills/` と `~/.agents/skills/` へ展開しない。APM 0.35.0 と 1.0.0 は、非対話の install では `--trust-bin` なしで native skill の `bin/` を除外する（`install/exec_gate.py` の `resolve_bin_skip`）。`allowExecutables` や `executables.allow` の承認では回避できない。このため SKILL.md が案内する `node bin/archify.mjs` は配備先では動かない。
+
+`--trust-bin` を付けると展開されるが、`apm audit --ci` の drift check が展開済みの `bin/` を orphaned と判定して失敗する。`apm audit` に同等のオプションは無く、回避できるのは drift 全体を止める `--no-drift` だけである。採用条件の audit を保つため、hook・lock 生成・検証手順へ `--trust-bin` は入れない。上流の報告は [microsoft/apm#7286](https://github.com/microsoft/apm/issues/7286)。
+
+CLI が必要なときは、APM が取得した実体を直接呼ぶ。
+
+```bash
+node ~/apm_modules/tt-a1i/archify/archify/bin/archify.mjs <command>
+```
+
+browser 検証には Chrome / Chromium が必要で、無ければ `ARCHIFY_CHROME` に実行ファイルを指定する。上流が audit の drift を直すか `bin/` の扱いを変えたら、この制約と手順を見直す。`bin/` を持つ依存が `archify` 系だけであることは、2026-12-20 の lock 比較（追加は2 dependency の ledger のみ）で確認した。
+
 ### APM の配備比較
 
 上記の生成・frozen no-rewrite・audit を通過した隔離 runtime で、validated source 内の手動 helper `scripts/verify-apm-deployment.mjs` を使う。`SOURCE_DIR` はその checkout、`BASE_LOCK` は更新前の accepted lock、`CANDIDATE_RUNTIME` は候補 lock と両 target の配備先を持つ directory とする。
