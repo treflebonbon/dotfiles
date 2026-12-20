@@ -143,15 +143,21 @@ SH
 @test "専用ストアの DB が読み取り専用で情報取得に失敗したときだけ新規セッションを案内する" {
   [ "$(uname -s)" = Linux ] || skip "Orca の専用ストアは Linux 用"
   local bin="$BATS_TEST_TMPDIR/bin" root="$HOME/.local/share/nix/codex-dotfiles"
-  mkdir -p "$bin" "$root/nix/var/nix/db"
+  mkdir -p "$bin" "$root"
   printf '#!/bin/sh\nexit 0\n' >"$bin/git"
   printf '#!/bin/sh\nexit "${NIX_STATUS:-1}"\n' >"$bin/nix"
   chmod +x "$bin/git" "$bin/nix"
   export PATH="$bin:$PATH" NIX_REMOTE="local?root=$root"
   local -a readonly_fs=(bwrap --unshare-user --ro-bind / / --dev /dev --proc /proc --)
 
+  run "${readonly_fs[@]}" python3 -I "$STARTUP_CHECK" --check
+  [ "$status" -eq 1 ]
+  [[ "$output" != *"新しい Codex セッション"* ]]
+  [[ "$output" == *"コミット・保護付き検証・GitHub 公開は未確認" ]]
+
+  mkdir -p "$root/nix/var/nix/db"
   local store
-  for store in "$NIX_REMOTE" "local://?root=${root//\//%2F}"; do
+  for store in "$NIX_REMOTE" "$NIX_REMOTE/" "local://?root=${root//\//%2F}"; do
     run "${readonly_fs[@]}" env NIX_REMOTE="$store" python3 -I "$STARTUP_CHECK" --check
     [ "$status" -eq 1 ]
     [[ "$output" == *"専用ストアの DB は読み取り専用"* ]]

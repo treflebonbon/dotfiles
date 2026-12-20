@@ -51,7 +51,7 @@ def dedicated_db_read_only(store):
     key, _, value = os.fsencode(query).partition(b"=")
     try:
         root = Path.home().resolve() / ".local/share/nix/codex-dotfiles"
-        if unquote_to_bytes(key) != b"root" or unquote_to_bytes(value) != os.fsencode(root):
+        if unquote_to_bytes(key) != b"root" or Path(os.fsdecode(unquote_to_bytes(value))) != root:
             return False
         return bool(os.statvfs(root / "nix/var/nix/db").f_flag & os.ST_RDONLY)
     except (OSError, RuntimeError):
