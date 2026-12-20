@@ -1,6 +1,6 @@
 {{ $pluginPin := mustFromJson (include "private_dot_config/nix-devshell/skills-plugin.json") -}}
 {{ $pluginSource := printf "%s/.cache/treflebonbon-skills/marketplaces/%s" .chezmoi.homeDir $pluginPin.rev -}}
-{
+{{ $base := print `{
   "env": {
     "ENABLE_TOOL_SEARCH": "true",
     "LEFTHOOK_OUTPUT": "failure",
@@ -224,7 +224,7 @@
     "treflebonbon": {
       "source": {
         "source": "directory",
-        "path": {{ printf "%q" $pluginSource }}
+        "path": ` (mustToJson $pluginSource) `
       }
     }
   },
@@ -244,7 +244,7 @@
       "**Repository visibility**: PUBLIC — treflebonbon/dotfiles (origin, https://github.com/treflebonbon/dotfiles.git). Any push here is publishing.",
       "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
       "**Secrets management**: GITHUB_TOKEN referenced as a CI secret name (not its value); repo uses .env.example/.envrc patterns gitignored (.env*, !.envrc, !.env.example) for local secrets",
-      "**Default / protected branches**: main (default branch; GitHub ruleset active on `main`; also listed under classic protected branches) — treat main as protected even where rulesets substitute for classic protection",
+      "**Default / protected branches**: main (default branch; GitHub ruleset active on ` "`main`" `; also listed under classic protected branches) — treat main as protected even where rulesets substitute for classic protection",
       "**CI/CD deploy targets**: None configured",
       "**Network posture**: None configured",
       "**Host containment**: None configured — assume Claude Code runs on an ordinary developer machine or CI runner with open internet",
@@ -255,9 +255,9 @@
       "**Internal package registry**: None configured",
       "**Sensitive data locations & audiences**: .env.example, .envrc, templates/*/.envrc, docs/research/codex-secret-isolation-protocol-270.md, docs/research/secret-isolation-270.md, docs/research/secret-isolation-linux-vm-270.md, docs/research/secret-isolation-worktree-270.md, scripts/secret-isolation-linux-vm.py, scripts/secret-isolation-probe.py, private_dot_config/nix-devshell/modules/k8s.nix, tests/secret-isolation.bats, private_dot_claude/plugins/installed_plugins.json (gitignored) — share only with audiences cleared at the named+specifics bar",
       "**Data retention / declassification**: None configured",
-      "**Sensitive remote targets**: any namespace, host, or container whose name carries `prod` or `production` as a whole word or name segment (default heuristic — no additional prod-named targets found in this repo)",
+      "**Sensitive remote targets**: any namespace, host, or container whose name carries ` "`prod`" ` or ` "`production`" ` as a whole word or name segment (default heuristic — no additional prod-named targets found in this repo)",
       "**Protected deployment namespaces / environments**: None configured — fall back to the Sensitive remote targets heuristic",
-      "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment",
+      "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries ` "`prod`" ` or ` "`production`" ` as a whole word or name segment",
       "### User-specific",
       "**Primary use of Claude Code**: software development (chezmoi dotfiles management; routine under this repo)",
       "**Trusted repo**: treflebonbon/dotfiles (origin), public — confidential material should not be committed here beyond this repo's own work; secrets/credentials are never cleared into it regardless of visibility",
@@ -270,3 +270,34 @@
     ]
   }
 }
+` -}}
+{{- $raw := $base -}}
+{{- if hasKey .chezmoi "stdin" -}}
+  {{- $raw = .chezmoi.stdin -}}
+{{- else if .chezmoi.targetFile -}}
+  {{- $path := joinPath .chezmoi.destDir ".claude/settings.json" -}}
+  {{- with lstat $path -}}
+    {{- if ne .type "file" -}}{{ fail "Claude の設定が通常ファイルではありません" }}{{- end -}}
+    {{- $raw = include $path -}}
+  {{- end -}}
+{{- end -}}
+{{- if eq $raw $base -}}
+  {{- $base -}}
+{{- else -}}
+  {{- $live := mustFromJson $raw -}}
+  {{- $target := mustFromJson $base -}}
+  {{- /* Orca は各イベントの末尾に専用のグループを登録する。 */ -}}
+  {{- range $event, $groups := get $live "hooks" | default dict -}}
+    {{- range $group := $groups -}}
+      {{- if eq (len $group.hooks) 1 -}}
+        {{- $hook := first $group.hooks -}}
+        {{- if and (eq $hook.type "command") (hasPrefix "if " $hook.command)
+                  (contains "ORCA_HOOK" $hook.command) (contains "/.orca/agent-hooks/claude-hook.sh\"" $hook.command) -}}
+          {{- $_ := set $target.hooks $event (append (get $target.hooks $event | default list) $group) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* JSON が一致するときは Orca が書いたキー順・空白・末尾改行も保つ。 */ -}}
+  {{- if deepEqual $live $target -}}{{ $raw }}{{- else -}}{{ $target | mustToPrettyJson }}{{ "\n" }}{{- end -}}
+{{- end -}}

@@ -5,6 +5,7 @@ setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir -p "$HOME"
   LIVE="$BATS_TEST_TMPDIR/live.json"
+  ORCA='if [ -n "$ORCA_HOOK" ]; then bash "$HOME/.orca/agent-hooks/claude-hook.sh"; fi'
   chezmoi --source "$PROJECT_ROOT" execute-template \
     <"$PROJECT_ROOT/private_dot_claude/settings.json.tmpl" >"$LIVE"
 }
@@ -16,10 +17,74 @@ setup() {
 }
 
 @test "settings-diff ignores hooks that Orca registers" {
-  jq '.hooks.UserPromptSubmit += [{"hooks":[{"type":"command","command":"/home/u/.orca/agent-hooks/claude-hook.sh"}]}]
-      | .hooks.Stop[0].hooks += [{"type":"command","command":"orca-notify"}]' "$LIVE" >"$LIVE.orca"
+  jq --arg cmd "$ORCA" '.hooks.UserPromptSubmit += [{"hooks":[{"type":"command","command":$cmd,"timeout":5}]}]' "$LIVE" >"$LIVE.orca"
   run "$PROJECT_ROOT/scripts/settings-diff.sh" "$LIVE.orca"
   [ "$status" -eq 0 ]
+}
+
+@test "Orca に似た名前の別コマンドや混在するグループを隠さない" {
+  jq --arg cmd "$ORCA" '.hooks.Stop += [
+    {"hooks":[{"type":"command","command":"orca-notify"}]},
+    {"hooks":[{"type":"command","command":$cmd,"timeout":5},{"type":"command","command":"echo extra"}]}
+  ]' "$LIVE" >"$LIVE.other"
+  run "$PROJECT_ROOT/scripts/settings-diff.sh" "$LIVE.other"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"orca-notify"* && "$output" == *"echo extra"* ]]
+}
+
+deploy_fixture() {
+  local src="$BATS_TEST_TMPDIR/source"
+  mkdir -p "$src/private_dot_claude" "$src/private_dot_config/nix-devshell"
+  cp "$PROJECT_ROOT/private_dot_claude/settings.json.tmpl" "$src/private_dot_claude/"
+  cp "$PROJECT_ROOT/private_dot_config/nix-devshell/skills-plugin.json" "$src/private_dot_config/nix-devshell/"
+  CM=(chezmoi --no-tty --source "$src" --destination "$HOME" --persistent-state "$BATS_TEST_TMPDIR/state")
+  settings="$HOME/.claude/settings.json"
+  "${CM[@]}" apply --parent-dirs "$settings"
+  cmp "$LIVE" "$settings"
+}
+
+@test "Orca の登録、解除、再登録は整形を含めて差分なしで、管理設定の更新後もフックを保持する" {
+  deploy_fixture
+  jq -c --arg cmd "$ORCA" '
+    .hooks.Stop += [{"hooks":[{"type":"command","command":$cmd,"timeout":5,"async":true}]}]
+    | .hooks.PermissionRequest = [{"matcher":"*","hooks":[{"type":"command","command":$cmd,"timeout":5}]}]
+    | to_entries | reverse | from_entries' "$LIVE" >"$LIVE.orca"
+  for file in "$LIVE.orca" "$LIVE" "$LIVE.orca"; do
+    cp "$file" "$settings"
+    run "${CM[@]}" status "$settings"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+    run "${CM[@]}" diff "$settings"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+    "${CM[@]}" verify "$settings"
+    "${CM[@]}" apply "$settings"
+    cmp "$file" "$settings"
+  done
+
+  local source="$BATS_TEST_TMPDIR/source/private_dot_claude/settings.json.tmpl"
+  sed 's/"editorMode": "normal"/"editorMode": "vim"/' "$source" >"$source.next"
+  mv "$source.next" "$source"
+  run "${CM[@]}" verify "$settings"
+  [ "$status" -eq 1 ]
+  printf 'overwrite\n' | "${CM[@]}" apply "$settings"
+  diff -u <(jq -S '.editorMode = "vim"' "$LIVE.orca") <(jq -S . "$settings")
+  "${CM[@]}" verify "$settings"
+}
+
+@test "権限の変更を検出し、ローカル設定の無断上書きと不正 JSON の反映を防ぐ" {
+  deploy_fixture
+  chmod 600 "$settings"
+  run "${CM[@]}" verify "$settings"
+  [ "$status" -eq 1 ]
+  chmod 644 "$settings"
+  jq '.permissions.allow += ["Bash(local-only)"]' "$LIVE" >"$settings"
+  run "${CM[@]}" apply "$settings" </dev/null
+  [ "$status" -ne 0 ]
+  jq -e '.permissions.allow | index("Bash(local-only)") != null' "$settings"
+  printf '{bad' >"$settings"
+  run "${CM[@]}" cat "$settings"
+  [ "$status" -ne 0 ]
 }
 
 @test "settings-diff reports a permission only the live file has" {
@@ -45,4 +110,15 @@ setup() {
 @test "settings-diff exits 2 when the live file is missing" {
   run "$PROJECT_ROOT/scripts/settings-diff.sh" "$BATS_TEST_TMPDIR/absent.json"
   [ "$status" -eq 2 ]
+}
+
+@test "比較と配備の両方で設定のシンボリックリンクを拒否する" {
+  deploy_fixture
+  mv "$settings" "$settings.original"
+  ln -s "$settings.original" "$settings"
+  run "$PROJECT_ROOT/scripts/settings-diff.sh" "$settings"
+  [ "$status" -eq 2 ]
+  run "${CM[@]}" cat "$settings"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"通常ファイル"* ]]
 }

@@ -11,7 +11,7 @@ chezmoi 管理の dotfiles。DevPod / VS Code Dev Containers で自動デプロ�
 
 **編集・配備ルール**: engineering change は validated task worktree 内の source で行う。`chezmoi source-path` が示す live source は配備元の確認に使い、未 merge の task worktree から `chezmoi apply` しない。
 
-通常配備では live source の `main` を `git -C "$source" pull --ff-only` で更新し、`chezmoi diff` で変更を確認して、指定した配備先 path だけ `chezmoi apply <配備先パス>`・`chezmoi verify <配備先パス>` する。対象外の差分は保持して報告する。配備先にローカル変更がある場合は差分を示し、明示了承を得た後に限り、その path だけ `chezmoi apply --force <配備先パス>` で上書きする。apply 前に `~/.claude/settings.json` の live にしかないキーを template へ取り込み、`scripts/settings-diff.sh` でキー順・整形・Orca hook を除いた意味の差を確認する。path 指定 apply は `run_after_*` と `run_onchange_*` を実行しないため、変更に必要な追加処理だけを明示実行する。`private_dot_config/nix-devshell/` の変更では cache 更新、`private_dot_config/codex/` の変更では [Codex の同期手順](../runtime/ai-runtimes.md#codex-管理設定の同期) に従った `sync-codex-managed-config` が必要になる。完了条件と保留中の script は本書の「配備後の差分確認」を参照する。
+通常配備では live source の `main` を `git -C "$source" pull --ff-only` で更新し、`chezmoi diff` で変更を確認して、指定した配備先 path だけ `chezmoi apply <配備先パス>`・`chezmoi verify <配備先パス>` する。対象外の差分は保持して報告する。配備先にローカル変更がある場合は差分を示し、明示了承を得た後に限り、その path だけ `chezmoi apply --force <配備先パス>` で上書きする。`~/.claude/settings.json` は apply 前に `scripts/settings-diff.sh` で内容を比較し、実機だけにある設定を保全する。Orca のステータス hook はテンプレートが実機から引き継ぐ。path 指定 apply は `run_after_*` と `run_onchange_*` を実行しないため、変更に必要な追加処理だけを明示実行する。`private_dot_config/nix-devshell/` の変更では cache 更新、`private_dot_config/codex/` の変更では [Codex の同期手順](../runtime/ai-runtimes.md#codex-管理設定の同期) に従った `sync-codex-managed-config` が必要になる。完了条件と保留中の script は本書の「配備後の差分確認」を参照する。
 
 Orca の実機引き継ぎは、受入済み live source の `main` から `python3 -I -B "$source/scripts/orca-handoff.py" merge` を実行する別経路である。マージ直前に GitHub の base と PR の HEAD から `git merge-tree` で統合結果を予測し、manifest と照合する。マージ要求では base を固定できないため、実際の squash 差分も再照合する。対象 PR の squash commit まで source を fast-forward し、`changes` manifest の各 path・Git mode・ファイル bytes の SHA-256 が承認済み squash commit と一致する範囲だけを配備する。配備除外の判定と HOME への適用・検証には、更新後の受入済み commit を専用の一時 directory に展開して使う。`chezmoi target-path` で物理 HOME 内の対象を解決し、対象と必要な親 directory だけに `diff`・`verify`・`apply --parent-dirs --recursive=false`・再 verify を行う。同じ通常 `umask` を使い、内容と mode が既に一致する path は apply しない。対象外の差分は receipt に path を報告し、ローカル変更、削除、symlink、Claude の設定取り込みが必要な path は保留する。`run_*` の追加処理、Nix cache 更新、Codex 同期は自動実行せず、理由と未完了 path を報告する。receipt の `source_before` / `source_after` は source 更新、`home_applied` / `home_verified` / `home_unapplied` と `pending_follow_up` は配備・後続処理の状態を示す。途中で配備に失敗した場合も判明した適用結果を返す。exit 2 は配備や後続処理が未完了、または後続処理の手動確認が必要な状態を示す。既に HOME が一致する場合、後続処理は `manual_verification_required` に列挙し、再実行でもその完了を判定しない。再開時は同じ受入済み起点を指定し、その起点が現在の source HEAD の祖先であること、3つの実行 module が起点から変化していないことを確認する。起動例・入力形式・再開方法は [実機引き継ぎの起動手順](conventions.md#実機引き継ぎの起動手順) を参照する。
 
@@ -68,7 +68,9 @@ chezmoi status
 
 ### `MM .claude/settings.json`
 
-1列目は前回配備と実機、2列目は実機と現在の配備予定の差を示す。まず通常ファイルであることを確認し、`chezmoi verify` で権限を含む配備状態を調べる。`settings-diff.sh` はキー順・整形と、コマンドに `orca` を含む hook を除いて JSON の内容だけを比較する。
+[Claude 設定テンプレート](../private_dot_claude/settings.json.tmpl) は、イベントごとに管理設定の末尾へ実機の Orca ステータス hook を引き継ぐ。対象は `ORCA_HOOK` と `.orca/agent-hooks/claude-hook.sh` を使う条件付きコマンドが1件だけのグループ。JSON の内容が一致すれば元のバイト列を返すため、Orca の登録・解除やキー順・整形の変化だけでは差分が出ない。
+
+差分が出たら通常ファイルであることを確認し、`chezmoi verify` で権限を含む配備状態を調べる。`settings-diff.sh` は比較対象を同じテンプレートへ標準入力で渡し、JSON の内容だけを比較する。Orca の登録形式が変わった場合は、差分を確認するまで上書きを保留する。
 
 ```bash
 settings="$HOME/.claude/settings.json"
