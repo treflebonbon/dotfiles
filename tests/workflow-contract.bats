@@ -78,7 +78,7 @@ setup() {
 
 @test "phase boundaries defer to the upstream ask-matt order" {
   grep -Fq '`PHASE-BOUNDARIES.md` に従い、ここでは再掲しない' "$RUNTIME"
-  grep -Fq 'Continue → /clear → /handoff → Subagent → /compact' "$RUNTIME"
+  ! grep -Fq 'Continue → /clear → /handoff → Subagent → /compact' "$RUNTIME"
   grep -Fq 'Continue → /clear → /handoff → Subagent → /compact' "$PROJECT_ROOT/GLOSSARY.md"
 }
 
@@ -99,7 +99,7 @@ setup() {
   grep -Fq 'draft PR' "$RUNTIME"
   grep -Fq 'ready 化' "$RUNTIME"
   grep -Fq '上流の reset 指示と、「現行の上書き」の cleanup 条件を満たさない worktree 削除は、破壊操作の承認ではない' "$RUNTIME"
-  grep -Fq 'merge 済みで clean（未コミット変更・未 push の commit なし）と確かめた worktree に限り' "$RUNTIME"
+  grep -Fq 'merge 済み（HEAD が integration branch の祖先）で未コミット変更がないと確かめた worktree に限り' "$RUNTIME"
   grep -Fq '`git-push-topic`' "$RUNTIME"
   grep -Fq 'gh pr create --base' "$RUNTIME"
   [ -f "$PROJECT_ROOT/GLOSSARY.md" ]

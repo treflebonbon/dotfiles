@@ -65,7 +65,7 @@ When a choice or clarification is genuinely the user's to make, ask it with the 
 
 独自実装を検討するとき、新しい認証方式・常駐サービス・永続状態・外部依存の導入を提案するとき、設計の前提が崩れたとき、完了後に改善を提案するときは、`~/runtime/skill-harness.md` の「実装範囲の判断」に従う。
 
-<avoid_overengineering> Solve the current task with the minimum complexity. Keep changes to what was asked and to what an invoked skill's own steps require (for example `to-tickets` prefactor tickets and `code-review` fixes). Design for today's requirements: add an abstraction only when it has more than one use, add a compatibility shim only when asked, validate at system boundaries and trust internal code, and comment only where the logic isn't self-evident. </avoid_overengineering>
+<avoid_overengineering> Solve the current task with the minimum complexity. Keep changes to what was asked and to what an invoked skill's own steps require (for example `to-tickets` prefactor tickets and `code-review` fixes). Reuse existing abstractions, design for today's requirements, add a compatibility shim only when asked, validate at system boundaries and trust internal code, and comment only where the logic isn't self-evident. </avoid_overengineering>
 
 ## Visualization
 
@@ -88,14 +88,14 @@ Google Cloud の自動調査は `gcloud-inspect`、Cloudflare は通常の `cf` 
 ## Matt Pocock workflow contract
 
 - `grilling` の形式、cross-skill 呼出し、phase boundary の選択、`prototype` の手順は上流 skill（`/ask-matt` と `PHASE-BOUNDARIES.md` を含む）が正本。ここでは再掲しない。
-- `implement-spec` は仕様全体を一つの Integration Branch に集約し、GitHub では draft から ready 化する Integration Branch／PR で公開する。draft 作成・ready 化と、reset／worktree 削除の安全境界（条件を満たす implementer worktree の削除を含む）は `~/runtime/skill-harness.md` を読む。
-- model-invoked discipline は current repository の実装契約内で動く。外部書込みは親 Contract または明示的に起動した user-invoked skill の範囲に限り、機密情報・credential・CI secret を読み出し、出力、commit、無断変更しない。権限拡大や permission bypass は推測せず、runtime profile に従い必要ならユーザーへ戻す。 `prototype` が implementation issue へ throwaway branch の pointer を記録することは親 Contract に含まれる。
+- `implement-spec` は仕様全体を一つの Integration Branch に集約し、tracker が PR で close する場合は Integration Branch／PR（draft → ready）で公開する。draft 作成・ready 化と、reset／worktree 削除の安全境界（条件を満たす implementer worktree の削除を含む）は `~/runtime/skill-harness.md` を読む。
+- model-invoked discipline は current repository の実装契約内で動く。外部書込みは親 Contract または明示的に起動した user-invoked skill の範囲に限り、機密情報・credential・CI secret を読み出し、出力、commit、無断変更しない。権限拡大や permission bypass は推測せず、runtime profile に従い必要ならユーザーへ戻す。`prototype` が implementation issue へ throwaway branch の pointer を記録することは親 Contract に含まれる。
 
 自律実行範囲、PR 公開手順、各 skill のローカル上書きは `~/runtime/skill-harness.md` と関連 ADR を正本とする。特に次を守る:
 
 - Agent Skill の導入・更新・source 照合では `~/runtime/skill-harness.md` を読み、dotfiles 管理の固定版公開 plugin と APM 管理の第三者 skill を分ける。
 
-- `triage` は推薦根拠の read-only 検証（上流 step 3）を、step 2 の推薦前に実行できる。推薦後の回答待ちは維持する。内容確定後の定型 issue/label 書込みは、上流の Quick override と step 5 の確認を省略し、reopen/delete は確認する（GitHub app 経由の reopen を除く）。
+- `triage` は推薦根拠の read-only 検証（上流 step 3）を、step 2 の推薦前に実行できる。推薦後の回答待ちは維持する。内容確定後の定型 issue/label 書込みは、上流の Quick state override の確認を省略し、reopen/delete は確認する（GitHub app 経由の reopen を除く）。
 - Builder-Evaluator 内の `code-review` は既知の base（通常 `origin/main`）を使う。standalone で base が不明な場合は確認する。
 - `gh-address-comments` の review thread 操作は、上記 Destructive actions の Review Round（`gh-review-thread`）に従う。
 - `empirical-prompt-tuning` は `tool_uses` または `duration_ms` を取得できない round を strict convergence の判定に含めない。`qualitative plateau; quantitative convergence unverified` と報告して metadata を提供する runtime で再評価するか、明示的な `resource cutoff` として終了する。
