@@ -20,9 +20,9 @@ apply_gemini() {
     --override-data "{\"chezmoi\":{\"os\":\"linux\",\"kernel\":{\"osrelease\":\"${1:-6.6-microsoft-standard-WSL2}\"}}}" apply
 }
 
-@test "WSL では Orca のコマンド名と直接実行ルールの絶対パスだけを許可する" {
+@test "WSL では Orca のコマンド名と直接実行ルールの絶対パスを先頭に許可する" {
   apply_gemini 6.6-Microsoft-standard
-  jq -e --arg cli "$orca" '. == {permissions:{allow:["command(orca)", "command(\($cli))"]}}' "$settings"
+  jq -e --arg cli "$orca" '.permissions.allow[:2] == ["command(orca)", "command(\($cli))"]' "$settings"
   grep -Fxq 'trigger: always_on' "$rule"
   grep -Fq "$HOME/orca/workspaces/" "$rule"
   grep -Fq "$orca" "$rule"
@@ -45,9 +45,18 @@ apply_gemini() {
   echo '{"model":"test","permissions":{"allow":["command(git diff)","command(orca)"],"ask":["command(*)"],"deny":["command(sudo)"]}}' >"$settings"
   apply_gemini
   apply_gemini
-  jq -e --arg cli "$orca" '. == {model:"test",permissions:{
-    allow:["command(git diff)","command(orca)","command(\($cli))"],
-    ask:["command(*)"],deny:["command(sudo)"]}}' "$settings"
+  jq -e --arg cli "$orca" '.model == "test" and .permissions.ask == ["command(*)"] and .permissions.deny == ["command(sudo)"]
+    and .permissions.allow[:3] == ["command(git diff)","command(orca)","command(\($cli))"]
+    and (.permissions.allow | length == (unique | length))' "$settings"
+}
+
+@test "gh の読み取り専用サブコマンドだけを許可し、gh api は許可しない" {
+  apply_gemini 6.6-Microsoft-standard
+  jq -e '.permissions.allow as $a
+    | (["gh issue view","gh issue list","gh pr view","gh pr list","gh pr diff","gh pr checks","gh repo view","gh run view","gh run list","gh release view","gh release list","gh label list","gh search"]
+       | all(. as $c | $a | index("command(\($c))")))
+    and ($a | map(select(test("gh api"))) | length == 0)
+    and ($a | length == ($a | unique | length))' "$settings"
 }
 
 @test "不正な許可リストは上書きしない" {

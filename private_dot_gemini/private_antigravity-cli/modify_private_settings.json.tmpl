@@ -9,7 +9,13 @@ if not isinstance(allow, list) or not all(isinstance(rule, str) for rule in allo
     sys.exit("agy の permissions.allow は文字列の配列で指定してください。")
 
 orca = {{ joinPath .chezmoi.homeDir ".orca/cli/bin/orca" | toJson }}
-rules = ["command(orca)", f"command({orca})"]
+# gh api は -X POST 等で書き込め、gh auth status は --show-token でトークンを表示するため含めない
+gh_read = [
+    "issue view", "issue list", "pr view", "pr list", "pr diff", "pr checks",
+    "repo view", "run view", "run list", "release view", "release list",
+    "label list", "search",
+]
+rules = ["command(orca)", f"command({orca})"] + [f"command(gh {c})" for c in gh_read]
 missing = [rule for rule in rules if rule not in allow]
 if missing:
     allow.extend(missing)
