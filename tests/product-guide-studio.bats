@@ -1,8 +1,8 @@
 #!/usr/bin/env bats
 
-@test "pinned skills package exposes the Domain Modeling Studio TypeScript consumer assets" {
+@test "pinned skills package exposes the Product Guide studio TypeScript consumer assets" {
   local skills_root="$(cd "${TREFLEBONBON_SKILLS_LIB:?run tests in the pinned skills-plugin devShell}/../.." && pwd)"
-  local skill="$skills_root/skills/domain-modeling-studio"
+  local skill="$skills_root/skills/product-guide/studio"
   local file
 
   for file in \

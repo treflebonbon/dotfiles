@@ -16,11 +16,11 @@ let
 in
 buildNpmPackage {
   pname = "playwright-cli";
-  version = "0.1.26";
+  version = "0.1.27";
 
   src = ./playwright-cli-agent;
 
-  npmDepsHash = "sha256-NupWC/DyNv5J8v68PSeVYp4XMOAgOFZOXGS/B8rnzNg=";
+  npmDepsHash = "sha256-77Ph+Nk0cpxjeQmnZWnsg3QHtNmaylXjoC5isnyrr8c=";
   dontNpmBuild = true;
   PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
 

@@ -25,7 +25,7 @@
 
     llm-agents = {
       # Immutable installed AI toolset snapshot; modules/ai.nix enforces safety floors.
-      url = "github:numtide/llm-agents.nix/74eb504725e496cc94f6b8d9092ec09bda4a009e";
+      url = "github:numtide/llm-agents.nix/0514d242fe44cc40c30fc344e2084b05e8ec04fc";
     };
 
     # ADR-0094: Copilot 単体の切戻し先。共有 snapshot の更新から独立させる。
