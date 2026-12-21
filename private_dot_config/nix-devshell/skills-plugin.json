@@ -1,9 +1,9 @@
 {
   "owner": "treflebonbon",
   "repo": "skills",
-  "rev": "be872ecc4fc8e8b2def40865fde938c6d552a526",
-  "version": "0.4.6",
-  "nar_hash": "sha256-h4PBne5UQXnsckxFyTRMQujUl2wUWjaOE8SCLsKYTT0=",
-  "tree": "807c1fe3bc58860eb74ca63c2c9879b8a1485238",
-  "file_count": 554
+  "rev": "9628690e8b0623ab476a4a6f5ba66fbc61cb7d99",
+  "version": "0.5.0",
+  "nar_hash": "sha256-L2Zj+4YFlEf/AHUutm7Yh35WQfrQf0xBV9mjApzUUUI=",
+  "tree": "3d82938e460051a8aeb274004672843b673734da",
+  "file_count": 576
 }
