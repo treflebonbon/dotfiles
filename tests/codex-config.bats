@@ -13,7 +13,6 @@ setup_file() {
 }
 
 setup() {
-  export CODEX_ORCA="$PROJECT_ROOT/private_dot_local/bin/executable_codex-orca"
   export CODEX_CONTEXT="$PROJECT_ROOT/private_dot_local/bin/executable_codex-context"
   export CODEX_WORKTREE="$BATS_TEST_TMPDIR/runtime-bin/codex-worktree"
   export CODEX_MANAGED_CONFIG_SYNC="$PROJECT_ROOT/private_dot_local/bin/executable_sync-codex-managed-config"
@@ -131,7 +130,6 @@ install_codex_package_test_commands() {
   local bin="$1"
   mkdir -p "$bin"
   ln -s "$CODEX_CONTEXT" "$bin/codex-context"
-  ln -s "$CODEX_ORCA" "$bin/codex-orca"
   cp "$CODEX_WORKTREE" "$bin/codex-worktree"
   cp "$BATS_TEST_TMPDIR/runtime-bin/sync-skills-plugin" "$bin/sync-skills-plugin"
   ln -s "$PROJECT_ROOT/private_dot_local/bin/executable_devshell-env" "$bin/devshell-env"

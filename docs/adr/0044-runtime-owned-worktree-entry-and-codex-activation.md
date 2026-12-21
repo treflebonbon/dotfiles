@@ -71,6 +71,10 @@ raw adapter は devShell 内に含めた公開 `with-env` package を起動前�
 
 root dotenv の書込み、別名・下位・別 repo の秘密、home 保護対象は引き続き拒否する。agent 自身による対象 `.env` の読取りは許可するが、値を AI セッション全体へ自動注入しない。network と引数制限は維持する。実 Nix と実 sandbox による証拠は [#257 検証記録](../research/with-env-257.md)、正式入口と OS 制限は [利用方法](../../runtime/shell-environment.md#指定コマンドへの-dotenv-注入) を参照する。
 
+## 2026-12-22 amendment: `codex-orca` の廃止
+
+`codex-orca` の argv 転送契約（Decision と Boundaries の該当文、Verification Matrix の Orca compatibility 行）は、shim の廃止により無効になった（[ADR-0046](0046-separate-orca-native-worktree-entry.md)）。`codex-worktree` の契約は変わらない。
+
 ## Verification Matrix
 
 | Contract | Public seam |
