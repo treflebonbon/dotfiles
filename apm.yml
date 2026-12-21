@@ -37,7 +37,7 @@ dependencies:
     - tt-a1i/archify/archify-pr#fdca69ddb12499a0f1c9264f1857a8410bf3df49
     # mattpocock/skills 公式27-skill collection — 公式 full set を一括管理。
     # 検証済み default-branch revision を pin し、APM の lock / frozen install で同期する。
-    - mattpocock/skills#de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e
+    - mattpocock/skills#6634aff3416b6cd9cc6ac825ab68349096ff35eb
     # Effect-TS/skills
     - Effect-TS/skills/skills/effect-ts
     # stablyai/orca の skill（orca-cli・orchestration・orca-per-workspace-env・computer-use）は

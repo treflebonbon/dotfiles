@@ -101,7 +101,7 @@ EOF
   [ -n "$pin_line" ]
   ! grep -Eq 'mattpocock/skills#(@latest|main|v[0-9])' "$MANIFEST"
   [ "$(grep -Fc "resolved_commit: $revision" "$LOCK")" -eq 1 ]
-  grep -Fq 'content_hash: sha256:5fae64e58e0bbd215fc2de3c4f21927286fe655558e805ff9a66efebfc4c1169' "$LOCK"
+  grep -Fq 'content_hash: sha256:be3e63f710088c2095e46b6f269a663a49261992a5437030e74797661a808c52' "$LOCK"
   grep -Fq 'active_owner: mattpocock/skills' "$LOCK"
   ! grep -R -Eiq 'npx[[:space:]]+skills|enabledPlugins.*mattpocock|mattpocock.*enabledPlugins' \
     "$PROJECT_ROOT/private_dot_claude" "$PROJECT_ROOT/private_dot_config" 2>/dev/null

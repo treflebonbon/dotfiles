@@ -33,9 +33,9 @@
 
 ## 据え置きと候補
 
-- Matt Pocock の候補 `6634aff`（`de544d8` から18 commit）は採用しない。ADR-0042 の gate は、隔離 lock 生成・frozen・audit・検査を通過したが、続く全 Bats でこの隔離セッションの制約による失敗が27件あり、gate が成功で終わらなかった。同じ失敗群（AI 検証・canonical・Codex の `/tmp/codex` と network proxy）は更新前の `e243b8a` でも発生することを確認した。採用条件を満たすまで `de544d8` を維持する。通常の WSL2 端末で gate を再実行すれば判断できる。
+- Matt Pocock の候補 `6634aff`（`de544d8` から18 commit）は、後続の更新 PR で採用した。ADR-0042 の gate が成功で終わらなかった原因は、gate を検証用の実行境界の外で直接実行し、全 Bats の入れ子 bubblewrap（read-only FS）と Nix 専用ストアの制約に当たったことだった。`scripts/verify-ai-tools.py --shell default --no-codex-build -- tests/mattpocock-update-gate.sh …` の境界内で実行すると、同じ 6634aff で gate は PASS した（native lock 生成・frozen の SHA-256 不変・audit も確認）。native lock の再生成では non-Matt の浮動依存3件（empirical-prompt-tuning・shadcn・find-skills）の `resolved_commit` が動き、find-skills は配備された `SKILL.md` の hash も変わった（上流の変更）。これは別の更新単位なので採用せず、これら3件は受入済みの lock の記録を保持した。
   - 上流の主な変更: `setup-pre-commit`（misc）の削除、`wayfinder` の決定見出し・研究 ticket と grilling ticket の順序・fog 解消の指示、`implement` が code-review に「このセッションの全 commit」を渡す指示、`code-review` の 400 語上限の削除、`tdd` の mock drift、`teach` の URL 引用制限、`wizard` の `.env` 値消去の修正、`improve-codebase-architecture` が `codebase-design` を名前で参照、`setup-matt-pocock-skills` の symlink 指示の変更、`chief-of-staff` の `ea` への改名（in-progress）。
-  - ローカル上書きとの照合: 追加・削除・改名された配備対象 skill は無い（`setup-pre-commit` と `ea` は管理する27 skill の外）。`disable-model-invocation` の変更も無い。`implement` の「全 commit を review」は、本 repo の「Builder-Evaluator は既知の base（通常 `origin/main`）を使う」と範囲の指定方法が異なる。採用時に整合を確認する。
+  - ローカル上書きとの照合: 追加・削除・改名された配備対象 skill は無い（`setup-pre-commit` と `ea` は管理する27 skill の外）。`disable-model-invocation` の変更も無い。`implement` の「全 commit を review」は、本 repo の「Builder-Evaluator は既知の base（通常 `origin/main`）を使う」と範囲の指定方法が異なる。`code-review` の base は本 repo の指定（既知の base）が決めるため矛盾は無い。
 
 - 言語: Node.js 24.24.0、Python 3.14.10、Go 1.27.5、Rust 1.100.1、Elixir 1.20.5 / OTP 29.2、Perl 5.42.3 は言語用入力 `5845f98`・最新の nixos-unstable `23bf328` の双方で同一のため更新なし。Bun 1.5.0 は minor 更新で言語用入力に未収録のため候補として報告する。
 - llm-agents の APM 用 input（`959a6e3`）は APM 0.35.0 を選ぶ。最新の snapshot は APM 4.3.3 でメジャー更新のため見送る。
