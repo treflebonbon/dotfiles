@@ -7,8 +7,8 @@
 # Codex CLI plugin のランタイムファイル（chezmoi 管理外）
 .codex
 
-# 毎回実行する2件は status だけで除外し、diff と apply には残す。
-{{ if eq (get .chezmoi "command") "status" }}
+# 毎回実行する2件は差分確認から除外し、全体 apply では実行する。
+{{ if eq (get .chezmoi "command") "status" "diff" "verify" }}
 00-refresh-nix-devshell-cache.sh
 setup-gh.sh
 {{ end }}

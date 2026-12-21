@@ -2,7 +2,7 @@
 
 load 'test_helper'
 
-@test "status だけが毎回実行する2件を隠し、他の変更と全体 apply の動作は保つ" {
+@test "status・diff・verify は毎回実行する2件だけを除外し、全体 apply は両方を実行する" {
   local src="$BATS_TEST_TMPDIR/source" name
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir -p "$src" "$HOME"
@@ -20,13 +20,33 @@ load 'test_helper'
   assert_success
   assert_output ""
 
-  run "${cm[@]}" diff --include=scripts --use-builtin-diff --no-pager
+  run "${cm[@]}" diff --use-builtin-diff --no-pager
+  assert_success
+  assert_output ""
+  "${cm[@]}" verify
+
+  run "${cm[@]}" apply --dry-run --verbose --include=scripts
   assert_success
   assert_line "+++ b/00-refresh-nix-devshell-cache.sh"
   assert_line "+++ b/setup-gh.sh"
 
   echo updated >"$src/dot_sample"
+  run "${cm[@]}" verify
+  assert_failure 1
+  run "${cm[@]}" diff --use-builtin-diff --no-pager
+  assert_success
+  assert_line "+++ b/.sample"
+  echo original >"$src/dot_sample"
+
   echo '# changed' >>"$src/run_onchange_after_apm-install.sh"
+  run "${cm[@]}" verify
+  assert_failure 1
+  run "${cm[@]}" diff --include=scripts --use-builtin-diff --no-pager
+  assert_success
+  assert_line "+++ b/apm-install.sh"
+  refute_line "+++ b/00-refresh-nix-devshell-cache.sh"
+  refute_line "+++ b/setup-gh.sh"
+  echo updated >"$src/dot_sample"
   run "${cm[@]}" status
   assert_success
   assert_output $' M .sample\n R apm-install.sh'
