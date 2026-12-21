@@ -91,7 +91,7 @@ Google Cloud の自動調査は `gcloud-inspect`、Cloudflare は通常の `cf` 
 
 - `grilling` の形式、cross-skill 呼出し、phase boundary の選択、`prototype` の手順は上流 skill（`/ask-matt` と `PHASE-BOUNDARIES.md` を含む）が正本。ここでは再掲しない。
 - `implement-spec` は仕様全体を一つの Integration Branch／PR に集約する（PR は tracker が PR で close する場合か依頼がある場合だけ作る。draft → ready の順に公開する）。draft 作成・ready 化と、reset／worktree 削除の安全境界（条件を満たす implementer worktree の削除を含む）は `~/runtime/skill-harness.md` を読む。
-- `tdd` の seam 確認は、`implement` が ready-for-agent の ticket を入力とし、その受入条件が seam を一意に決める場合に限り省略する（ADR-0019 §4）。それ以外は確認する。詳細は `~/runtime/skill-harness.md` を読む。
+- `tdd` の seam 確認は、`implement` が ready-for-agent の ticket を入力とし、その ticket が `to-tickets` の産出物であるか受入条件を人が承認していて、受入条件が seam を一意に決める場合に限り省略する（ADR-0019 §4）。`triage` だけを経た ticket、raw issue、それ以外は確認する。詳細は `~/runtime/skill-harness.md` を読む。
 - model-invoked discipline は current repository の実装契約内で動く。外部書込みは親 Contract または明示的に起動した user-invoked skill の範囲に限り、機密情報・credential・CI secret を読み出し、出力、commit、無断変更しない。権限拡大や permission bypass は推測せず、runtime profile に従い必要ならユーザーへ戻す。`prototype` が implementation issue へ throwaway branch の pointer を記録することは親 Contract に含まれる。
 
 自律実行範囲、PR 公開手順、各 skill のローカル上書きは `~/runtime/skill-harness.md` と関連 ADR を正本とする。特に次を守る:

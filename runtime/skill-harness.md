@@ -43,7 +43,7 @@ _User-invoked_（明示起動のみ、orchestration 層。メインフロー1本
 外部 skill は APM 配布物を fork せず、repo の指示層で必要な差分だけを **ローカル skill 上書き**として定義する（[ADR-0023](../docs/adr/0023-resolve-external-skill-contracts-locally.md)）。現行の上書き:
 
 - `implement` は実装中に関連テストを実行し、変更内容に応じて実 CLI の動作を確認する。変更を commit して `code-review` を行い、必要な修正を commit した後、確定した HEAD で `lefthook run test` による全 Bats を実行する。文書のみの変更は [検証手順](../docs/conventions.md#テスト) の例外に従う。
-- `tdd` の seam 確認は、`implement` が ready-for-agent の ticket を入力とし、その受入条件からテストする公開境界（seam）が一意に導けるときに限り省略する。ticket の受入条件は `to-tickets` の quiz で人間が承認済みのため、導出した seam を合意済みとみなす（[ADR-0019](../docs/adr/0019-builder-evaluator-cross-issue-autonomy.md) §4）。ticket を経由しない直接起動、受入条件がない、または境界が曖昧な場合は上流の `tdd` どおりユーザーに確認する。ponytail は省略の根拠にならない（後述「人間待ちの維持」）。
+- `tdd` の seam 確認は、`implement` が ready-for-agent の ticket を入力とし、その ticket が `to-tickets` の産出物であるか、受入条件を人が承認していて、受入条件からテストする公開境界（seam）が一意に導けるときに限り省略する。ticket の受入条件は `to-tickets` の quiz で人間が承認済みのため、導出した seam を合意済みとみなす（[ADR-0019](../docs/adr/0019-builder-evaluator-cross-issue-autonomy.md) §4）。`triage` だけを経た ticket（受入条件を人が承認していないもの）、raw issue、ticket を経由しない直接起動、受入条件がない、または境界が曖昧な場合は上流の `tdd` どおりユーザーに確認する。ponytail は省略の根拠にならない（後述「人間待ちの維持」）。
 - `implement-spec` の cleanup は、上流 step 9 の implementer worktree 削除を、integration branch へ merge 済み（HEAD が integration branch の祖先）で未コミット変更がないと確かめた worktree に限り、`implement-spec` を承認した範囲で native 機構により行う。それ以外の worktree 削除は対象を明示して確認する。base がずれたときの reset は上流の指示に従わず、後述「Worktree ownership」の ff-only で扱う。
 - `ask-matt` は現在の依頼と合意済みの完了範囲から次の手順を選ぶ。別 repo への導入など、対象・利用希望が未確定の作業は任意と明示する。
 - `handoff` は作成前に [引継ぎ対象の照合](../docs/conventions.md#引継ぎ対象の照合) を実行し、root・branch・HEAD・PR の照合結果と記録先を文書へ含める。Issue がある場合は URL も記録する。不一致・未作成・照合不能を区別し、ユーザーが指定したローカルの検証対象を明記する。
