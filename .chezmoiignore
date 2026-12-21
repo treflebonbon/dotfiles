@@ -7,6 +7,12 @@
 # Codex CLI plugin のランタイムファイル（chezmoi 管理外）
 .codex
 
+# 毎回実行する2件は status だけで除外し、diff と apply には残す。
+{{ if eq (get .chezmoi "command") "status" }}
+00-refresh-nix-devshell-cache.sh
+setup-gh.sh
+{{ end }}
+
 # Orca CLI の自動許可と直接実行ルールは WSL の agy だけに配備する。
 {{- if not (and (eq .chezmoi.os "linux") (or
     (env "WSL_DISTRO_NAME")
