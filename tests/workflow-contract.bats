@@ -70,17 +70,16 @@ setup() {
   grep -Fq 'source_before' "$conventions"
 }
 
-@test "grilling uses frontier rounds and waits for human decisions" {
-  grep -Fq 'frontier round でまとめて提示し、各質問へ推奨を添え' "$RUNTIME"
-  grep -Fq '各 round の人間の回答を待ち' "$RUNTIME"
-  grep -Fq '未回答の decision を推測して先へ進まない' "$RUNTIME"
+@test "grilling defers to the upstream skill body and keeps the human-wait guard" {
+  grep -Fq '上流 `grilling` 本文に従い、ここでは再掲しない' "$RUNTIME"
+  grep -Fq 'fresh context の sub-agent が調べる' "$RUNTIME"
+  grep -Fq 'ponytail は skill の人間待ち' "$RUNTIME"
 }
 
-@test "phase boundaries use the official five-option order" {
-  grep -Fq 'Continue → /clear → /handoff → Subagent → /compact' "$RUNTIME"
-  grep -Fq '新しい harness / directory / repo / colleague へ portability が必要な場合だけ `/handoff`' "$RUNTIME"
-  grep -Fq '同じ harness / directory の relevant context を保ったまま要約する場合は `/compact`' "$RUNTIME"
-  grep -Fq 'smart zone（目安 ~150k tokens）に収まるなら `Continue`' "$RUNTIME"
+@test "phase boundaries defer to the upstream ask-matt order" {
+  grep -Fq '`PHASE-BOUNDARIES.md` に従い、ここでは再掲しない' "$RUNTIME"
+  run grep -Fq 'Continue → /clear → /handoff → Subagent → /compact' "$RUNTIME"
+  [ "$status" -eq 1 ]
   grep -Fq 'Continue → /clear → /handoff → Subagent → /compact' "$PROJECT_ROOT/GLOSSARY.md"
 }
 
@@ -91,31 +90,46 @@ setup() {
     grep -Fq '`pr`' "$instructions"
     grep -Fq '`retro`' "$instructions"
     grep -Fq 'Integration Branch／PR' "$instructions"
-    ! grep -Eq 'to-pr|batch-implement|harness-feedback' "$instructions"
+    run grep -Eq 'to-pr|batch-implement|harness-feedback' "$instructions"
+    [ "$status" -eq 1 ]
   done
   grep -Fq '用語集（`GLOSSARY.md`）や対象領域の ADR があれば、コード探索前に読む。無ければそのまま進む。' "$GLOBAL_CODEX"
-  ! grep -Fq 'docs/agents/domain.md' "$GLOBAL_CODEX"
+  run grep -Fq 'docs/agents/domain.md' "$GLOBAL_CODEX"
+  [ "$status" -eq 1 ]
   grep -Fq '`docs/agents/domain.md`' "$PROJECT_ROOT/AGENTS.md"
   grep -Fq '`GLOSSARY.md`' "$PROJECT_ROOT/CLAUDE.md"
   grep -Fq '一つの Integration Branch' "$RUNTIME"
   grep -Fq 'draft PR' "$RUNTIME"
   grep -Fq 'ready 化' "$RUNTIME"
-  grep -Fq '上流の reset／cleanup 指示は破壊操作の承認ではない' "$RUNTIME"
+  grep -Fq '上流の reset 指示と、「現行の上書き」の cleanup 条件を満たさない worktree 削除は、破壊操作の承認ではない' "$RUNTIME"
+  grep -Fq 'merge 済み（HEAD が integration branch の祖先）で未コミット変更がないと確かめた worktree に限り' "$RUNTIME"
   grep -Fq '`git-push-topic`' "$RUNTIME"
   grep -Fq 'gh pr create --base' "$RUNTIME"
   [ -f "$PROJECT_ROOT/GLOSSARY.md" ]
   [ ! -e "$PROJECT_ROOT/CONTEXT.md" ]
   grep -Fxq 'GLOSSARY.md' "$PROJECT_ROOT/.chezmoiignore"
   grep -Fq '**Integration Branch**' "$PROJECT_ROOT/GLOSSARY.md"
-  ! grep -Eq 'to-pr|batch-implement|harness-feedback' "$PROJECT_ROOT/runtime/ai-runtimes.md"
+  run grep -Eq 'to-pr|batch-implement|harness-feedback' "$PROJECT_ROOT/runtime/ai-runtimes.md"
+  [ "$status" -eq 1 ]
 }
 
 @test "local workflow overrides preserve triage, review base, and Review Round authority" {
   grep -Fq '`triage` は推薦根拠の read-only 検証' "$GLOBAL_CLAUDE"
   grep -Fq 'standalone で base が不明な場合は確認する' "$GLOBAL_CLAUDE"
-  grep -Fq '`gh-review-thread` に統一する' "$GLOBAL_CLAUDE"
-  grep -Fq '1つの Review Round' "$GLOBAL_CLAUDE"
+  grep -Fq 'authorize a Review Round' "$GLOBAL_CLAUDE"
+  grep -Fq 'use `gh-review-thread` rather than the GitHub plugin' "$GLOBAL_CLAUDE"
   grep -Fq '`git-push-topic`' "$GLOBAL_CLAUDE"
+
+  grep -Fq 'ticket の受入条件は `to-tickets` の quiz で人間が承認済み' "$RUNTIME"
+  grep -Fq 'ponytail は省略の根拠にならない' "$RUNTIME"
+  grep -Fq 'その ticket が `to-tickets` の産出物であるか、受入条件を人が承認していて' "$RUNTIME"
+  grep -Fq '`triage` だけを経た ticket（受入条件を人が承認していないもの）、raw issue' "$RUNTIME"
+  grep -Fq 'その ticket が `to-tickets` の産出物であるか受入条件を人が承認していて' "$GLOBAL_CLAUDE"
+  grep -Fq '`triage` だけを経た ticket、raw issue、それ以外は確認する' "$GLOBAL_CLAUDE"
+  grep -Fq 'produced by `to-tickets` or whose acceptance criteria a human approved' "$GLOBAL_CODEX"
+  grep -Fq 'a ticket that only went through `triage`, a raw issue, or anything else is confirmed' "$GLOBAL_CODEX"
+  run grep -Fq 'commit 済みの差分を対象にし' "$RUNTIME"
+  [ "$status" -eq 1 ]
 
   grep -Fq '`triage` は推薦根拠を得る read-only 検証' "$RUNTIME"
   grep -Fq 'standalone で fixed point が不明な場合だけ質問する' "$RUNTIME"
@@ -177,16 +191,12 @@ setup() {
   grep -Fq 'scratchpad' "$index"
 }
 
-@test "prototype contract is a self-contained HTML primary source" {
+@test "prototype procedure stays upstream; only the issue pointer is a local contract exception" {
   for instructions in "$GLOBAL_CLAUDE" "$RUNTIME"; do
-    grep -Fq 'single self-contained HTML' "$instructions"
-    grep -Fq 'build / server 不要' "$instructions"
-    grep -Fq 'pure logic' "$instructions"
-    grep -Fq 'free-play' "$instructions"
-    grep -Fq 'guided walkthroughs' "$instructions"
-    grep -Fq '全 state 表示' "$instructions"
-    grep -Fq 'primary source' "$instructions"
-    grep -Fq 'throwaway branch' "$instructions"
+    run grep -Fq 'single self-contained HTML' "$instructions"
+    [ "$status" -eq 1 ]
+    grep -Fq 'throwaway branch の pointer を記録することは' "$instructions"
+    grep -Fq '親 Contract に含まれる' "$instructions"
   done
 }
 
@@ -197,30 +207,35 @@ setup() {
 
   grep -Fq 'Matt Pocock skill の workflow / safety contract' "$GLOBAL_CODEX"
   grep -Fq '`~/runtime/skill-harness.md`' "$GLOBAL_CODEX"
-  ! grep -Fq '## Matt Pocock workflow contract' "$GLOBAL_CODEX"
-  ! grep -Fq 'model-invoked discipline' "$GLOBAL_CODEX"
-  ! grep -Fq 'single self-contained HTML' "$GLOBAL_CODEX"
+  run grep -Fq '## Matt Pocock workflow contract' "$GLOBAL_CODEX"
+  [ "$status" -eq 1 ]
+  run grep -Fq 'model-invoked discipline' "$GLOBAL_CODEX"
+  [ "$status" -eq 1 ]
+  run grep -Fq 'single self-contained HTML' "$GLOBAL_CODEX"
+  [ "$status" -eq 1 ]
 
   grep -Fq 'Matt Pocock workflow contract' "$GLOBAL_CLAUDE"
   grep -Fq '共有する workflow / safety contract は整合させる' "$PROJECT_ROOT/CLAUDE.md"
   grep -Fq '共有する workflow / safety contract は整合させる' "$PROJECT_ROOT/AGENTS.md"
   grep -Fq '**Instruction ownership**' "$RUNTIME"
   grep -Fq 'OpenCode / Zed / Cursor などのグローバル指示はこの dotfiles では管理しない' "$RUNTIME"
-  ! grep -Fq '`AGENTS.md` は Codex / OpenCode / Zed / Cursor' "$RUNTIME"
+  run grep -Fq '`AGENTS.md` は Codex / OpenCode / Zed / Cursor' "$RUNTIME"
+  [ "$status" -eq 1 ]
 }
 
-@test "managed workflow revision uses explicit invocation, round separators, and setup pointers" {
-  grep -Fq '複数質問の間を horizontal rule (`---`) で区切る' "$GLOBAL_CLAUDE"
-  grep -Fq 'cross-skill 呼出しは Skill tool と skill 名を明示する' "$GLOBAL_CLAUDE"
-  grep -Fq '別の user-invoked skill から自動実行せず' "$GLOBAL_CLAUDE"
+@test "managed workflow revision leaves upstream-owned semantics to the pinned skills" {
+  grep -Fq '上流 skill（`/ask-matt` と `PHASE-BOUNDARIES.md` を含む）が正本' "$GLOBAL_CLAUDE"
+  run grep -Fq 'horizontal rule' "$GLOBAL_CLAUDE"
+  [ "$status" -eq 1 ]
+  run grep -Fq 'horizontal rule' "$RUNTIME"
+  [ "$status" -eq 1 ]
+  run grep -Fq 'setup-matt-pocock-skills' "$GLOBAL_CLAUDE"
+  [ "$status" -eq 1 ]
 
   local revision
   revision="$(sed -nE 's@^[[:space:]]*-[[:space:]]+mattpocock/skills#([a-f0-9]{40})$@\1@p' "$PROJECT_ROOT/apm.yml")"
   [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
   grep -Fq "exact revision \`$revision\`" "$RUNTIME"
-  grep -Fq '複数質問の間を horizontal rule (`---`) で区切る' "$RUNTIME"
-  grep -Fq 'Skill tool と skill 名を明示する' "$RUNTIME"
-  grep -Fq '`setup-matt-pocock-skills` を自動実行せず' "$RUNTIME"
 }
 
 @test "AGENTS routes browser work by interaction surface" {
@@ -266,16 +281,21 @@ setup() {
   local root instructions
   for root in "$PROJECT_ROOT/AGENTS.md" "$PROJECT_ROOT/CLAUDE.md"; do
     grep -Fq 'home へは配備しない' "$root"
-    ! grep -Fq '## 設計→実装ワークフロー' "$root"
-    ! grep -Fq '## ブラウザ操作ツール' "$root"
-    ! grep -Fq '## Google Cloud / GitHub の調査' "$root"
-    ! grep -Fq '## Google Cloud / Cloudflare / GitHub の調査' "$root"
+    run grep -Fq '## 設計→実装ワークフロー' "$root"
+    [ "$status" -eq 1 ]
+    run grep -Fq '## ブラウザ操作ツール' "$root"
+    [ "$status" -eq 1 ]
+    run grep -Fq '## Google Cloud / GitHub の調査' "$root"
+    [ "$status" -eq 1 ]
+    run grep -Fq '## Google Cloud / Cloudflare / GitHub の調査' "$root"
+    [ "$status" -eq 1 ]
   done
   for instructions in "$GLOBAL_CLAUDE" "$GLOBAL_CODEX"; do
     grep -Fq '## 設計→実装ワークフロー' "$instructions"
     grep -Fq '## Google Cloud / Cloudflare / GitHub の調査' "$instructions"
     grep -Fq '`cloudflare-inspect`' "$instructions"
-    ! grep -Fq '`runtime/' "$instructions"
+    run grep -Fq '`runtime/' "$instructions"
+    [ "$status" -eq 1 ]
   done
   grep -Fq 'status: accepted' "$PROJECT_ROOT/docs/adr/0078-keep-repo-instructions-out-of-home.md"
 }
