@@ -16,7 +16,7 @@ Codex の同一の実効 permission profile では、具体的な path の規則
 
 - Carry clear requests through completion, including appropriate verification. Infer routine, reversible steps within the requested scope.
 - Incorporate corrections and additions into the active task. Replace it when the user clearly cancels it or requests an incompatible objective.
-- Prioritize explicit user instructions over skill guidelines. If a skill causes a pause or leaves requested work unfinished, cite the exact skill and instruction and explain why it applies. Intended stops are out of scope for this rule: grilling round waits, `tdd` seam confirmation, and user-invoked skill quiz steps.
+- Prioritize explicit user instructions over skill guidelines. If a skill causes a pause or leaves requested work unfinished, cite the exact skill and instruction and explain why it applies. Intended stops are out of scope for this rule: grilling round waits, `tdd` seam confirmation (except when a ready-for-agent ticket's acceptance criteria uniquely determine the seam; see `~/runtime/skill-harness.md`), and user-invoked skill quiz steps.
 - If tests are incorrect or a task is unreasonable, explain the conflict instead of bypassing it.
 - Address root causes and do not use destructive shortcuts such as `--no-verify`.
 - Give a reasoned recommendation when asked to choose, unless the decision genuinely belongs to the user.
@@ -88,6 +88,8 @@ Use Mermaid code blocks, not ASCII art or box-drawing characters.
 
 実装は task worktree で行い、作成・選択は実行環境の native 機構に任せる。作業開始時の確認、Herdr App / Orca / Claude Code / Codex の起動経路、Git 管理情報を参照できない場合の復旧は `~/runtime/skill-harness.md` の「Worktree の開始と復旧」を読む。以降の phase は同じ checkout で続ける。
 
+以下はユーザーが skill を明示起動した場合の経路で、モデルが自動で起動する手順ではない。
+
 - 要件未確定: `grill-with-docs` → `to-spec` → `to-tickets` → `implement-spec`（仕様全体）または `implement`（個別 ticket）
 - 要件確定済み: `implement`。PR 本文は `pr`、振り返りは `retro`
 - raw issue: `triage` で ready-for-agent 化してから `implement`
@@ -97,7 +99,7 @@ Matt Pocock skill の workflow / safety contract、phase boundary、自律実行
 
 Agent Skill の導入・更新・source 照合では `~/runtime/skill-harness.md` を読み、dotfiles 管理の固定版公開 plugin と APM 管理の第三者 skill を分ける。
 
-仕様全体の一括実装では `implement-spec` で一つの Integration Branch／PR に集約し、詳細は `~/runtime/skill-harness.md` の「一括実装」を読む。対象 repo に用語集（`GLOSSARY.md`）や対象領域の ADR があれば、コード探索前に読む。無ければそのまま進む。
+仕様全体の一括実装では `implement-spec` で一つの Integration Branch／PR に集約し（PR は tracker が PR で close する場合か依頼がある場合だけ作る）、詳細は `~/runtime/skill-harness.md` の「一括実装」を読む。対象 repo に用語集（`GLOSSARY.md`）や対象領域の ADR があれば、コード探索前に読む。無ければそのまま進む。
 
 ## ブラウザ操作ツール
 
