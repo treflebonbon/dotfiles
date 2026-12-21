@@ -33,7 +33,7 @@
 
 ## 据え置きと候補
 
-- Matt Pocock の候補 `6634aff`（`de544d8` から18 commit）は、後続の更新 PR で採用した。ADR-0042 の gate が成功で終わらなかった原因は、gate を検証用の実行境界の外で直接実行し、全 Bats の入れ子 bubblewrap（read-only FS）と Nix 専用ストアの制約に当たったことだった。`scripts/verify-ai-tools.py --shell default --no-codex-build -- tests/mattpocock-update-gate.sh …` の境界内で実行すると、同じ 6634aff で gate は PASS した（native lock 生成・frozen の SHA-256 不変・audit も確認）。non-Matt 依存の `resolved_commit` が3件（empirical-prompt-tuning・shadcn・find-skills）動いたが、content hash は不変だった。
+- Matt Pocock の候補 `6634aff`（`de544d8` から18 commit）は、後続の更新 PR で採用した。ADR-0042 の gate が成功で終わらなかった原因は、gate を検証用の実行境界の外で直接実行し、全 Bats の入れ子 bubblewrap（read-only FS）と Nix 専用ストアの制約に当たったことだった。`scripts/verify-ai-tools.py --shell default --no-codex-build -- tests/mattpocock-update-gate.sh …` の境界内で実行すると、同じ 6634aff で gate は PASS した（native lock 生成・frozen の SHA-256 不変・audit も確認）。native lock の再生成では non-Matt の浮動依存3件（empirical-prompt-tuning・shadcn・find-skills）の `resolved_commit` が動き、find-skills は配備された `SKILL.md` の hash も変わった（上流の変更）。これは別の更新単位なので採用せず、これら3件は受入済みの lock の記録を保持した。
   - 上流の主な変更: `setup-pre-commit`（misc）の削除、`wayfinder` の決定見出し・研究 ticket と grilling ticket の順序・fog 解消の指示、`implement` が code-review に「このセッションの全 commit」を渡す指示、`code-review` の 400 語上限の削除、`tdd` の mock drift、`teach` の URL 引用制限、`wizard` の `.env` 値消去の修正、`improve-codebase-architecture` が `codebase-design` を名前で参照、`setup-matt-pocock-skills` の symlink 指示の変更、`chief-of-staff` の `ea` への改名（in-progress）。
   - ローカル上書きとの照合: 追加・削除・改名された配備対象 skill は無い（`setup-pre-commit` と `ea` は管理する27 skill の外）。`disable-model-invocation` の変更も無い。`implement` の「全 commit を review」は、本 repo の「Builder-Evaluator は既知の base（通常 `origin/main`）を使う」と範囲の指定方法が異なる。`code-review` の base は本 repo の指定（既知の base）が決めるため矛盾は無い。
 

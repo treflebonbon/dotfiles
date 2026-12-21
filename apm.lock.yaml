@@ -1786,7 +1786,7 @@ dependencies:
 - repo_url: mizchi/skills
   name: empirical-prompt-tuning
   host: github.com
-  resolved_commit: 333f64154b9466d3f91cc5676c1f63e2d170f4a4
+  resolved_commit: 845c3019037b7dcd40c248e5967df05f43b6618c
   version: unknown
   virtual_path: empirical-prompt-tuning
   is_virtual: true
@@ -2694,7 +2694,7 @@ dependencies:
 - repo_url: shadcn-ui/ui
   name: shadcn
   host: github.com
-  resolved_commit: b37b8de86abf8da35698ac8a0249118959330ed6
+  resolved_commit: c666d3cf934de461faf5ebfb24717cf06ab3bbd5
   version: unknown
   virtual_path: skills/shadcn
   is_virtual: true
@@ -6314,7 +6314,7 @@ dependencies:
 - repo_url: vercel-labs/skills
   name: find-skills
   host: github.com
-  resolved_commit: fbf1a44bbc4ba991ba6efdba08580f82dbbb8c75
+  resolved_commit: 6b41c00e66d6dae00ee80af147b7b75390435e6a
   version: unknown
   virtual_path: skills/find-skills
   is_virtual: true
@@ -6325,9 +6325,9 @@ dependencies:
   - .claude/skills/find-skills
   - .claude/skills/find-skills/SKILL.md
   deployed_file_hashes:
-    .agents/skills/find-skills/SKILL.md: sha256:d542de73019c0b1158bd8e16318ec9085bd8a76489cbe2e1516e097a0f72041b
-    .claude/skills/find-skills/SKILL.md: sha256:d542de73019c0b1158bd8e16318ec9085bd8a76489cbe2e1516e097a0f72041b
-  content_hash: sha256:cf9e4b409bd965b2dedaae17ef38ab888699cc1d3b032e5bde9767735ce31ced
+    .agents/skills/find-skills/SKILL.md: sha256:c00eeea0e13e74fe4a9d84ba0a8542205a1b736d65f13134fe1a6647eb14976f
+    .claude/skills/find-skills/SKILL.md: sha256:c00eeea0e13e74fe4a9d84ba0a8542205a1b736d65f13134fe1a6647eb14976f
+  content_hash: sha256:913b9d37d0d54047dd65222bb8c67b2bf04e3cb87dcad1729068d7a8b2c8c396
 deployments:
 - kind: project-relative
   target: claude
@@ -13330,7 +13330,7 @@ deployments:
   owners:
   - vercel-labs/skills/skills/find-skills
   active_owner: vercel-labs/skills/skills/find-skills
-  content_hash: sha256:d542de73019c0b1158bd8e16318ec9085bd8a76489cbe2e1516e097a0f72041b
+  content_hash: sha256:c00eeea0e13e74fe4a9d84ba0a8542205a1b736d65f13134fe1a6647eb14976f
 - kind: project-relative
   target: claude
   value: .claude/skills/grill-me
@@ -27271,7 +27271,7 @@ deployments:
   owners:
   - vercel-labs/skills/skills/find-skills
   active_owner: vercel-labs/skills/skills/find-skills
-  content_hash: sha256:d542de73019c0b1158bd8e16318ec9085bd8a76489cbe2e1516e097a0f72041b
+  content_hash: sha256:c00eeea0e13e74fe4a9d84ba0a8542205a1b736d65f13134fe1a6647eb14976f
 - kind: project-relative
   target: codex
   value: .agents/skills/grill-me
