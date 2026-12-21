@@ -64,7 +64,7 @@
 
 **PR 画像添付依頼**: 特定の既存 PR のコメントに掲載する説明と画像のひとまとまり。同じ内容での再開・結果照会は同じ依頼に属し、内容変更や不足画像の補完は別の依頼になる。
 
-**Contract**: issue/PRD が定める「目的・AC・非目標・検証方法・関連ファイル/入口・判断済みtradeoff」の6項目。`ready-for-agent` 化の入口契約。 _Avoid_: 仕様, spec, 要件定義
+**Contract**: issue/PRD が定める「目的・AC・非目標・検証方法・入口の名前（module・command・seam。行番号付きの path は不可）・判断済みtradeoff」の6項目。`ready-for-agent` 化の入口契約。 _Avoid_: 仕様, spec, 要件定義
 
 **Environment Contract File**: Repository に追跡され、workspace が必要とする環境変数名と導出規則を秘密値なしで共有するファイル。実値を保持する credential や secret file とは区別する。 _Avoid_: env file, dotenv, secret file
 

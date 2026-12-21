@@ -62,6 +62,7 @@ When a choice or clarification is genuinely the user's to make, ask it with the 
 - Place the recommended option first, and prefix its label with `(Recommended)`
 - Show code comparisons in an option preview when supported; allow multiple selections when the choices are non-exclusive
 - Batch up to 4 independent questions in one call
+- `grilling` の frontier round は skill 本文の形式を優先し、AskUserQuestion は単発の判断に限る
 
 ## Quality
 
