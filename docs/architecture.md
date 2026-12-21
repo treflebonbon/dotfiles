@@ -189,7 +189,9 @@ config="$HOME/.config/codex/config.toml"
 
 [`R` は次回の全体 apply で実行される印](https://www.chezmoi.io/reference/commands/status/)。パス指定の apply や手動同期では script の実行記録が更新されないため、実行条件と配備先の状態を分けて確認する。
 
-全体 apply で毎回動く `00-refresh-nix-devshell-cache.sh` と `setup-gh.sh` は、[.chezmoiignore](../.chezmoiignore) で `chezmoi status` の表示から除外する。`status --include=scripts` でもこの2件は表示されない。実行予定を含めて確認するには `chezmoi diff --include=scripts` を使う。`.chezmoi.command` を取得できない環境では2件も表示される。
+全体 apply で毎回動く `00-refresh-nix-devshell-cache.sh` と `setup-gh.sh` は、[.chezmoiignore](../.chezmoiignore) で `chezmoi status`・`chezmoi diff`・`chezmoi verify` の対象から除外する。`--include=scripts` を付けてもこの2件は対象外のままになる。未実行の `run_onchange_*` は引き続き検出する。`.chezmoi.command` を取得できない環境では2件も確認対象に含まれる。
+
+定例の2件を含めて実行予定を確認するには `chezmoi apply --dry-run --verbose --include=scripts` を使う。
 
 | 表示名 | 実行条件と確認先 |
 | --- | --- |
