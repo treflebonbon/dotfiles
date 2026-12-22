@@ -66,7 +66,7 @@ dotfiles の WSL2 開発では `nix develop .#wsl` を使う。Nix 自体は `.w
 
 ## Codex と秘密値
 
-Codex の隔離実行は廃止した（[ADR-0098](../docs/adr/0098-retire-raw-codex-isolation.md)）。通常の Codex（`:workspace`）は root `.env` や認証ファイルを読み、起動元の環境変数を継承する。見せたくない作業では `codex -P dotfiles` を指定する。機密ファイルは名前の pattern で拒否するだけで、別名のファイルは読める。この profile では root `.env` があると `with-env` の読込みが失敗する。
+Codex の隔離実行は廃止した（[ADR-0098](../docs/adr/0098-retire-raw-codex-isolation.md)）。通常の Codex（`:workspace`）は root `.env` や認証ファイルを読み、起動元の環境変数を継承する。見せたくない作業では `codex -c 'default_permissions="dotfiles"'` で起動する（`-P dotfiles` は `codex sandbox` 専用）。機密ファイルは名前の pattern で拒否するだけで、別名のファイルは読める。この profile では root `.env` があると `with-env` の読込みが失敗する。
 
 ### 指定コマンドへの dotenv 注入
 

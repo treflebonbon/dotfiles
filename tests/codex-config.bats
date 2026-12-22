@@ -38,7 +38,6 @@ while index < len(args):
     else:
         index += 1
 if not homes:
-    print("DISPATCHED")
     sys.exit(0)
 pin_path = Path(os.environ["PROJECT_ROOT"]) / "private_dot_config/nix-devshell/skills-plugin.json"
 version = json.loads(pin_path.read_text())["version"]
@@ -74,8 +73,6 @@ for home in homes:
 PY
   chmod +x "$BATS_TEST_TMPDIR/runtime-bin/sync-skills-plugin"
   export SKILLS_PLUGIN_SYNC_LOG="$BATS_TEST_TMPDIR/skills-plugin-sync.log"
-  export PATH="$BATS_TEST_TMPDIR/runtime-bin:$PATH"
-  ln -s "$PROJECT_ROOT/private_dot_local/bin/executable_devshell-env" "$BATS_TEST_TMPDIR/runtime-bin/devshell-env"
   export PATH="$BATS_TEST_TMPDIR/runtime-bin:$PATH"
   export XDG_STATE_HOME="$BATS_TEST_TMPDIR/state"
   # Skip the ponytail plugin-sync step by default: an explicitly empty source
@@ -121,20 +118,6 @@ EOF
   git -C "$root" init -q
   git -C "$root" add -A
   git -C "$root" -c user.email=test@example.com -c user.name=Test commit -qm init
-}
-
-assert_codex_worktree_rejects_boundary_argument() {
-  local worktree="$1"
-  local bin="$2"
-  local launched="$3"
-  shift 3
-
-  run env PATH="$bin:$PATH" CODEX_LAUNCHED="$launched" bash -c \
-    'cd "$1"; shift; adapter="$1"; shift; exec "$adapter" "$@"' \
-    _ "$worktree" "$CODEX_WORKTREE" "$@"
-
-  [ "$status" -ne 0 ]
-  [ ! -e "$launched" ]
 }
 
 assert_codex_managed_values() {

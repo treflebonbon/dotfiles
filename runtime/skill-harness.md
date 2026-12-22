@@ -98,13 +98,13 @@ Linux／WSL2 の task worktree では、Nix・commit hook・全 Bats・文書変
 
 canonical検証の準備から始める場合は `scripts/run-canonical.py` を使い、既存の検証本体へつなぐ。導入済みImpeccable hookが必要で、最初のNix評価から同じ境界を適用する。
 
-書込み保護を要求する検証は、Codex のセッションごと隔離せず、上記の `scripts/verify-ai-tools.py` か `scripts/verification_env.py SOURCE -- COMMAND...` でコマンド単位に実行する。秘密値は守らないので、Codex に見せたくない場合は `codex -P dotfiles` を併用する（[ADR-0098](../docs/adr/0098-retire-raw-codex-isolation.md)）。Claude／Antigravity の対話セッションを保護する起動経路は今回の対象外で、認証方式を含め別に設計する。
+書込み保護を要求する検証は、Codex のセッションごと隔離せず、上記の `scripts/verify-ai-tools.py` か `scripts/verification_env.py SOURCE -- COMMAND...` でコマンド単位に実行する。秘密値は守らないので、Codex に見せたくない場合は Codex を `codex -c 'default_permissions="dotfiles"'` で起動する（[ADR-0098](../docs/adr/0098-retire-raw-codex-isolation.md)）。Claude／Antigravity の対話セッションを保護する起動経路は今回の対象外で、認証方式を含め別に設計する。
 
 ### Worktree の開始と復旧
 
 引継ぎから再開するときは、[引継ぎ対象の照合](../docs/conventions.md#引継ぎからの再開) で最新の完了記録と実起動が残る場合の起動前の条件を確かめる。検証コマンドや検証用 Codex を起動する前に、前節「検証用の実行境界」の入口を選ぶ。
 
-Worktree Entry Point は、対象 task worktree を確認して作業を始める契約。独立スキルの呼出しは不要。作成・選択には実行環境の native 機構を使い、既存の task worktree は同じ依頼への所属を確認して再利用する。変更前に `git fetch origin` し、physical root、ブランチ、HEAD（`origin/<default>` との一致を含む。native 作成は fetch 前の古い参照から作ることがある）、status、worktree 固有 Git dir と common dir を read-only に確認し、全 phase を同じ checkout で続ける。既存の branch を再利用するときは、その branch の PR が merge 済みでないかを `gh pr list --head <branch> --state all --json number,state,headRefName` で確認し、状態を文字で読む。MERGED なら squash 後の履歴は branch と一致せず、`git-push-topic` も拒否するため、積まずに `origin/<default>` から新しい branch を切り、必要な commit だけを持ち込む。隔離内の `gh pr list` は `--head` を拒否し、`--state` も受けず、open な PR しか返さないため、この確認は隔離の起動前にホストで済ませる。新しい branch が要るときは、その branch で GitHub policy を登録してから起動する。policy は1 topic に固定されるので、隔離 session の途中では branch を切り替えない。GitHub を使えないローカル作業では、この確認を公開前まで延期できる。親の未コミット変更を移動・上書きしない。説明・読み取り調査は primary checkout や Git 検証不能の環境でも継続できる。
+Worktree Entry Point は、対象 task worktree を確認して作業を始める契約。独立スキルの呼出しは不要。作成・選択には実行環境の native 機構を使い、既存の task worktree は同じ依頼への所属を確認して再利用する。変更前に `git fetch origin` し、physical root、ブランチ、HEAD（`origin/<default>` との一致を含む。native 作成は fetch 前の古い参照から作ることがある）、status、worktree 固有 Git dir と common dir を read-only に確認し、全 phase を同じ checkout で続ける。既存の branch を再利用するときは、その branch の PR が merge 済みでないかを `gh pr list --head <branch> --state all --json number,state,headRefName` で確認し、状態を文字で読む。MERGED なら squash 後の履歴は branch と一致せず、`git-push-topic` も拒否するため、積まずに `origin/<default>` から新しい branch を切り、必要な commit だけを持ち込む。GitHub を使えないローカル作業では、この確認を公開前まで延期できる。親の未コミット変更を移動・上書きしない。説明・読み取り調査は primary checkout や Git 検証不能の環境でも継続できる。
 
 - **Herdr App**: connected machine の standard worktree を App から開き、validated linked worktree の terminal で `codex` または `codex-reviewer` を起動する。`--no-daemon` と親側の `hc` orchestration を含む詳細は [AI runtime guide](ai-runtimes.md#windows-herdr-app-と-wsl2-core) を参照する。
 - **Herdr TUI**: WSL2 の TUI で標準の worktree 作成・再利用を行い、validated linked worktree のペインで `codex` または `codex-reviewer` を起動する。[TUI の起動と worktree の手順](ai-runtimes.md#wsl2-の-herdr-tui)

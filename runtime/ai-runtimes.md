@@ -133,7 +133,7 @@ $terminal = 'wsl-ubuntu-24-04/t7'
 & $hc read --lines 100 $terminal
 ```
 
-配送失敗後に盲目的に再送しない。`hc wait` の `message`・`timeout`・終了 status を区別する。`message` は親への新しい入力であり `hc read` から取る出力ではない。`timeout` は確認時点の通知なので、必要なら `hc wait` を続ける。今回の依頼に対応する出力を `hc read` で確認し、起動直後の `idle` / `done` や待機の終了だけでは回答完了としない。`hc read` が `incomplete` と示した場合は成功扱いせず、`blocked` の terminal へ強制入力しない。raw 実装役から `hc send` したり core 制御 socket を持ち込んだりする必要はない。
+配送失敗後に盲目的に再送しない。`hc wait` の `message`・`timeout`・終了 status を区別する。`message` は親への新しい入力であり `hc read` から取る出力ではない。`timeout` は確認時点の通知なので、必要なら `hc wait` を続ける。今回の依頼に対応する出力を `hc read` で確認し、起動直後の `idle` / `done` や待機の終了だけでは回答完了としない。`hc read` が `incomplete` と示した場合は成功扱いせず、`blocked` の terminal へ強制入力しない。
 
 Claude Code は対象 App terminal の空の prompt から `claude` を実行する。対話画面が開くことを確かめ、モデル接続を opt-in していない場合は task text を送らない。資格情報の値を確認・表示する必要はない。
 
@@ -165,7 +165,7 @@ CLI・Desktop の管理既定は公式の [`:workspace`](https://learn.chatgpt.c
 
 `sync-codex-managed-config` は標準と明示した `CODEX_HOME` の管理対象から `dotfiles-secure` を除去し、追加されていた拒否を `dotfiles` に移す。起動引数で旧名を指定している場合は `dotfiles` に更新する。旧名は同期後の管理設定では未定義となり、指定すると起動が停止する。
 
-**切り替え前の確認**　`:workspace` は作業領域と一時領域に書き込める。通常の OS 権限で読める別 checkout、HOME の認証ファイル、作業中の `.env`、鍵、他の一時ファイルが見える可能性がある。`dotfiles` にある個別拒否・利用者が追加した拒否・通信許可リストは通常起動に引き継がれない。通常起動は信頼できるコードと、読まれてよいファイルだけを含む環境に限る。秘密の非開示が必要な場合は、開始前に[公開入力だけを渡す隔離](shell-environment.md#raw-codex-のプロジェクト開発環境)を選ぶ。レビュー役の Git 読み取り制限だけでは同じ保証は得られない。
+**切り替え前の確認**　`:workspace` は作業領域と一時領域に書き込める。通常の OS 権限で読める別 checkout、HOME の認証ファイル、作業中の `.env`、鍵、他の一時ファイルが見える可能性がある。`dotfiles` にある個別拒否・利用者が追加した拒否・通信許可リストは通常起動に引き継がれない。通常起動は信頼できるコードと、読まれてよいファイルだけを含む環境に限る。秘密を見せたくない場合は `codex -c 'default_permissions="dotfiles"'` で起動する（限界は [ADR-0098](../docs/adr/0098-retire-raw-codex-isolation.md)）。レビュー役の Git 読み取り制限だけでは同じ保証は得られない。
 
 既存の worktree にある `.codex/config.toml` は自動で削除しない。旧 `codex-git-read` の管理ブロックは `dotfiles` 専用で、通常の既定には適用されない。解除する場合は旧コマンドの配備中に、登録した worktree で `codex-git-read --remove` を実行する。既存の権限や Nix 設定を含むファイル全体の削除は不要。
 

@@ -112,7 +112,7 @@ WSL から `powershell.exe` へ複数行のスクリプトを渡すときは、`
 
 既存バイナリを使う方針の検証では `--no-codex-build` を指定する。最初の devShell 起動前に、選択された Codex output を既存の store または binary cache から確保し、取得できなければ後続の shellHook・コマンドを実行せず停止する。取得ログは `codex-cache.log`、検証中の GC を防ぐ output へのリンクは `codex` に残す。この指定は Codex に適用し、devShell や他の依存関係のビルドは従来どおり許可する。
 
-評価・起動ログ、Nix の metadata 出力、終了コードは `/tmp/codex/ai-tools-*/` の `evaluation.log`／`startup.log`／`metadata.json`／`exit-code` に残す。隔離した HOME／XDG／TMP の各 directory は終了時に削除し、診断用の log root は残す。source tree には隔離用の `tmp/` を作らない。不正 metadata の原文と診断も保持し、評価・metadata・version 検証に失敗した場合は後続コマンドを実行しない。後続テストの TAP は既存の `tmp/test-run.*/tap.log` で確認する。この helper は repo 内の手動入口で、HOME への配備や既存 runner／hook への自動配線はしない。認証・環境変数・network の分離が必要な Codex 検証セッションは、`codex -P dotfiles` を併用する（限界は [ADR-0098](adr/0098-retire-raw-codex-isolation.md)）。現在のセッションや Claude／Antigravity の対話セッションの起動方法は、この検証 helper では変更しない。品質 floor の根拠機能、Playwright／Impeccable の runtime は既存の個別 gate で検証する。
+評価・起動ログ、Nix の metadata 出力、終了コードは `/tmp/codex/ai-tools-*/` の `evaluation.log`／`startup.log`／`metadata.json`／`exit-code` に残す。隔離した HOME／XDG／TMP の各 directory は終了時に削除し、診断用の log root は残す。source tree には隔離用の `tmp/` を作らない。不正 metadata の原文と診断も保持し、評価・metadata・version 検証に失敗した場合は後続コマンドを実行しない。後続テストの TAP は既存の `tmp/test-run.*/tap.log` で確認する。この helper は repo 内の手動入口で、HOME への配備や既存 runner／hook への自動配線はしない。認証ファイルの読取りと network を絞る Codex 検証セッションは、`codex -c 'default_permissions="dotfiles"'` で起動する。環境変数は分離しない（限界は [ADR-0098](adr/0098-retire-raw-codex-isolation.md)）。現在のセッションや Claude／Antigravity の対話セッションの起動方法は、この検証 helper では変更しない。品質 floor の根拠機能、Playwright／Impeccable の runtime は既存の個別 gate で検証する。
 
 ### 変更対象の実ランタイム検証
 
@@ -254,7 +254,7 @@ sys.exit(int(failed))
 PYTHON
 ```
 
-非0終了なら、失敗項目を記録し、そのセッションでの Nix 準備と実起動を保留する。0終了後は [Worktree の開始と復旧](../runtime/skill-harness.md#worktree-の開始と復旧) の linked worktree 照合と、対象版の公開入口を使う受入手順へ進む。上の確認で測るのは起動前の条件までで、Git 権限や結果返却は実起動で測る。
+非0終了なら、失敗項目を記録し、そのセッションでの Nix 準備と実起動を保留する。0終了後は [Worktree の開始と復旧](../runtime/skill-harness.md#worktree-の開始と復旧) の linked worktree 照合と、対象版の公開入口を使う受入手順へ進む。上の確認で測るのは起動前の条件までで、Git 権限は実起動で測る。
 
 ## topic branch の公開と確認
 

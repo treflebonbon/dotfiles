@@ -452,3 +452,17 @@ NIX
   [ "$status" -eq 0 ]
   [[ "$output" == *'caller-lib|caller-self|caller-glue|caller-helper'* ]]
 }
+
+@test "dotenv accepts the empty unlinked placeholder that a Codex dotenv deny mounts" {
+  unshare -Urm true 2>/dev/null || skip "unprivileged user and mount namespaces are unavailable"
+  run unshare -Urm bash -c '
+    set -e
+    : >"$1/placeholder-source"
+    : >"$1/worktree/.env"
+    mount --bind "$1/placeholder-source" "$1/worktree/.env"
+    rm "$1/placeholder-source"
+    cd "$1/worktree"
+    HOME="$1/home" XDG_STATE_HOME="$1/state" PATH="$1/bin:$PATH" "$2" with-env -- sh -c "test \"\$PROJECT_257\" = prepared"
+  ' _ "$FIXTURE" "$CLI"
+  [ "$status" -eq 0 ]
+}

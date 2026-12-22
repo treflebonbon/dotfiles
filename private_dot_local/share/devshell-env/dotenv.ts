@@ -101,6 +101,13 @@ export const expand = (value: string, environment: Environment): string =>
 
 // root の `.env` だけを読む。root 内の通常ファイルへ解決し、開いた inode が解決結果と一致することを確かめる。
 // 検査と open の間の差替えは検出するが、防ぐものではない（ADR-0092 参照）。
+// Codex の dotenv deny は、`.env` がなければ unlink 済みの空 inode を置く。realpath は ENOENT になる（lstat・stat・fstat は通る）。
+// symlink のときだけ realpath で解決し、通常ファイルは root からの path をそのまま使う。
+const resolveEnvFile = (physicalRoot: string, file: string): string =>
+  lstatSync(file).isSymbolicLink()
+    ? realpathSync(file)
+    : `${physicalRoot + path.sep}.env`;
+
 export const readRootDotenv = (root: string): string | null => {
   const file = `${root + path.sep}.env`;
   try {
@@ -116,7 +123,7 @@ export const readRootDotenv = (root: string): string | null => {
   let descriptor: number | undefined;
   try {
     const physicalRoot = realpathSync(root);
-    const target = realpathSync(file);
+    const target = resolveEnvFile(physicalRoot, file);
     if (!target.startsWith(physicalRoot + path.sep)) {
       throw new DotenvError(
         target === physicalRoot
@@ -133,7 +140,7 @@ export const readRootDotenv = (root: string): string | null => {
     if (!opened.isFile()) {
       throw new DotenvError("root .env must be a regular file");
     }
-    const again = realpathSync(file);
+    const again = resolveEnvFile(physicalRoot, file);
     const current = statSync(again, { bigint: true });
     if (
       again !== target ||

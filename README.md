@@ -205,7 +205,7 @@ devshell-env untrust             # 次回の自動読込みから解除
 
 dotfiles の WSL2 開発では `nix develop .#wsl` を使います。Claude は後続 Bash に非秘密環境を反映し、flake 編集後は `devshell-env reload`。Codex Desktop／Orca native Codex に自動環境読込みは追加しません。
 
-Codex の隔離実行は廃止しました（[ADR-0098](docs/adr/0098-retire-raw-codex-isolation.md)）。通常の Codex は root `.env` や認証ファイルを読めます。秘密値を見せたくない作業では `codex -P dotfiles` を指定します。機密ファイルは名前の pattern で拒否するだけで、別名のファイルは読めます。この profile では root `.env` があると `with-env` の読込みが失敗します。
+Codex の隔離実行は廃止しました（[ADR-0098](docs/adr/0098-retire-raw-codex-isolation.md)）。通常の Codex は root `.env` や認証ファイルを読めます。秘密値を見せたくない作業では `codex -c 'default_permissions="dotfiles"'` で起動します。機密ファイルは名前の pattern で拒否するだけで、別名のファイルは読めます。この profile では root `.env` があると `with-env` の読込みが失敗します。
 
 実値が必要な検証は、人間が Codex の外で `nix run .#with-env -- command` を実行します。人間向けの root `.env` 注入、起動元 → devShell → `.env` の優先順は維持します。Claude の dotenv 注入は対象外です。正式入口の準備失敗を直接実行で迂回しません。
 

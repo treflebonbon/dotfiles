@@ -31,7 +31,7 @@ status: accepted
 
 ## 代わりに使えるものと限界
 
-- `codex -P dotfiles` は、workspace 外の読取りと、名前の pattern に当たる機密ファイルを拒否し、通信を許可 domain に限る。別名で保存した秘密は読める。環境変数は継承すると推測する（未確認）。承認すれば sandbox の外で実行できる。root `.env` がある repo では、`with-env` が `.env` を読めず停止する。
+- `codex -c 'default_permissions="dotfiles"'` で起動すると（`-P dotfiles` は `codex sandbox` 専用。`-c` は導入版の help で非推奨と表示される）、workspace 外の読取りと、名前の pattern に当たる機密ファイルを拒否し、通信を許可 domain に限る。別名で保存した秘密は読める。環境変数は継承する。承認すれば sandbox の外で実行できる。root `.env` がある repo では、`with-env` が `.env` を読めず停止する（ない repo では動く）。
 - `scripts/verify-ai-tools.py` と `scripts/verification_env.py` は、検証コマンドの書込み先を限る。秘密値の読取りは防がない。
 - 実値を使う検証は、人間が Codex の外で実行する。
 
