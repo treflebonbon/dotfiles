@@ -41,7 +41,7 @@ status: accepted
 
 ## Claude Code
 
-- ユーザー devShell は `claude-code` を配りません。`minClaudeCode` は撤去します。`llm-agents` input と Codex の品質 floor は変えません。
+- ユーザー devShell は `claude-code` を配りません。`minClaudeCode` は撤去します。`llm-agents` input は変えません（Codex の品質 floor は、その後 [ADR-0098](0098-retire-raw-codex-isolation.md) で撤去しました）。
 - Claude Code は公式の native installer の版（`~/.local/bin/claude`）を使います。
 - 管理設定の `env` で `DISABLE_AUTOUPDATER=1` を設定し、背後の自動更新を止めます。手動の `claude update` は使えます。`DISABLE_UPDATES` は手動更新も止めるので設定しません。
 - 更新は端末の `claude update` で行います。Orca の更新ボタンは使えませんでした。
