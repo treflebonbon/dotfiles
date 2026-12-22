@@ -31,15 +31,15 @@ status: accepted
 
 ## 代わりに使えるものと限界
 
-- `codex -c 'default_permissions="dotfiles"'` で起動すると（`-P dotfiles` は `codex sandbox` 専用。`-c` は導入版の help で非推奨と表示される）、workspace 外の読取りと、名前の pattern に当たる機密ファイルを拒否し、通信を許可 domain に限る。別名で保存した秘密は読める。環境変数は継承する。承認すれば sandbox の外で実行できる。root `.env` がある repo では、`with-env` が `.env` を読めず停止する（ない repo では動く）。
+- `codex -c 'default_permissions="dotfiles"'` で起動すると（`-P dotfiles` は `codex sandbox` 専用。`-c` は導入版の help で非推奨と表示される）、workspace 外の読取りと、名前の pattern に当たる機密ファイルを拒否し（sandbox 起動時の走査で深さ 16 までに見つかった名前が対象で、それより深い名前や起動後に作られたファイルは保護しない）、通信を許可 domain に限る。別名で保存した秘密は読める。環境変数は継承する。承認すれば sandbox の外で実行できる。root `.env` がある repo では、`with-env` が `.env` を読めず停止する（ない repo では動く）。
 - `scripts/verify-ai-tools.py` と `scripts/verification_env.py` は、検証コマンドの書込み先を限る。秘密値の読取りは防がない。
 - 実値を使う検証は、人間が Codex の外で実行する。
 
 ## 反映と戻し方
 
-受入済みの live source から `chezmoi apply` し、環境キャッシュを必須更新して `sync-codex-managed-config` を実行する。chezmoi は source から消した配備先を削除しないので、`~/.local/bin/codex-worktree`、`~/.local/bin/codex-context`、`~/runtime/human-validation.md` は手で削除する。`~/.local/state/devshell-env/` のデータは削除しなくてよい。
+受入済みの live source で `chezmoi diff` を確認し、この変更の対象だけを `chezmoi apply <配備先パス>` で反映する。無関係な差分は反映せず報告する（[編集・配備ルール](../architecture.md#architecture)）。対象は `~/.local/bin/devshell-env`、`~/.local/bin/sync-skills-plugin`、`~/.local/bin/sync-codex-managed-config`、`~/.local/share/devshell-env`、`~/.config/codex`、`~/.config/nix-devshell`、`~/.claude/settings.json`、`~/runtime` である。続けて環境キャッシュを必須更新し、`sync-codex-managed-config` を実行する。chezmoi は source から消した配備先を削除しないので、`~/.local/bin/codex-worktree`、`~/.local/bin/codex-context`、`~/runtime/human-validation.md` は手で削除する。`~/.local/state/devshell-env/` のデータは削除しなくてよい。
 
-戻すときは撤去の commit を revert し、同じ手順で `chezmoi apply`、環境キャッシュの更新、`sync-codex-managed-config` を実行する。pin の操作は要らない。
+戻すときは撤去の commit を revert し、同じ手順で対象パスを指定して反映し、環境キャッシュの更新と `sync-codex-managed-config` を実行する。pin の操作は要らない。
 
 ## Verification boundary
 

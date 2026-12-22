@@ -46,7 +46,7 @@ Codex 0.172.0 の使い捨て設定で、標準と明示した `CODEX_HOME` の�
 ## PR #620 で合意した方針
 
 - PR #620 では CLI と Desktop の管理設定の既定を `dotfiles-secure` に据え置き、`:workspace` を継承する `dotfiles` を追加する。CLI で候補を試すときは `codex -c 'default_permissions="dotfiles"'` でセッション単位に選ぶ。`dotfiles` の既定化は後続 PR で受入条件を満たした後に行う。
-- raw の `codex-worktree` と `codex-reviewer` はそれぞれの既存プロファイルを使い、Orca の Agent Picker は Orca が起動権限を所有する。[raw の隔離](../../runtime/shell-environment.md#raw-codex-のプロジェクト開発環境) · [ADR-0080](0080-grant-reviewer-codex-read-only-git-metadata.md) · [ADR-0046](0046-separate-orca-native-worktree-entry.md)
+- raw の `codex-worktree` と `codex-reviewer` はそれぞれの既存プロファイルを使い、Orca の Agent Picker は Orca が起動権限を所有する。[raw の隔離](https://github.com/treflebonbon/dotfiles/blob/08fd1d97d2f3b43dbd6c2efac702c4380802dde7/runtime/shell-environment.md#raw-codex-のプロジェクト開発環境) · [ADR-0080](0080-grant-reviewer-codex-read-only-git-metadata.md) · [ADR-0046](0046-separate-orca-native-worktree-entry.md)
 - 作業中の workspace、`~/ghq/github.com`、`~/orca/workspaces` では、dotenv・鍵など既存の機密ファイル名の読み取りを拒否する。`.envrc` と `.env.example` は参照できるようにする。
 - 日常用の `/tmp` と `$TMPDIR` のアクセスは `:workspace` に委ねる。通常の `/tmp` も OS のファイル権限の範囲で読み書きできる。セッション間の共有先は [ADR-0074](0074-allow-codex-tmp-workspace.md) の `/tmp/codex` とし、起動時の準備と配下の機密名の拒否を維持する。機密名の走査範囲は一時領域では `/tmp/codex` に留める。`dotfiles-secure` の一時領域の規則は引き続き ADR-0074 に従う。
 - 管理同期では、既存の日常用の `":slash_tmp" = "deny"` と `/tmp/codex` の管理済み書き込み指定を取り除き、新規配備と同じ継承結果に揃える。`/tmp/codex` 配下の拒否規則や利用者が追加した設定は保持する。

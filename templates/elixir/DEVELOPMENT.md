@@ -64,7 +64,7 @@ Claude は起動後の Bash に秘密を含まない devShell を読み込み、
 
 ## Codex とダミー値
 
-通常の Codex（`:workspace`）は、root `.env` や認証ファイルを読める。秘密値を見せたくない作業では `codex -c 'default_permissions="dotfiles"'` で起動する。`.env` や鍵は名前の pattern で拒否するだけで、別名のファイルは読める。この profile では root `.env` があると `with-env` が読込みに失敗するため、fixture や `env APP_MODE=test command` のようなダミー値を使う。実値が必要な検証は人間が Codex の外で行う。
+通常の Codex（`:workspace`）は、root `.env` や認証ファイルを読める。dotfiles の管理 Codex 設定を導入済みの環境で秘密値を見せたくない作業をするときは、`codex -c 'default_permissions="dotfiles"'` で起動する（`dotfiles` はその設定が定義する profile で、このテンプレートの `with-env` input だけでは導入されない）。`.env` や鍵は名前の pattern で拒否するだけで、別名のファイルは読める。この profile では root `.env` があると `with-env` が読込みに失敗するため、fixture や `env APP_MODE=test command` のようなダミー値を使う。実値が必要な検証は人間が Codex の外で行う。
 
 ## output 選択
 
