@@ -55,7 +55,6 @@ let
   ) { };
 
   # Snapshot versions and quality floors are independent; floor validation is in ADR-0047.
-  minClaudeCode = "2.1.354";
   minCodex = "0.177.1";
 
   requireQualityFloor =
@@ -80,14 +79,6 @@ let
         検証・受入後に live source から chezmoi apply してください。
     '';
     package;
-
-  claudeCode = requireQualityFloor {
-    name = "claude-code";
-    package = llm.claude-code;
-    minimum = minClaudeCode;
-    reason = "Claude Opus 5.6 (`claude-opus-5-6`) と Claude Sonnet 5.6 (`claude-sonnet-5-6`) が既定の Opus / Sonnet alias になる最小版（BASH_ARGV0 を使う Bash permission bypass と transcript／debug log の秘密値の伏字漏れの修正も含む）。";
-    decision = "docs/adr/0045-separate-llm-agents-and-apm-update-units.md";
-  };
 
   codex = requireQualityFloor {
     name = "codex";
@@ -119,7 +110,7 @@ in
 
   packages = [
     # --- AI Coding Agents ---
-    claudeCode
+    # Claude Code は native installer が所有する（ADR-0097）。
     codex
   ]
   ++ lib.optionals pkgs.stdenv.isLinux [

@@ -36,3 +36,15 @@ setup() {
   [ "$status" -eq 0 ]
   [ "$output" = "{\"source\":\"directory\",\"path\":\"$BATS_TEST_TMPDIR/home/.cache/treflebonbon-skills/marketplaces/$plugin_rev\"}" ]
 }
+
+@test "Claude Code は背後の自動更新だけを止め、手動更新と plugin 自動更新を残す（ADR-0097）" {
+  run jq -c '.env | {DISABLE_AUTOUPDATER, DISABLE_UPDATES, FORCE_AUTOUPDATE_PLUGINS}' "$SETTINGS"
+  [ "$status" -eq 0 ]
+  [ "$output" = '{"DISABLE_AUTOUPDATER":"1","DISABLE_UPDATES":null,"FORCE_AUTOUPDATE_PLUGINS":"1"}' ]
+}
+
+@test "Claude Code の更新は最小版を下回らない（ADR-0097）" {
+  run jq -r '.minimumVersion' "$SETTINGS"
+  [ "$status" -eq 0 ]
+  [ "$output" = "2.1.354" ]
+}

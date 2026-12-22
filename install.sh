@@ -44,6 +44,14 @@ fi
 # ~/.local/bin を PATH に追加（chezmoi のインストール先）
 export PATH="$HOME/.local/bin:$PATH"
 
+# Claude Code は Nix から配らない（ADR-0097）。配備中の plugin 同期が claude を必要とする。
+if ! command -v claude &>/dev/null; then
+  echo "Error: claude is required but not installed."
+  echo "Please install it with the official installer, then run install.sh again:"
+  echo "  curl -fsSL https://claude.ai/install.sh | bash"
+  exit 1
+fi
+
 # gh (GitHub CLI) チェック — soft prerequisite
 # PATH 拡張後に実行（~/.local/bin の gh を検出するため）
 if ! command -v gh &>/dev/null; then

@@ -296,7 +296,12 @@ def verify_payload(
 def resolve_cli(name: str) -> Path:
     candidate = shutil.which(name)
     if candidate is None:
-        raise PluginSyncError(f"required CLI is missing: {name}")
+        hint = (
+            " (install: curl -fsSL https://claude.ai/install.sh | bash)"
+            if name == "claude"
+            else ""
+        )
+        raise PluginSyncError(f"required CLI is missing: {name}{hint}")
     try:
         executable = Path(candidate).resolve(strict=True)
     except OSError as error:

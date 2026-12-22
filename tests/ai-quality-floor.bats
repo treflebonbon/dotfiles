@@ -12,13 +12,6 @@ evaluate_floor() {
     --apply "floor: floor { tool = \"$1\"; metadata = $2; }"
 }
 
-@test "quality floor rejects Claude Code with missing version metadata and identifies it as unknown" {
-  evaluate_floor claude-code '{ }'
-  [ "$status" -ne 0 ]
-  [[ "$output" == *'claude-code 不明'* ]]
-  [[ "$output" == *'2.1.354'* ]]
-}
-
 @test "quality floor rejects Codex with missing version metadata and identifies it as unknown" {
   evaluate_floor codex '{ }'
   [ "$status" -ne 0 ]
@@ -27,31 +20,21 @@ evaluate_floor() {
 }
 
 @test "quality floor accepts input packages at the approved floors" {
-  evaluate_floor claude-code '{ version = "2.1.354"; }'
-  [ "$status" -eq 0 ]
-  jq -e '.version == "2.1.354" and .matchesSource' <<<"$output"
-
   evaluate_floor codex '{ version = "0.177.1"; }'
   [ "$status" -eq 0 ]
   jq -e '.version == "0.177.1" and .matchesSource' <<<"$output"
 }
 
 @test "quality floor accepts input packages above the approved floors" {
-  evaluate_floor claude-code '{ version = "2.1.355"; }'
-  [ "$status" -eq 0 ]
-  jq -e '.version == "2.1.355" and .matchesSource' <<<"$output"
-
   evaluate_floor codex '{ version = "0.177.2"; }'
   [ "$status" -eq 0 ]
   jq -e '.version == "0.177.2" and .matchesSource' <<<"$output"
 }
 
-@test "quality floor rejects null versions as unknown for each tool" {
-  for tool in claude-code codex; do
-    evaluate_floor "$tool" '{ version = null; }'
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"$tool 不明"* ]]
-  done
+@test "quality floor rejects null versions as unknown" {
+  evaluate_floor codex '{ version = null; }'
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'codex 不明'* ]]
 }
 
 @test "quality floor rejects versions below approved floors with concise actionable diagnostics" {
@@ -68,15 +51,12 @@ evaluate_floor() {
     [[ "$diagnostic" == *'private_dot_config/nix-devshell/flake.nix'* ]]
     [ "$(wc -l <<<"$diagnostic")" -le 12 ]
   done <<'CASES'
-claude-code 2.1.353 2.1.354 docs/adr/0045-separate-llm-agents-and-apm-update-units.md
 codex 0.177.0 0.177.1 docs/adr/0045-separate-llm-agents-and-apm-update-units.md
 CASES
 }
 
-@test "quality floor preserves each snapshot source and dependencies" {
-  for tool in claude-code codex; do
-    evaluate_floor "$tool" null
-    [ "$status" -eq 0 ]
-    jq -e '.matchesSource and (.version | type == "string")' <<<"$output"
-  done
+@test "quality floor preserves the snapshot source and dependencies" {
+  evaluate_floor codex null
+  [ "$status" -eq 0 ]
+  jq -e '.matchesSource and (.version | type == "string")' <<<"$output"
 }

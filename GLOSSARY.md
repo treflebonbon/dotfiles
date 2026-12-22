@@ -12,7 +12,7 @@
 
 **ユーザー環境キャッシュ**: direnv 管轄外でユーザー環境のツールを利用するために再利用する評価結果。生成元のソースと選択環境との対応を持ち、プロジェクト固有の環境や Nix のビルド成果物キャッシュとは区別する。 _Avoid_: Nix cache, direnv cache, ビルドキャッシュ
 
-**導入済み AI ツールセット**: ユーザー環境が検証済みの固定版で公開する AI 関連 CLI の集合。版は CLI ごと、または複数の CLI で共有する upstream revision で固定される。 _Avoid_: llm-agents ツール, 全 AI ツール, upstream catalog
+**導入済み AI ツールセット**: ユーザー環境が検証済みの固定版で公開する AI 関連 CLI の集合。版は CLI ごと、または複数の CLI で共有する upstream revision で固定される。native installer が所有する Claude Code は含まない。 _Avoid_: llm-agents ツール, 全 AI ツール, upstream catalog
 
 **dotfiles 管理ツール**: dotfiles が取得元と配布を管理する、リポジトリ編集用およびユーザー環境用のツールと汎用ランタイム。外部アプリが独自に供給するツールや、個別プロジェクトだけが所有する依存関係は含まない。 _Avoid_: 全インストール済みツール, AI ツールのみ
 
@@ -34,7 +34,7 @@
 
 **Design Hook 互換性ゲート**: Impeccable の更新候補が、Claude Code / Codex の quiet・fail-soft・per-edit / deep-pass 契約を維持できるかを判定する更新境界。契約変更へ追従できない候補は採用せず、最新の互換 revision に戻す。 _Avoid_: hook test, latest pin, smoke check
 
-**品質 floor**: 導入済み AI ツールについて、運用上不可欠な挙動を保証する最低 release。snapshot の実際の version とは独立し、具体的な品質根拠がある場合だけ引き上げる。 _Avoid_: 最新版, pin version, minimum version
+**品質 floor**: 導入済み AI ツールについて、運用上不可欠な挙動を保証する最低 release。snapshot の実際の version とは独立し、具体的な品質根拠がある場合だけ引き上げる。native installer の Claude Code では更新の下限（`minimumVersion`）が代わりになり、起動の拒否は含まない。 _Avoid_: 最新版, pin version, minimum version
 
 **品質 floor 判定**: 導入済み AI ツールの版が品質 floor を満たしているかで採用可否を決める判定。採用根拠となった機能自体の動作確認とは区別する。 _Avoid_: 機能検証, 品質保証テスト
 
