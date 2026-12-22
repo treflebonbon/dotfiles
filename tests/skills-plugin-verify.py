@@ -825,7 +825,7 @@ class VerifyCheckoutTests(unittest.TestCase):
                 "if sys.argv[1] == 'eval':\n"
                 "    print(json.dumps([{'name': name, 'version': 'fixture', "
                 "'path': str(Path(__file__).parent / name)} for name in "
-                "('claude', 'codex', 'copilot', 'agy', 'apm')]))\n"
+                "('codex', 'copilot', 'agy', 'apm')]))\n"
                 "else:\n"
                 "    command = sys.argv[sys.argv.index('--command') + 1:]\n"
                 "    os.execvpe(command[0], command, os.environ)\n"
