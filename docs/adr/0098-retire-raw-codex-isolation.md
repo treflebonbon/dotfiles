@@ -25,6 +25,10 @@ status: accepted
 
 公開 skills repo と固定版 pin は変えない。通常の devShell、`devshell-env` の `trust`／`untrust`／`status`／`reload`／`with-env`／`claude-hook`、`codex-reviewer` とそのホスト launcher、`git-push-topic`、保護付き検証入口、`~/.local/share/nix/codex-dotfiles`、`bubblewrap` は残す。
 
+## Nix の Codex
+
+隔離がなくなると Nix の Codex を使うのはテストだけになる。テスト用も残さず、`minCodex`、`NIX_DEVSHELL_CODEX_BIN`、品質 floor のテスト、`verify-ai-tools.py` の Codex 照合と `--no-codex-build` を撤去する。テストは PATH の Codex（公式の standalone 版）で動かし、`codex` がなければ理由を表示して失敗させる。`llm-agents` input は `code-review-graph` と `herdr` のために残す。試験する版は固定されなくなる。
+
 ## 失う保護
 
 秘密値をファイルごと見せずに Codex に開発させる手段はなくなる。通常の Codex の既定は `:workspace` で、HOME の認証ファイル、worktree の `.env` や鍵、別の checkout を読め、起動元の環境変数を継承する。承認すれば sandbox の外でも実行できる。
@@ -43,4 +47,4 @@ status: accepted
 
 ## Verification boundary
 
-残す入口（`with-env`、trust、共用 CLI、reviewer の dispatch、管理設定の同期）は bats で確認する。opt-in の `tests/helpers/claude-env-preflight.py` と `tests/helpers/template-with-env.py` は raw の段を外したが、実 Nix での実行は未確認である。
+残す入口（`with-env`、trust、共用 CLI、reviewer の dispatch、管理設定の同期）は bats で確認する。`/nix/store` の外に置いた Codex での sandbox テストは、公式 installer の導入物ではなく Nix の binary を複製した配置で確認する。opt-in の `tests/helpers/claude-env-preflight.py` と `tests/helpers/template-with-env.py` は raw の段を外したが、実 Nix での実行は未確認である。

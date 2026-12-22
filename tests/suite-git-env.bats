@@ -18,12 +18,16 @@ victim_state() {
   git -C "$VICTIM" worktree list
 }
 
-@test "隔離用の Nix 版がない環境では、テストが PATH の Codex を黙って使わない" {
-  printf '@test "probe" { run codex --version; [ "$status" -eq 127 ]; [[ "$output" == *NIX_DEVSHELL_CODEX_BIN* ]]; }\n' \
+@test "codex がない環境では、Codex を使うテストが理由付きで失敗する" {
+  printf '@test "probe" { run codex --version; [ "$status" -eq 127 ]; [[ "$output" == *公式の* ]]; }\n' \
     >"$BATS_TEST_TMPDIR/probe.bats"
   cp "$PROJECT_ROOT/tests/setup_suite.bash" "$BATS_TEST_TMPDIR/setup_suite.bash"
+  local path="" directory
+  while IFS= read -r -d: directory; do
+    [ -x "$directory/codex" ] || path+="${path:+:}$directory"
+  done <<<"$PATH:"
 
-  run env -u NIX_DEVSHELL_CODEX_BIN bats "$BATS_TEST_TMPDIR/probe.bats"
+  run env PATH="$path" "$(command -v bats)" "$BATS_TEST_TMPDIR/probe.bats"
 
   [ "$status" -eq 0 ]
 }

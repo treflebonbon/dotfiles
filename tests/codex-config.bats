@@ -265,8 +265,15 @@ run_codex_with_virtual_home() {
   local workspace="$2"
   local codex bwrap store_path
   shift 2
-  codex="$(command -v codex)"
+  codex="$DOTFILES_TEST_CODEX"
   bwrap="$(command -v bwrap)"
+  # standalone の package は /nix/store の外にある。実配置と同じ仮想 HOME の下へ、読み取り専用でその版だけを見せる。
+  local package=()
+  if [[ "$codex" != /nix/store/* ]]; then
+    local release=/home/probe/.codex/packages/standalone/releases/host
+    package=(--ro-bind "${codex%/bin/*}" "$release")
+    codex="$release/bin/${codex##*/}"
+  fi
   store_path="$(python3 -c 'import os; print(":".join(path for path in os.environ["PATH"].split(":") if path.startswith("/nix/store/")))')"
   # 他 suite の一時 directory 削除と Codex の glob scan を競合させない。
   run "$bwrap" \
@@ -275,6 +282,7 @@ run_codex_with_virtual_home() {
     --dir /nix --dir /nix/store --ro-bind /nix/store /nix/store \
     --dir /tmp --dir /tmp/codex --bind "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" \
     --dir /home --dir /home/probe --bind "$home" /home/probe \
+    "${package[@]}" \
     --setenv PATH "$store_path" \
     --setenv HOME /home/probe \
     --setenv CODEX_HOME /home/probe/.codex \
@@ -997,6 +1005,7 @@ PY
     isolated_tmp=(bwrap --unshare-user --die-with-parent --ro-bind / / \
       --tmpfs /tmp --dir /tmp/codex \
       --bind "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" --dev /dev --proc /proc \
+      --ro-bind-try "$BATS_SUITE_TMPDIR/codex-bin" "$BATS_SUITE_TMPDIR/codex-bin" \
       --chdir "$workspace")
   fi
 

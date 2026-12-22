@@ -155,7 +155,6 @@ def prepare(source, directory, hook):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--shell", choices=("default", "wsl"), default="default")
-    parser.add_argument("--no-codex-build", action="store_true")
     arguments = parser.parse_args()
     source = Path(__file__).resolve().parent.parent
     try:
@@ -180,8 +179,6 @@ def main():
         "--read-only",
         str(hook.parent.parent),
     ]
-    if arguments.no_codex_build:
-        command.append("--no-codex-build")
     command.extend(
         [
             "--",

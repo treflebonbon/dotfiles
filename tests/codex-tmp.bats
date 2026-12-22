@@ -59,6 +59,8 @@ codex_probe() {
     --tmpfs /tmp --dir /tmp/codex --chmod 0700 /tmp/codex
     --bind "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR"
     --bind "$SHARED_TMP" "$SHARED_TMP"
+    # setup_suite が置く codex の wrapper（standalone 版のときだけある）。
+    --ro-bind-try "$BATS_SUITE_TMPDIR/codex-bin" "$BATS_SUITE_TMPDIR/codex-bin"
     --dev /dev --proc /proc
   )
   if [[ -n "${OUTSIDE_TMP:-}" ]]; then

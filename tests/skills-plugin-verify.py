@@ -811,7 +811,7 @@ class VerifyCheckoutTests(unittest.TestCase):
         ]
         if mode == "private-tmp-checkout":
             command[-1] = "/tmp/verification-public-checkout"
-            for tool in ("codex", "apm"):
+            for tool in ("apm",):
                 entry = cli.parent / tool
                 entry.write_text("#!/bin/sh\nprintf 'fixture\\n'\n")
                 entry.chmod(0o755)
@@ -821,10 +821,9 @@ class VerifyCheckoutTests(unittest.TestCase):
                 "if sys.argv[1] == 'eval':\n"
                 "    print(json.dumps([{'name': name, 'version': 'fixture', "
                 "'path': str(Path(__file__).parent / name)} for name in "
-                "('codex', 'apm')]))\n"
+                "('apm',)]))\n"
                 "else:\n"
                 "    command = sys.argv[sys.argv.index('--command') + 1:]\n"
-                "    os.environ['NIX_DEVSHELL_CODEX_BIN'] = str(Path(__file__).parent / 'codex')\n"
                 "    os.execvpe(command[0], command, os.environ)\n"
             )
             nix.chmod(0o755)

@@ -78,7 +78,7 @@ if args[0] == 'eval':
         Path(os.environ['FIXTURE_SENTINEL']).write_text('changed')
     print(json.dumps([{'name':name,'version':'fixture',
         'path':str(Path(os.environ['FIXTURE_BIN'])/name)}
-        for name in ('codex','apm')]))
+        for name in ('apm',)]))
 elif args[0] == 'build':
     if os.environ.get('FIXTURE_MODE') == 'build-failure':
         sys.exit(17)
@@ -88,7 +88,6 @@ elif args[0] == 'build':
         print(os.environ['FIXTURE_PW_PACKAGE'])
 else:
     command = args[args.index('--command')+1:]
-    os.environ['NIX_DEVSHELL_CODEX_BIN'] = str(Path(os.environ['FIXTURE_BIN'])/'codex')
     os.execvpe(command[0], command, os.environ)
 PY
   cat >"$FIXTURE_BIN/bats" <<'SH'
