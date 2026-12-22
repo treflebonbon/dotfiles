@@ -291,7 +291,7 @@ Claude Code でも利用する repository は、同じ server-side allowlist を
 | 公式 installer | Claude Code、Codex、Copilot CLI | `private_dot_claude/settings.json.tmpl`、`private_dot_config/codex/config.toml.tmpl`、`dot_bashrc.tmpl`（自動更新の停止） |
 | APM skill / plugin | 外部 skill / Claude marketplace plugin | `apm.yml` / `apm.lock.yaml` |
 
-「AI ツールを更新したい」ときは各経路を確認する。Claude Code は `claude update`、Codex は `codex update`、Copilot CLI は `copilot update` で更新し、`type -a` の先頭が `~/.local/bin` の入口であることと `--version` を新しいセッションで確認する（[ADR-0097](../docs/adr/0097-install-claude-code-with-the-native-installer.md)）。
+「AI ツールを更新したい」ときは各経路を確認する。Claude Code は `claude update`、Codex は `env -u CODEX_HOME codex update`、Copilot CLI は `copilot update` で更新し、`type -a` の先頭が `~/.local/bin` の入口であることと `--version` を新しいセッションで確認する（[ADR-0097](../docs/adr/0097-install-claude-code-with-the-native-installer.md)）。
 
 Codex は `modules/ai.nix` の `minCodex` assert で床固定する。Claude Code は管理設定の `minimumVersion` が更新の下限になるが、下回る版の起動は拒否しない。床の根拠はモデル品質・metadata の正確性（Opus 5.6・Sonnet 5.6 default / GPT-6 Astra catalog）、skill discovery / MCP 接続、および多 agent ワークフロー・worktree 隔離・permission/trust boundary の信頼性（error 伝搬・background daemon 安定化・worktree 隔離破れ・permission bypass・trust boundary の修正）。
 

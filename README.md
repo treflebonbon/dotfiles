@@ -45,7 +45,7 @@ curl -fsSL https://chatgpt.com/codex/install.sh | env -u CODEX_HOME CODEX_NON_IN
 curl -fsSL https://gh.io/copilot-install | bash
 ```
 
-更新は `claude update`、`codex update`、`copilot update` で行います。背後の自動更新は管理設定と shell の環境変数で止めています。Copilot CLI は plugin 同期に使わないため、未導入でも `install.sh` は警告だけで続行します。DevPod と Dev Containers では、dotfiles の自動インストールより前に、コンテナの利用ユーザーで上記を実行するようイメージへ追加してください。
+更新は `claude update`、`env -u CODEX_HOME codex update`、`copilot update` で行います。背後の自動更新は管理設定と shell の環境変数で止めています。Copilot CLI は plugin 同期に使わないため、未導入でも `install.sh` は警告だけで続行します。DevPod と Dev Containers では、dotfiles の自動インストールより前に、コンテナの利用ユーザーで上記を実行するようイメージへ追加してください。
 
 環境キャッシュの更新では、初回を含めて毎回、排他に PATH 上の `perl`（native `flock` 対応）、鮮度判定に `sha256sum` または `shasum` を使います。生成済みのキャッシュがあってもこれらは必要です。`install.sh` は導入を始める前に、`git`・`curl`・`perl` の存在、Perl の native `flock` 対応、SHA-256 コマンドの存在を確認します。
 

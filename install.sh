@@ -53,7 +53,7 @@ _require_ai_cli() {
   _missing_ai_cli=1
 }
 _require_ai_cli claude 'curl -fsSL https://claude.ai/install.sh | bash'
-_require_ai_cli codex 'curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh'
+_require_ai_cli codex 'curl -fsSL https://chatgpt.com/codex/install.sh | env -u CODEX_HOME CODEX_NON_INTERACTIVE=1 sh'
 [ "$_missing_ai_cli" -eq 0 ] || exit 1
 
 # gh (GitHub CLI) チェック — soft prerequisite
