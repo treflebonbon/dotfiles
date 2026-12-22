@@ -1020,6 +1020,7 @@ PY
       --bind "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" --dev /dev --proc /proc \
       --ro-bind-try "$BATS_SUITE_TMPDIR/codex-bin" "$BATS_SUITE_TMPDIR/codex-bin" \
       --ro-bind-try "$BATS_SUITE_TMPDIR/no-codex" "$BATS_SUITE_TMPDIR/no-codex" \
+      --ro-bind-try "${DOTFILES_TEST_CODEX%/bin/*}" "${DOTFILES_TEST_CODEX%/bin/*}" \
       --chdir "$workspace")
   fi
 
