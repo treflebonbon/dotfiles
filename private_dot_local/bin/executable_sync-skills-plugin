@@ -318,6 +318,11 @@ def cli_environment(base: dict[str, str] | None = None) -> dict[str, str]:
     return dict(os.environ if base is None else base)
 
 
+def agy_environment() -> dict[str, str]:
+    # 同期は .bashrc を読まない入口からも走るため、agy の背後の自動更新はここでも止める（ADR-0097）。
+    return cli_environment() | {"AGY_CLI_DISABLE_AUTO_UPDATE": "true"}
+
+
 def run_cli(
     name: str,
     args: list[str],
@@ -974,7 +979,7 @@ def restore_previous_agy_install(
     ):
         raise PluginSyncError("previous Antigravity installation is not verified")
     cli = resolve_cli("agy")
-    env = cli_environment()
+    env = agy_environment()
     try:
         current_inventory = json.loads(
             run_cli(
@@ -1363,7 +1368,7 @@ def sync_agy(checkout: Path, source_root: Path, pin: dict[str, Any]) -> dict[str
     expected = tracked_tree(checkout)
     verify_payload(source_root, expected, pin)
     cli = resolve_cli("agy")
-    env = cli_environment()
+    env = agy_environment()
     version = cli_version("agy", cli, env)
     run_cli(
         "agy",
@@ -2089,7 +2094,7 @@ def verify_agy_installation(
     home = home.resolve()
     install_path = home / ".gemini/config/plugins/treflebonbon-skills"
     cli = resolve_cli("agy")
-    env = cli_environment()
+    env = agy_environment()
     version = cli_version("agy", cli, env)
     try:
         inventory = json.loads(
