@@ -291,7 +291,7 @@ Claude Code でも利用する repository は、同じ server-side allowlist を
 | 公式 installer | Claude Code、Codex、Copilot CLI、Antigravity CLI | `private_dot_claude/settings.json.tmpl`、`private_dot_config/codex/config.toml.tmpl`、`dot_bashrc.tmpl`（自動更新の停止） |
 | APM skill / plugin | 外部 skill / Claude marketplace plugin | `apm.yml` / `apm.lock.yaml` |
 
-「AI ツールを更新したい」ときは各経路を確認する。Claude Code は `claude update`、Codex は `env -u CODEX_HOME codex update`、Copilot CLI は `copilot update`、Antigravity CLI は `agy update` で更新し、`type -a` の先頭が `~/.local/bin` の入口であることと `--version` を新しいセッションで確認する（[ADR-0097](../docs/adr/0097-install-claude-code-with-the-native-installer.md)）。
+「AI ツールを更新したい」ときは各経路を確認する。Claude Code は `claude update`、Codex は `env -u CODEX_HOME codex update`、Copilot CLI は `copilot update`、Antigravity CLI は `agy update` で更新し、`type -aP` の先頭（alias を除く実行ファイル）が `~/.local/bin` の入口であることと `--version` を新しいセッションで確認する（[ADR-0097](../docs/adr/0097-install-claude-code-with-the-native-installer.md)）。
 
 Claude Code は管理設定の `minimumVersion` が更新の下限になるが、下回る版の起動は拒否しない。Codex の品質 floor は Nix の Codex とともに撤去した（[ADR-0098](../docs/adr/0098-retire-raw-codex-isolation.md)）。
 
