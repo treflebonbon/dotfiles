@@ -65,6 +65,12 @@ if ! command -v gh &>/dev/null; then
   echo "  DevPod/Dev Containers: Add 'ghcr.io/devcontainers/features/github-cli' feature."
 fi
 
+# GitHub Copilot CLI は soft prerequisite（plugin 同期は使わない）
+if ! command -v copilot &>/dev/null; then
+  echo "Warning: GitHub Copilot CLI is not installed."
+  echo "  To install: curl -fsSL https://gh.io/copilot-install | bash"
+fi
+
 # chezmoi をインストール
 # 段階 1: PATH に既存があればそのまま使う
 # 段階 2: nix store に既存があれば PATH に prepend して再利用 (devpod dotfiles 経路で flake と二重化するのを防ぐ)

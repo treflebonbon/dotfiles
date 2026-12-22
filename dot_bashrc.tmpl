@@ -14,6 +14,10 @@ fi
 export XDG_RUNTIME_DIR="$_xdg_run"
 unset _xdg_run
 
+# AI CLI の更新は各 CLI の update コマンドで行う（ADR-0097）。非対話シェルにも効かせる。
+# `copilot update` はこの設定のままでも更新できる。
+export COPILOT_AUTO_UPDATE=false
+
 # 非対話シェルでは以降の対話設定を読まない
 case $- in
   *i*) ;;
