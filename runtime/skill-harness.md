@@ -424,7 +424,7 @@ WSL2 の Playwright と Dogfood は、Nix browser package に同梱する `manag
 
 既存画像はそのまま GitHub CLI で添付できる。`--attach` 対応版と通常の GitHub CLI 認証、対象 repository への push 権限が必要。`gh auth status` と `gh pr comment --help` または `gh pr edit --help` で確認する。撮影が必要な場合は [playwright-cli](#playwright-cli) を使う。 [GitHub CLI の公式手順](https://docs.github.com/en/github-cli/github-cli/attaching-files-with-github-cli)
 
-既存 PR のコメントに添付する場合は `pr-screenshots` を明示的に呼ぶ。同梱の `scripts/pr-screenshots-comment.mjs` が短い説明と画像を一つのコメントにまとめ、`gh pr comment --attach` で投稿する。通常の Markdown 画像参照で代替テキストと掲載位置を指定する。同じ依頼の再開・照会には同じ repository・PR・request ID・画像・原稿・receipt 保存先を使う。
+既存 PR のコメントに添付する場合は `pr-screenshots` を使う。既存 PR があり、画像添付がユーザーの依頼か親の作業範囲に含まれる場合は、モデルからも起動できる。含まれなければ投稿せず、添付の提案にとどめる。この skill で PR 作成・本文更新・push・コードレビューは行わない。固定版 0.5.0 はこの起動条件を収録していないため、固定版を更新して配備するまでは明示的に呼ぶ。同梱の `scripts/pr-screenshots-comment.mjs` が短い説明と画像を一つのコメントにまとめ、`gh pr comment --attach` で投稿する。通常の Markdown 画像参照で代替テキストと掲載位置を指定する。同じ依頼の再開・照会には同じ repository・PR・request ID・画像・原稿・receipt 保存先を使う。
 
 `gh` が非0で終了しても、一部の画像だけでコメントが投稿される場合がある。`complete` は説明と全画像の掲載を確認できた結果。`partial` では不足画像と説明・配置の不一致を区別する。`partial`・`failed`・`unknown` では画像・原稿・receipt を保持し、判明したコメント URL と不足分・理由を報告する。結果が不明な間は同じ request ID のコメントを照会し、再送を止める。不足分の補完は明示的な別依頼にする。
 
