@@ -46,7 +46,7 @@ curl -fsSL https://gh.io/copilot-install | bash
 curl -fsSL https://antigravity.google/cli/install.sh | bash
 ```
 
-Antigravity CLI の installer は、PATH が通っていても `~/.bashrc`、`~/.bash_profile`、`~/.profile` に PATH の行を追記します。導入後に `chezmoi apply ~/.bashrc ~/.bash_profile` で管理版へ戻し、`~/.profile` の追記は手で削除します。
+Antigravity CLI の installer は、PATH が通っていても `~/.bashrc`、`~/.bash_profile`、`~/.profile` に PATH の行を追記します。初回は、あとで実行する `install.sh` が `~/.bashrc` と `~/.bash_profile` の管理版を適用します。chezmoi を導入済みの環境では、導入後に `chezmoi apply ~/.bashrc ~/.bash_profile` で管理版へ戻します。どちらの場合も `~/.profile` の追記は手で削除します。
 
 更新は `claude update`、`env -u CODEX_HOME codex update`、`copilot update`、`agy update` で行います。背後の自動更新は管理設定と shell の環境変数で止めています。Copilot CLI は plugin 同期に使わないため、未導入でも `install.sh` は警告だけで続行します。DevPod と Dev Containers では、dotfiles の自動インストールより前に、コンテナの利用ユーザーで上記を実行するようイメージへ追加してください。
 

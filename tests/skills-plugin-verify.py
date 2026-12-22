@@ -945,6 +945,14 @@ class VerifyCheckoutTests(unittest.TestCase):
         self.assertEqual(evidence["repeated_syncs"][0]["iteration"], 1)
         self.assertEqual(evidence["repeated_syncs"][0]["status"], "failed")
 
+    def test_cli_environment_stops_agy_background_update_without_shell_profile(
+        self,
+    ) -> None:
+        with patch.dict(os.environ, {"HOME": str(self.temporary)}, clear=True):
+            env = sync_skills_plugin.agy_environment()
+
+        self.assertEqual(env["AGY_CLI_DISABLE_AUTO_UPDATE"], "true")
+
     @unittest.skipUnless(
         sys.platform == "linux", "requires Linux/WSL2 write protection"
     )
