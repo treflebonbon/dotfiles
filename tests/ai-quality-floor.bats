@@ -16,7 +16,7 @@ evaluate_floor() {
   evaluate_floor claude-code '{ }'
   [ "$status" -ne 0 ]
   [[ "$output" == *'claude-code 不明'* ]]
-  [[ "$output" == *'2.1.296'* ]]
+  [[ "$output" == *'2.1.354'* ]]
 }
 
 @test "quality floor rejects Codex with missing version metadata and identifies it as unknown" {
@@ -27,9 +27,9 @@ evaluate_floor() {
 }
 
 @test "quality floor accepts input packages at the approved floors" {
-  evaluate_floor claude-code '{ version = "2.1.296"; }'
+  evaluate_floor claude-code '{ version = "2.1.354"; }'
   [ "$status" -eq 0 ]
-  jq -e '.version == "2.1.296" and .matchesSource' <<<"$output"
+  jq -e '.version == "2.1.354" and .matchesSource' <<<"$output"
 
   evaluate_floor codex '{ version = "0.177.1"; }'
   [ "$status" -eq 0 ]
@@ -37,9 +37,9 @@ evaluate_floor() {
 }
 
 @test "quality floor accepts input packages above the approved floors" {
-  evaluate_floor claude-code '{ version = "2.1.297"; }'
+  evaluate_floor claude-code '{ version = "2.1.355"; }'
   [ "$status" -eq 0 ]
-  jq -e '.version == "2.1.297" and .matchesSource' <<<"$output"
+  jq -e '.version == "2.1.355" and .matchesSource' <<<"$output"
 
   evaluate_floor codex '{ version = "0.177.2"; }'
   [ "$status" -eq 0 ]
@@ -68,7 +68,7 @@ evaluate_floor() {
     [[ "$diagnostic" == *'private_dot_config/nix-devshell/flake.nix'* ]]
     [ "$(wc -l <<<"$diagnostic")" -le 12 ]
   done <<'CASES'
-claude-code 2.1.295 2.1.296 docs/adr/0045-separate-llm-agents-and-apm-update-units.md
+claude-code 2.1.353 2.1.354 docs/adr/0045-separate-llm-agents-and-apm-update-units.md
 codex 0.177.0 0.177.1 docs/adr/0045-separate-llm-agents-and-apm-update-units.md
 CASES
 }
