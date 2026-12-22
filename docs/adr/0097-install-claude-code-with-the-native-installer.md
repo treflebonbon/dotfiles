@@ -53,7 +53,7 @@ status: accepted
 
 ## 戻し方
 
-変更を revert し、受入済みの live source から対象パスを `chezmoi apply` します。次に `~/.local/bin/codex` と `~/.local/bin/copilot` の公式版の入口を削除してから、環境キャッシュを必須更新します。入口が残っていると管理リンクは作られません。最後に `sync-codex-managed-config` を実行して Orca runtime を再起動します。Claude の native 版は PATH で Nix の版が優先されるので残せます。
+変更を revert し、受入済みの live source から対象パスを `chezmoi apply` します。次に、戻す CLI の公式版の入口（Codex は `~/.local/bin/codex`、Copilot CLI は `~/.local/bin/copilot`）だけを削除してから、環境キャッシュを必須更新します。戻さない CLI の入口は残します。入口が残っていると管理リンクは作られません。最後に `sync-codex-managed-config` を実行して Orca runtime を再起動します。Claude の native 版は PATH で Nix の版が優先されるので残せます。
 
 ## Verification boundary
 
