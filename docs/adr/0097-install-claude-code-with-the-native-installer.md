@@ -1,8 +1,8 @@
 ---
 type: decision
 title: AI CLI を公式 installer へ移し、各 CLI の update コマンドで更新する
-description: Claude Code の試行の後、Codex と Copilot CLI を Nix の配布から外す。隔離とテストの Codex は Nix に残す。
-tags: [adr, nix, cli, orca, claude-code, codex, copilot]
+description: Claude Code の試行の後、Codex、Copilot CLI、Antigravity CLI も Nix の配布から外す。隔離とテストの Codex は Nix に残す。
+tags: [adr, nix, cli, orca, claude-code, codex, copilot, antigravity]
 timestamp: 2026-12-22
 status: accepted
 ---
@@ -27,6 +27,14 @@ status: accepted
 - 停止の設定で手動更新まで効かなくなる懸念がありましたが、一時 HOME の実測では、この設定のまま `copilot update` が 1.0.110 の binary を 1.0.129 へ置き換え、起動する版も変わりました。
 - 公式 script は版の指定（`VERSION=v<版>`）ができます。checksum の取得に失敗すると検証を省略します。
 - ADR-0094 の固定 package、切戻し用の llm-agents input、候補検証 script、WSL の管理リンクの公開は撤去します。Orca の Copilot の Command override は `~/.local/bin/copilot` のままで起動できます。
+
+## Antigravity CLI
+
+- 公式の install script の版（`~/.local/bin/agy`）を使います。更新は `agy update` です。
+- `dot_bashrc.tmpl` と `dot_zshrc.tmpl` で `AGY_CLI_DISABLE_AUTO_UPDATE=true` を設定し、背後の自動更新を止めます。`1` では止まらないという報告があるので `true` を使います。
+- 一時 HOME の実測では、この設定のまま `agy update` が 1.6.0 を 1.6.2 へ更新しました。停止の設定が背後の更新を実際に止めることは未確認です。
+- installer は版を指定できず、常に最新版を入れます。古い版を入れる公式の手順は見つかっていません。
+- installer は `agy install` を呼び、PATH が通っていても `~/.bashrc`、`~/.bash_profile`、`~/.profile` に追記します。導入後に管理版の shell profile を適用し直します。
 
 ## Claude Code
 
@@ -59,4 +67,4 @@ Claude Code についての決定は次のとおりです。
 
 ## Verification boundary
 
-評価と bats で、devShell に `claude-code`、PATH 上の `codex`、`copilot-cli` がないこと、隔離用の env 値が upstream output であること、standalone 配置の sandbox 実行と `auth.json` の拒否を確認します。実機の standalone 版への切替、実認証での `codex-worktree`、aarch64 の2 system の実行は未確認です。
+評価と bats で、devShell に `claude-code`、PATH 上の `codex`、`copilot-cli`、`antigravity-cli` がないこと、隔離用の env 値が upstream output であること、standalone 配置の sandbox 実行と `auth.json` の拒否を確認します。実機の standalone 版への切替、実認証での `codex-worktree`、aarch64 の2 system の実行は未確認です。

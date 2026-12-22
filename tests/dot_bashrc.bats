@@ -205,7 +205,7 @@ STUB_EOF
 
 @test "非対話シェルでも AI CLI の背後の自動更新を止める（ADR-0097）" {
   run env -i HOME="$FAKE_HOME" PATH=/usr/bin:/bin /bin/bash --noprofile --norc -c \
-    "source '$GENERATED_BASHRC'; printf '%s\\n' \"\${COPILOT_AUTO_UPDATE:-unset}\""
+    "source '$GENERATED_BASHRC'; printf '%s %s\\n' \"\${COPILOT_AUTO_UPDATE:-unset}\" \"\${AGY_CLI_DISABLE_AUTO_UPDATE:-unset}\""
   [ "$status" -eq 0 ]
-  [ "$output" = false ]
+  [ "$output" = 'false true' ]
 }

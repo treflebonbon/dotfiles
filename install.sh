@@ -44,7 +44,7 @@ fi
 # ~/.local/bin を PATH に追加（chezmoi のインストール先）
 export PATH="$HOME/.local/bin:$PATH"
 
-# AI CLI は Nix から配らない（ADR-0097）。配備中の plugin 同期が claude と codex を必要とする。
+# AI CLI は Nix から配らない（ADR-0097）。配備中の plugin 同期が claude、codex、agy を必要とする。
 _missing_ai_cli=0
 _require_ai_cli() {
   command -v "$1" &>/dev/null && return 0
@@ -54,6 +54,7 @@ _require_ai_cli() {
 }
 _require_ai_cli claude 'curl -fsSL https://claude.ai/install.sh | bash'
 _require_ai_cli codex 'curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh'
+_require_ai_cli agy 'curl -fsSL https://antigravity.google/cli/install.sh | bash'
 [ "$_missing_ai_cli" -eq 0 ] || exit 1
 
 # gh (GitHub CLI) チェック — soft prerequisite

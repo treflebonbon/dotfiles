@@ -113,7 +113,6 @@ in
   ]
   ++ lib.optionals (forWsl && pkgs.stdenv.isLinux) [ llm.herdr ]
   ++ [
-    llm.antigravity-cli
 
     # --- Code Review Context ---
     # CLI only. Each repository decides whether to build a graph and add a
