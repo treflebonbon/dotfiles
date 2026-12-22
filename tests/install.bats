@@ -12,6 +12,7 @@ setup() {
 
   # 依存で使われるコマンドをスタブ
   stub_cmd chezmoi
+  stub_cmd claude
   cat >"$TEST_BIN_DIR/nix" <<'STUB'
 #!/bin/bash
 echo "nix $*" >> "$TEST_LOG"
@@ -108,6 +109,19 @@ STUB
   refute_log_contains 'curl'
   refute_log_contains 'nix '
   refute_log_contains 'direnv'
+}
+
+@test "claude がない場合は公式の導入手順を示して導入を始める前に停止する" {
+  unstub_cmd claude
+
+  run_install
+
+  assert_failure
+  assert_output --partial 'claude is required'
+  assert_output --partial 'https://claude.ai/install.sh'
+  refute_log_contains 'chezmoi'
+  refute_log_contains 'curl'
+  refute_log_contains 'nix '
 }
 
 @test "SHA-256 コマンドがない場合は導入を始める前に停止する" {

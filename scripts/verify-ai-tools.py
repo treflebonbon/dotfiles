@@ -14,7 +14,6 @@ from verification_env import create_environment, new_runtime, sandbox_prefix
 
 
 TOOLS = {
-    "claude-code": "claude",
     "codex": "codex",
     "copilot-cli": "copilot",
     "antigravity-cli": "agy",
@@ -214,7 +213,7 @@ def main():
             file=sys.stderr,
         )
     else:
-        print("PASS: 5 CLIの候補outputと実起動が一致しました", flush=True)
+        print("PASS: 4 CLIの候補outputと実起動が一致しました", flush=True)
     return status
 
 

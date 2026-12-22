@@ -2,7 +2,7 @@
 # shellcheck shell=bash
 # nix-devshell の global env cache を best-effort で source する。
 # 親シェルが nix-devshell 環境を継承していない場合 (例: chezmoi apply
-# が devpod 起動直後に走るケース) で、apm / claude などの devShell 由来 CLI を
+# が devpod 起動直後に走るケース) で、apm / codex などの devShell 由来 CLI を
 # PATH に乗せるために使う。
 #
 # cache が存在しなければ何もせずに return 0。呼び出し側はその後の command -v X で
