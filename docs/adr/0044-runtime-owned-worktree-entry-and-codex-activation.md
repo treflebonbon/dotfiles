@@ -73,7 +73,7 @@ root dotenv の書込み、別名・下位・別 repo の秘密、home 保護対
 
 ## 2026-12-22 amendment: `codex-orca` の廃止
 
-`codex-orca` の argv 転送契約（Decision と Boundaries の該当文、Verification Matrix の Orca compatibility 行）は、shim の廃止により無効になった（[ADR-0046](0046-separate-orca-native-worktree-entry.md)）。`codex-worktree` の契約は変わらない。
+`codex-orca` の argv 転送契約（Decision と Boundaries の該当文、Verification Matrix の Orca compatibility 行）は、shim の廃止により無効になった（[ADR-0046](0046-separate-orca-native-worktree-entry.md)）。`codex-worktree` の起動 profile は `dotfiles-secure` から `dotfiles` に変わった（[ADR-0091](0091-base-default-codex-permissions-on-workspace.md)）。Decision と Boundaries の `dotfiles-secure` は、この変更後の `dotfiles` として読む。
 
 ## Verification Matrix
 
