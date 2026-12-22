@@ -31,6 +31,8 @@ Orca 1.4.317 の bundle を静的に読むと、`DISABLE_AUTOUPDATER` と `minim
 - root 所有で読み取り専用の Nix store ではなく、利用ユーザーが書き換えられる `~/.local` の実体を実行します。
 - `minimumVersion` は Nix の品質 floor と同じではありません。下限未満への更新を拒みますが、下限未満の版の起動は拒みません。
 - `minimumVersion` があると、Orca の自動更新は無効になります。今回は手動更新を選ぶので支障はありません。
+- 管理設定の Codex の sandbox は `/nix` と `~/.local/bin` を読めますが、実体のある `~/.local/share/claude` は許可していません。Codex の sandbox 内からは `claude` を実行できない見込みです（未確認）。
+- 切替直後の実機の版が下限より古い場合は、更新するまで下限を下回ったまま起動します。
 
 ## 戻し方
 

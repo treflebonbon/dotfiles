@@ -462,7 +462,7 @@ Claude Code は 2.1.260 で `permissions.blockReadsOutsideWorkingDirectories` �
 
 コミュニティ製 `gws` は devShell から外した。Google 公式の Workspace CLI は `gwscli` で、Nix では管理せず、公式 install script（`curl -fsSL https://dl.google.com/workspace-cli/install.sh | bash`、`~/.local/bin`、`GWSCLI_INSTALL_DIR` で変更）で手動導入する。更新は install script の再実行だけで行う。配布 URL に版がなく、公式文書にチェックサム・署名の手段がないため Nix の hash 固定は採らない。同梱 skill が必要になった場合は、直接配置せず `apm.yml` への追加候補として提示する。
 
-2027-02-01 から AI agent が駆動する Workspace 利用に Google MCP / 公式 CLI の要件が技術的に強制される。AI agent に `gwscli` を使わせる前に規約の最新版を確認する。`gwq` は Google と無関係で、`agy` は人が直接起動するか skill 同期（`sync_agy`）だけで使う。AI CLI 3 種は llm-agents 経由を維持する。判断の根拠と再検討の条件は [調査記録](../docs/research/tool-distribution-official-vs-llm-agents-20261130.md) を参照する。
+2027-02-01 から AI agent が駆動する Workspace 利用に Google MCP / 公式 CLI の要件が技術的に強制される。AI agent に `gwscli` を使わせる前に規約の最新版を確認する。`gwq` は Google と無関係で、`agy` は人が直接起動するか skill 同期（`sync_agy`）だけで使う。Codex と Antigravity CLI は llm-agents 経由を維持し、Claude Code は native installer で導入する（[ADR-0097](../docs/adr/0097-install-claude-code-with-the-native-installer.md)）。判断の根拠と再検討の条件は [調査記録](../docs/research/tool-distribution-official-vs-llm-agents-20261130.md) を参照する。
 
 ## claude-code 2.1.199 以降の挙動変更（設計→実装ワークフローへの影響）
 
@@ -510,7 +510,7 @@ Claude Code は 2.1.260 で `permissions.blockReadsOutsideWorkingDirectories` �
 - 2026-07 の調査時点では GitHub Release Notes（v2.1.200）に記載のない機能だった。インストール済みバイナリの文字列解析で存在と挙動を確認: env var 未設定でも内部の段階的ロールアウトフラグ（`tengu_sage_compass2`）で一部セッションは既に有効化されうる。env var を明示すると (a) そのロールアウトフラグをバイパスして強制 ON、(b) `advisorModel` の互換性チェック（advisor はベースモデル以上の能力が必要、という catalog 上の rank 比較）も丸ごとスキップされる。
 - 緊急停止用に `CLAUDE_CODE_DISABLE_ADVISOR_TOOL` という kill switch も存在する。
 - advisor 呼び出しは advisor モデルのレートで別課金され、コスト・レイテンシが増える（`effortLevel: high` と方向性は同じだが二重に効く）。
-- `tengu_sage_compass2` フラグや互換性チェックのバイパス挙動は、公式ドキュメントではなくインストール済みバイナリの文字列解析から得た非公式情報。再検証のトリガーは床上げではなく **pin 上の claude-code version の変化**（実際に動くのは pin 側の binary であり、床据え置きのまま pin だけ進む回がある）。その回にこの節も併せて確認し、内部実装が変わっていないかを見ること。
+- `tengu_sage_compass2` フラグや互換性チェックのバイパス挙動は、公式ドキュメントではなくインストール済みバイナリの文字列解析から得た非公式情報。再検証のトリガーは `minimumVersion` の引き上げではなく **実際に動く `claude --version` の変化**（native installer の版は下限と別に進む）。版が変わったらこの節も併せて確認し、内部実装が変わっていないかを見ること。
 
 2026-11-18 時点では [Claude Code の公式 advisor 資料](https://code.claude.com/docs/en/advisor)が `advisorModel` と Opus 5.5 → Fable の組合せを説明している。2026-11-30 に実行 `sonnet`、advisor `opus` へ戻した（Opus は候補 alias で Sonnet 以上の rank。公式対応表での照合は未実施）。以下のバイナリ調査は各日付の履歴であり、現行版の内部構造を保証しない。2026-11-18 の Fable 構成で必要だった利用資格・usage credits の同意は、現行の管理値には不要。実 advisor 呼出しは未確認。
 
