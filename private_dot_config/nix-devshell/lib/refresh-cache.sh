@@ -188,6 +188,18 @@ _nix_devshell_refresh_locked() {
   return 0
 }
 
+# Nix の版を公開していた管理リンクは、古い store の版を起動し続ける。消すと未導入の端末で CLI が
+# なくなるため、保持して公式 installer の導入を案内する（installer はリンクを置き換える。ADR-0097）。
+_nix_devshell_warn_retired_links() {
+  local cli entry
+  for cli in codex copilot; do
+    entry="$HOME/.local/bin/$cli"
+    if [ -L "$entry" ] && [ "$(readlink "$entry")" = "$1.$cli" ]; then
+      printf 'refresh-nix-devshell-cache: %s は移行前の管理リンクです。README の「AI CLI」の手順で %s の公式版を導入してください。\n' "$entry" "$cli" >&2
+    fi
+  done
+}
+
 refresh_nix_devshell_cache() {
   local DIR="${1:-$HOME/.config/nix-devshell}"
   local CACHE="${2:-$HOME/.cache/nix-devshell-global-env.bash}"
@@ -203,6 +215,8 @@ refresh_nix_devshell_cache() {
     [ "$required" != 1 ]
     return
   fi
+
+  _nix_devshell_warn_retired_links "$CACHE"
 
   # lock file は置換・削除しない。待機者と次の呼出しが同じ inode を使う。
   # function redirection で FD を呼出し元へ残さず、更新 process の終了でも解放する。
