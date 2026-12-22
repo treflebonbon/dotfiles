@@ -11,9 +11,13 @@ status: accepted
 
 オーナーは、AI CLI を Orca から更新できるようにするため、まず Claude Code だけを試しました。反映後、Orca の更新ボタンは使えませんでした（原因は不明）。オーナーは、ボタンがなくても残りの CLI を移し、更新は各 CLI の update コマンドで行うと決めました。この決定は、[ADR-0094](0094-pin-official-ai-cli-binaries-individually.md) の配布方針と [ADR-0045](0045-separate-llm-agents-and-apm-update-units.md) の品質 floor を、移した CLI の普段使いについて置き換えます。
 
+## 共通の扱い
+
+`install.sh` は必須の CLI がなければ、公式の導入手順をまとめて示して停止します。自動では導入しません。
+
 ## Codex
 
-- 普段使いの Codex は公式の standalone installer の版（`~/.local/bin/codex`、実体は `~/.codex/packages/standalone`）を使います。更新は `codex update` です。
+- 普段使いの Codex は公式の standalone installer の版（`~/.local/bin/codex`、実体は `~/.codex/packages/standalone`）を使います。更新は `env -u CODEX_HOME codex update` です。導入と更新は `CODEX_HOME` の下に package を置くので、別の `CODEX_HOME` を持つ端末（Orca が起動する端末など）でそのまま実行すると、管理 profile が許可する場所から外れます。
 - ユーザー devShell の `NIX_DEVSHELL_CODEX_BIN` と `minCodex` は残します。隔離実行（`codex-worktree`、`devshell-env codex|admit`）とテストだけが使い、PATH には載せません。
 - 公開 skills repo の隔離は Codex が `/nix/store` にあることを要求します。この条件は緩めず、`sync-skills-plugin` がキャッシュの `NIX_DEVSHELL_CODEX_BIN` を PATH の先頭に置いて隔離の入口を起動します。テストは `tests/setup_suite.bash` が同じ版を先頭に置きます。
 - Codex は sandbox 内で自分の実体を再実行するため、管理 profile は `~/.codex/packages/standalone` だけを読み取り許可にします。一時 HOME の実測では、許可がないと sandbox が起動せず、許可があるとコマンドが動き、`~/.codex/auth.json` は拒否されたままでした。
@@ -38,14 +42,6 @@ status: accepted
 
 ## Claude Code
 
-Claude Code についての決定は次のとおりです。
-
-## 共通の扱い
-
-`install.sh` は必須の CLI がなければ、公式の導入手順をまとめて示して停止します。自動では導入しません。
-
-## Decision
-
 - ユーザー devShell は `claude-code` を配りません。`minClaudeCode` は撤去します。`llm-agents` input と Codex の品質 floor は変えません。
 - Claude Code は公式の native installer の版（`~/.local/bin/claude`）を使います。
 - 管理設定の `env` で `DISABLE_AUTOUPDATER=1` を設定し、背後の自動更新を止めます。手動の `claude update` は使えます。`DISABLE_UPDATES` は手動更新も止めるので設定しません。
@@ -60,6 +56,8 @@ Claude Code についての決定は次のとおりです。
 - `minimumVersion` は Nix の品質 floor と同じではありません。下限未満への更新を拒みますが、下限未満の版の起動は拒みません。
 - 管理設定の Codex の sandbox は実体のある `~/.local/share/claude` は許可していません。Codex の sandbox 内からは `claude` を実行できない見込みです（未確認）。
 - 切替直後の実機の版が下限より古い場合は、更新するまで下限を下回ったまま起動します。
+
+- 背後の自動更新を止める環境変数は、管理 shell の設定を読んだ process とその子にだけ届きます。GUI から直接起動した process や、非対話の zsh から起動した CLI には届きません。
 
 ## 戻し方
 

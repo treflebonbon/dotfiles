@@ -4,10 +4,12 @@ title: AI CLI の公式バイナリを個別に Nix で固定する
 description: Orca や IDE の更新案内を起点に、対象 CLI だけを検証・配備し、採用済みの旧版へ戻せるようにする。
 tags: [adr, nix, cli, orca, copilot]
 timestamp: 2026-12-14
-status: accepted
+status: superseded
 ---
 
 # AI CLI の公式バイナリを個別に Nix で固定する
+
+> 2026-12-22: [ADR-0097](0097-install-claude-code-with-the-native-installer.md) が、この配布方針と Copilot の固定・検証・復旧手順を置き換えた。AI CLI は公式の installer で導入し、各 CLI の update コマンドで更新する。以下は当時の判断記録として保持する。
 
 Orca や IDE に更新案内が出たときに、実際に利用する CLI を検証済みの版へ更新できるようにする。Claude Code、Codex、Antigravity CLI、GitHub Copilot CLI の固定版は dotfiles が CLI ごとに選ぶ。共通 snapshot からの移行は Copilot から始め、適合する公式配布物や検証結果が揃うまでは対象 CLI の採用済み配布を使う。[設計対話と既存経路の調査](../research/tool-distribution-official-vs-llm-agents-20261130.md#配布経路の再検討2026-12-14grill-with-docs)
 
