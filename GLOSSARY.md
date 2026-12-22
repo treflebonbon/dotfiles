@@ -34,9 +34,7 @@
 
 **Design Hook 互換性ゲート**: Impeccable の更新候補が、Claude Code / Codex の quiet・fail-soft・per-edit / deep-pass 契約を維持できるかを判定する更新境界。契約変更へ追従できない候補は採用せず、最新の互換 revision に戻す。 _Avoid_: hook test, latest pin, smoke check
 
-**品質 floor**: 導入済み AI ツールについて、運用上不可欠な挙動を保証する最低 release。snapshot の実際の version とは独立し、具体的な品質根拠がある場合だけ引き上げる。native installer の Claude Code では更新の下限（`minimumVersion`）が代わりになり、起動の拒否は含まない。 _Avoid_: 最新版, pin version, minimum version
-
-**品質 floor 判定**: 導入済み AI ツールの版が品質 floor を満たしているかで採用可否を決める判定。採用根拠となった機能自体の動作確認とは区別する。 _Avoid_: 機能検証, 品質保証テスト
+**品質 floor**: 導入済み AI ツールについて、運用上不可欠な挙動を保証する最低 release。具体的な品質根拠がある場合だけ引き上げる。現在は native installer の Claude Code の更新の下限（`minimumVersion`）だけで、起動の拒否は含まない。 _Avoid_: 最新版, pin version, minimum version
 
 **更新単位**: 同じ互換性ゲート、検証結果、配備境界、rollback 境界を共有して一緒に採用する導入済み AI ツールセットまたは Agent Skill セットの変更群。payload や workflow 契約が大きく異なる変更は、同じ upstream 更新でも別の更新単位に分ける。 _Avoid_: 一括更新, 全部入り update, upstream の更新
 

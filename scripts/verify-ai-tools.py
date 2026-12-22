@@ -172,7 +172,7 @@ def main():
             file=sys.stderr,
         )
     else:
-        print("PASS: 1 CLIの候補outputと実起動が一致しました", flush=True)
+        print(f"PASS: {len(TOOLS)} CLIの候補outputと実起動が一致しました", flush=True)
     return status
 
 

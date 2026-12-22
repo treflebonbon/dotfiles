@@ -260,20 +260,32 @@ prepare_codex_permission_roots() {
   : >"$home/.gitconfig"
 }
 
+# codex がない環境では setup_suite の stub が理由を表示して失敗する。否定の assertion だけで通さないために使う。
+require_codex() {
+  codex --version >/dev/null
+}
+
+# bwrap の仮想 HOME（/home/probe）で使う codex を SANDBOX_CODEX に置く。standalone の package は /nix/store の
+# 外にあるので、実配置と同じ場所へ、その版だけを読み取り専用で見せる引数を SANDBOX_CODEX_BIND に置く。
+bind_standalone_codex() {
+  SANDBOX_CODEX="$DOTFILES_TEST_CODEX"
+  SANDBOX_CODEX_BIND=()
+  if [[ "$SANDBOX_CODEX" != /nix/store/* ]]; then
+    local release=/home/probe/.codex/packages/standalone/releases/host
+    SANDBOX_CODEX_BIND=(--ro-bind "${SANDBOX_CODEX%/bin/*}" "$release")
+    SANDBOX_CODEX="$release/bin/${SANDBOX_CODEX##*/}"
+  fi
+}
+
 run_codex_with_virtual_home() {
   local home="$1"
   local workspace="$2"
   local codex bwrap store_path
   shift 2
-  codex="$DOTFILES_TEST_CODEX"
+  require_codex || return 1
+  bind_standalone_codex
+  codex="$SANDBOX_CODEX"
   bwrap="$(command -v bwrap)"
-  # standalone の package は /nix/store の外にある。実配置と同じ仮想 HOME の下へ、読み取り専用でその版だけを見せる。
-  local package=()
-  if [[ "$codex" != /nix/store/* ]]; then
-    local release=/home/probe/.codex/packages/standalone/releases/host
-    package=(--ro-bind "${codex%/bin/*}" "$release")
-    codex="$release/bin/${codex##*/}"
-  fi
   store_path="$(python3 -c 'import os; print(":".join(path for path in os.environ["PATH"].split(":") if path.startswith("/nix/store/")))')"
   # 他 suite の一時 directory 削除と Codex の glob scan を競合させない。
   run "$bwrap" \
@@ -282,7 +294,7 @@ run_codex_with_virtual_home() {
     --dir /nix --dir /nix/store --ro-bind /nix/store /nix/store \
     --dir /tmp --dir /tmp/codex --bind "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" \
     --dir /home --dir /home/probe --bind "$home" /home/probe \
-    "${package[@]}" \
+    "${SANDBOX_CODEX_BIND[@]}" \
     --setenv PATH "$store_path" \
     --setenv HOME /home/probe \
     --setenv CODEX_HOME /home/probe/.codex \
@@ -734,6 +746,7 @@ SH
   create_ponytail_marketplace_fixture "$BATS_TEST_TMPDIR/ponytail-marketplace-fixture"
   export PONYTAIL_MARKETPLACE_SOURCE="$BATS_TEST_TMPDIR/ponytail-marketplace-fixture"
   export PONYTAIL_MARKETPLACE_REF=""
+  require_codex
   # Deliberately incomplete managed config (mirrors the migration fixture
   # above): missing default_permissions makes the merged result something
   # the codex binary itself rejects, independent of the ponytail logic.
@@ -1006,6 +1019,7 @@ PY
       --tmpfs /tmp --dir /tmp/codex \
       --bind "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR" --dev /dev --proc /proc \
       --ro-bind-try "$BATS_SUITE_TMPDIR/codex-bin" "$BATS_SUITE_TMPDIR/codex-bin" \
+      --ro-bind-try "$BATS_SUITE_TMPDIR/no-codex" "$BATS_SUITE_TMPDIR/no-codex" \
       --chdir "$workspace")
   fi
 
@@ -2087,6 +2101,7 @@ extends = ":workspace"
 ":minimal" = "read"
 ":slash_tmp" = "deny"
 "/nix" = "read"
+"~/.codex/packages/standalone" = "read"
 EOF
 target="$HOME/.codex/plugins/cache/old/probe.txt"
 mkdir -p "$(dirname "$target")"
@@ -2133,12 +2148,15 @@ SH
   bash_path="$(command -v bash)"
   store_path="$(python3 -c 'import os; print(":".join(path for path in os.environ["PATH"].split(":") if path.startswith("/nix/store/")))')"
   env_path="$(python3 -c 'import os; print(next(path + "/env" for path in os.environ["PATH"].split(":") if path.startswith("/nix/store/") and os.access(path + "/env", os.X_OK)))')"
+  require_codex
+  bind_standalone_codex
 
   run "$bwrap" --unshare-all --die-with-parent --new-session \
     --tmpfs / --dev /dev --proc /proc \
     --dir /nix --dir /nix/store --ro-bind /nix/store /nix/store \
     --dir /tmp --dir /tmp/codex \
     --dir /home --dir /home/probe --bind "$fixture_home" /home/probe \
+    "${SANDBOX_CODEX_BIND[@]}" \
     --dir /work --bind "$workspace" /work \
     --dir /repo --ro-bind "$CODEX_RENDER_SOURCE" /repo \
     --dir /run --dir /run/bin \
@@ -2146,7 +2164,7 @@ SH
     --ro-bind "$BATS_TEST_TMPDIR/runtime-bin/sync-skills-plugin" /run/bin/sync-skills-plugin \
     --bind "$SKILLS_PLUGIN_SYNC_LOG" /run/plugin-sync.log \
     --dir /usr --dir /usr/bin --ro-bind "$env_path" /usr/bin/env \
-    --setenv PATH "/run/bin:$store_path" \
+    --setenv PATH "/run/bin:${SANDBOX_CODEX%/*}:$store_path" \
     --setenv PROJECT_ROOT /repo \
     --setenv SKILLS_PLUGIN_SYNC_LOG /run/plugin-sync.log \
     --setenv HOME /home/probe \

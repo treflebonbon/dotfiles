@@ -110,7 +110,7 @@ python3 scripts/verification_env.py --managed-browser "$PWD" -- COMMAND...
 
 WSL から `powershell.exe` へ複数行のスクリプトを渡すときは、`-Command "$script"` の引数で渡す（confirmed、2026-10-23、#496）。stdin（`-Command -`）で渡すと、`-NonInteractive` の有無にかかわらず、エラーも含めて出力が消えた。`MSFT_NetTCPConnection` の `-Filter` に `LocalPort >= …` のような範囲比較を書くと `0x80041017` で失敗するため、`State` などの等価条件だけをプロバイダに渡し、範囲の絞り込みは PowerShell 側の `Where-Object` で行う。
 
-評価・起動ログ、Nix の metadata 出力、終了コードは `/tmp/codex/ai-tools-*/` の `evaluation.log`／`startup.log`／`metadata.json`／`exit-code` に残す。隔離した HOME／XDG／TMP の各 directory は終了時に削除し、診断用の log root は残す。source tree には隔離用の `tmp/` を作らない。不正 metadata の原文と診断も保持し、評価・metadata・version 検証に失敗した場合は後続コマンドを実行しない。後続テストの TAP は既存の `tmp/test-run.*/tap.log` で確認する。この helper は repo 内の手動入口で、HOME への配備や既存 runner／hook への自動配線はしない。認証ファイルの読取りと network を絞る Codex 検証セッションは、`codex -c 'default_permissions="dotfiles"'` で起動する。環境変数は分離しない（限界は [ADR-0098](adr/0098-retire-raw-codex-isolation.md)）。現在のセッションや Claude／Antigravity の対話セッションの起動方法は、この検証 helper では変更しない。品質 floor の根拠機能、Playwright／Impeccable の runtime は既存の個別 gate で検証する。
+評価・起動ログ、Nix の metadata 出力、終了コードは `/tmp/codex/ai-tools-*/` の `evaluation.log`／`startup.log`／`metadata.json`／`exit-code` に残す。隔離した HOME／XDG／TMP の各 directory は終了時に削除し、診断用の log root は残す。source tree には隔離用の `tmp/` を作らない。不正 metadata の原文と診断も保持し、評価・metadata・version 検証に失敗した場合は後続コマンドを実行しない。後続テストの TAP は既存の `tmp/test-run.*/tap.log` で確認する。この helper は repo 内の手動入口で、HOME への配備や既存 runner／hook への自動配線はしない。認証ファイルの読取りと network を絞る Codex 検証セッションは、`codex -c 'default_permissions="dotfiles"'` で起動する。環境変数は分離しない（限界は [ADR-0098](adr/0098-retire-raw-codex-isolation.md)）。現在のセッションや Claude／Antigravity の対話セッションの起動方法は、この検証 helper では変更しない。Playwright／Impeccable の runtime は既存の個別 gate で検証する。
 
 ### 変更対象の実ランタイム検証
 

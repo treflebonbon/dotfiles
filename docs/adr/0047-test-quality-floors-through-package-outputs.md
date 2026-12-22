@@ -9,7 +9,7 @@ status: accepted
 
 # 品質 floor 判定を配備する package の出力で検証する
 
-> 2026-12-23 に Nix の Codex と `minCodex` を撤去した（[ADR-0098](0098-retire-raw-codex-isolation.md)）。本文の Codex の品質 floor と固定版に関する記述は当時の判断記録である。
+> 2026-12-23 に Nix の Codex と `minCodex` を撤去した（[ADR-0098](0098-retire-raw-codex-isolation.md)）。本文の Codex の品質 floor、固定版、削除した `tests/ai-quality-floor.bats` に関する記述は当時の判断記録である。
 
 Claude Code／Codex の品質 floor は、承認済み最低 release より古い版を配備しないための採否条件である。文字列を確認するテストでは、条件が宣言されていても実際の配備時に判定を迂回する変更を検出できない。[設計合意](../research/quality-floor-validation-design-2026-09-07.md)に従い、既存の ai.nix の引数へ version metadata を与え、`packages` 出力から採否と診断を検証する。
 
