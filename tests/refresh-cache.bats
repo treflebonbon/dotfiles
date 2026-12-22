@@ -710,3 +710,23 @@ STUB
   assert_success
   assert_cache_version fresh
 }
+
+@test "移行前の管理リンクは保持したまま公式 installer の導入を案内する（ADR-0097）" {
+  stub_cmd_with_output nix 'export CACHE_VERSION=fresh'
+  local cache="$FAKE_HOME/.cache/nix-devshell-global-env.bash"
+  local entry="$FAKE_HOME/.local/bin/copilot"
+  mkdir -p "$FAKE_HOME/.local/bin"
+  ln -s "$cache.copilot" "$entry"
+  printf '#!/bin/sh\n' >"$FAKE_HOME/.local/bin/codex"
+
+  run_required_refresh
+
+  assert_success
+  assert_output --partial "$entry は移行前の管理リンクです"
+  refute_output --partial ".local/bin/codex は"
+  [ "$(readlink "$entry")" = "$cache.copilot" ]
+
+  # キャッシュが新しく再評価しない回でも案内する。
+  run_required_refresh
+  assert_output --partial "$entry は移行前の管理リンクです"
+}
