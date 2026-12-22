@@ -9,7 +9,7 @@ status: accepted
 
 # llm-agents snapshot を更新し Opus 5.6 と Sonnet 5.6 を利用可能にする
 
-オーナーの指示「dotfiles ツール更新 claude opus 5.6 sonnet 5.6」を受けて実施した。Claude Opus 5.6（`claude-opus-5-6`）と Claude Sonnet 5.6（`claude-sonnet-5-6`）は、Anthropic の [Models overview](https://platform.claude.com/docs/en/about-claude/models/overview) に実在する ID として掲載されている。[ADR-0064](0064-update-llm-agents-snapshot-for-opus-5-5.md) と [ADR-0069](0069-update-llm-agents-snapshot-for-sonnet-5-5.md) と同じく、モデル品質・metadata の正確性を根拠に、[ADR-0045](0045-separate-llm-agents-and-apm-update-units.md) の更新単位のうち llm-agents snapshot だけを更新する。
+オーナーの指示「dotfiles ツール更新 claude opus 5.6 sonnet 5.6」を受けて実施した。Claude Opus 5.6（`claude-opus-5-6`）と Claude Sonnet 5.6（`claude-sonnet-5-6`）は、Anthropic の [Models overview](https://platform.claude.com/docs/en/about-claude/models/overview) に実在する ID として掲載されている。[ADR-0064](0064-update-llm-agents-snapshot-for-opus-5-5.md) と [ADR-0069](0069-update-llm-agents-snapshot-for-sonnet-5-5.md) と同じく、モデル品質・metadata の正確性を根拠に、[ADR-0045](0045-separate-llm-agents-and-apm-update-units.md) の Decision（四つの更新単位）のうち llm-agents snapshot だけを更新する。
 
 ## Decision
 

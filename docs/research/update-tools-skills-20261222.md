@@ -1,6 +1,6 @@
 # Claude 5.6 対応の llm-agents snapshot 更新（2026-12-22）
 
-依頼は「dotfiles ツール更新 claude opus 5.6 sonnet 5.6」。判断は [ADR-0096](../adr/0096-update-llm-agents-snapshot-for-opus-5-6-and-sonnet-5-6.md) に記録した。
+依頼は「dotfiles ツール更新 claude opus 5.6 sonnet 5.6」。更新単位は [ADR-0045](../adr/0045-separate-llm-agents-and-apm-update-units.md) の Decision（四つの更新単位）と Verification boundary に従い、llm-agents snapshot だけを扱う。判断は [ADR-0096](../adr/0096-update-llm-agents-snapshot-for-opus-5-6-and-sonnet-5-6.md) に記録した。
 
 ## 一次情報
 
