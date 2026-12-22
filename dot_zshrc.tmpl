@@ -1,6 +1,12 @@
 # Installed by treflebonbon/dotfiles (chezmoi)
 # zsh configuration managed by chezmoi (macOS only — see ADR-0020)
 
+# 公式 installer で導入する AI CLI の置き場所（ADR-0097）。
+case ":$PATH:" in
+  *":$HOME/.local/bin:"*) ;;
+  *) export PATH="$HOME/.local/bin:$PATH" ;;
+esac
+
 # nix-devshell グローバル環境を有効化（bash 版 dot_bashrc.tmpl と同じ
 # stale-while-revalidate キャッシュを流用）。プロジェクト開発シェルの外
 # （$HOME 直下等、通常の macOS ログインシェル）でも、以降の command -v
