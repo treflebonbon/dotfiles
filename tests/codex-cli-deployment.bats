@@ -18,18 +18,12 @@ setup() {
     stub_real_cmd "$name"
   done
   stub_hash_cmd
-  cat >"$FAKE_HOME/releases/first/bin/codex" <<'CLI'
-#!/bin/sh
-printf 'codex-cli first\n'
-CLI
-  chmod +x "$FAKE_HOME/releases/first/bin/codex"
   printf '#!/bin/sh\nprintf "copilot first\\n"\n' >"$FAKE_HOME/releases/first/bin/copilot"
   chmod +x "$FAKE_HOME/releases/first/bin/copilot"
   cat >"$TEST_BIN_DIR/nix" <<'NIX'
 #!/bin/bash
 printf 'nix %s\n' "$*" >>"$TEST_LOG"
-printf 'export NIX_DEVSHELL_CODEX_BIN=%q\n' "$HOME/releases/$(cat "$HOME/.config/nix-devshell/version")/bin/codex"
-printf 'export NIX_DEVSHELL_COPILOT_BIN=%q\n' "$HOME/releases/$(cat "$HOME/.config/nix-devshell/copilot-version" 2>/dev/null || printf first)/bin/copilot"
+printf 'export NIX_DEVSHELL_COPILOT_BIN=%q\n' "$HOME/releases/$(cat "$HOME/.config/nix-devshell/version")/bin/copilot"
 NIX
   chmod +x "$TEST_BIN_DIR/nix"
 }
@@ -39,11 +33,11 @@ deploy() {
     /bin/bash "$PROJECT_ROOT/run_after_00-refresh-nix-devshell-cache.sh"
 }
 
-check_codex() {
+check_copilot() {
   run env -i HOME="$FAKE_HOME" PATH=/usr/bin:/bin TEST_LOG="$TEST_LOG" \
-    /bin/bash --noprofile -lc '. "$HOME/.bash_profile"; codex --version'
+    /bin/bash --noprofile -lc '. "$HOME/.bash_profile"; copilot --version'
   assert_success
-  assert_output "codex-cli $1"
+  assert_output "copilot $1"
 }
 
 refresh() {
@@ -54,38 +48,15 @@ refresh() {
 
 select_second_version() {
   mkdir -p "$FAKE_HOME/releases/second/bin"
-  printf '#!/bin/sh\nprintf "codex-cli second\\n"\n' >"$FAKE_HOME/releases/second/bin/codex"
-  chmod +x "$FAKE_HOME/releases/second/bin/codex"
+  printf '#!/bin/sh\nprintf "copilot second\\n"\n' >"$FAKE_HOME/releases/second/bin/copilot"
+  chmod +x "$FAKE_HOME/releases/second/bin/copilot"
   printf 'second\n' >"$FAKE_HOME/.config/nix-devshell/version"
 }
 
-@test "配備した Codex を非対話ログインから起動できる" {
+@test "配備した Copilot を非対話ログインから起動できる" {
   deploy
   assert_success
-  check_codex first
-}
-
-@test "Copilot の更新と復旧は非対話ログインに反映され Codex は同じ実体を使う" {
-  local version
-  mkdir -p "$FAKE_HOME/releases/second/bin"
-  printf '#!/bin/sh\nprintf "copilot second\\n"\n' >"$FAKE_HOME/releases/second/bin/copilot"
-  chmod +x "$FAKE_HOME/releases/second/bin/copilot"
-
-  for version in first second first; do
-    printf '%s\n' "$version" >"$FAKE_HOME/.config/nix-devshell/copilot-version"
-    refresh
-    assert_success
-    run env -i HOME="$FAKE_HOME" PATH=/usr/bin:/bin /bin/bash --noprofile -lc '
-      . "$HOME/.bash_profile"
-      readlink -f "$(command -v codex)"
-      readlink -f "$(command -v copilot)"
-      copilot --version
-    '
-    assert_success
-    assert_line --index 0 "$FAKE_HOME/releases/first/bin/codex"
-    assert_line --index 1 "$FAKE_HOME/releases/$version/bin/copilot"
-    assert_line --index 2 "copilot $version"
-  done
+  check_copilot first
 }
 
 @test "pin 更新後の明示キャッシュ更新で選択版へ切り替わる" {
@@ -95,25 +66,25 @@ select_second_version() {
 
   refresh
   assert_success
-  check_codex second
+  check_copilot second
 }
 
 @test "最新キャッシュの背景更新でも欠けた入口を復旧する" {
   deploy
   assert_success
-  rm "$FAKE_HOME/.local/bin/codex"
+  rm "$FAKE_HOME/.local/bin/copilot"
   : >"$TEST_LOG"
 
   refresh 0
   assert_success
   refute_log_contains 'nix print-dev-env'
-  check_codex first
+  check_copilot first
 }
 
 @test "公開と同時に作られたユーザーファイルも保持して配備を続行する" {
   cat >"$TEST_BIN_DIR/ln" <<'LINK'
 #!/bin/bash
-if [ "$3" = "$HOME/.local/bin/codex" ]; then
+if [ "$3" = "$HOME/.local/bin/copilot" ]; then
   printf 'user-owned\n' >"$3"
   exit 1
 fi
@@ -123,15 +94,15 @@ LINK
   deploy
 
   assert_success
-  [ "$(cat "$FAKE_HOME/.local/bin/codex")" = user-owned ]
+  [ "$(cat "$FAKE_HOME/.local/bin/copilot")" = user-owned ]
 }
 
 @test "公開と同時に作られたユーザーのリンクも警告して保持する" {
   cat >"$TEST_BIN_DIR/mv" <<'MOVE'
 #!/bin/bash
 /bin/mv "$@" || exit 1
-if [ "$2" = "$HOME/.cache/nix-devshell-global-env.bash.codex" ]; then
-  /bin/ln -s "$HOME/user-codex" "$HOME/.local/bin/codex"
+if [ "$2" = "$HOME/.cache/nix-devshell-global-env.bash.copilot" ]; then
+  /bin/ln -s "$HOME/user-copilot" "$HOME/.local/bin/copilot"
 fi
 MOVE
 
@@ -139,11 +110,11 @@ MOVE
 
   assert_success
   assert_output --partial '公開中に作られた'
-  [ "$(readlink "$FAKE_HOME/.local/bin/codex")" = "$FAKE_HOME/user-codex" ]
+  [ "$(readlink "$FAKE_HOME/.local/bin/copilot")" = "$FAKE_HOME/user-copilot" ]
 }
 
 @test "ユーザーの通常ファイルとリンクを保持して警告し配備を続行する" {
-  local entry="$FAKE_HOME/.local/bin/codex" kind target
+  local entry="$FAKE_HOME/.local/bin/copilot" kind target
   mkdir -p "$(dirname "$entry")"
   for kind in file executable link broken store; do
     case "$kind" in
@@ -152,7 +123,7 @@ MOVE
       [ "$kind" != executable ] || chmod +x "$entry"
       ;;
     link)
-      target="$FAKE_HOME/releases/first/bin/codex"
+      target="$FAKE_HOME/releases/first/bin/copilot"
       ln -s "$target" "$entry"
       ;;
     broken)
@@ -160,7 +131,7 @@ MOVE
       ln -s "$target" "$entry"
       ;;
     store)
-      target=/nix/store/user-codex/bin/codex
+      target=/nix/store/user-copilot/bin/copilot
       ln -s "$target" "$entry"
       ;;
     esac
@@ -182,35 +153,29 @@ MOVE
   deploy
   assert_success
   select_second_version
-  printf '#!/bin/sh\nprintf "copilot second\\n"\n' >"$FAKE_HOME/releases/second/bin/copilot"
-  chmod +x "$FAKE_HOME/releases/second/bin/copilot"
-  printf 'second\n' >"$FAKE_HOME/.config/nix-devshell/copilot-version"
   cat >"$TEST_BIN_DIR/mv" <<'MOVE'
 #!/bin/bash
-case "$2" in *.codex) exit 23;; esac
+case "$2" in *.copilot) exit 23;; esac
 exec /bin/mv "$@"
 MOVE
 
   refresh 1
   assert_failure
-  check_codex first
-  [ "$(readlink -f "$FAKE_HOME/.local/bin/copilot")" = "$FAKE_HOME/releases/second/bin/copilot" ]
+  check_copilot first
 
-  rm "$FAKE_HOME/.local/bin/copilot"
   : >"$TEST_LOG"
   refresh 0
   assert_success
-  check_codex first
-  [ "$(readlink -f "$FAKE_HOME/.local/bin/copilot")" = "$FAKE_HOME/releases/second/bin/copilot" ]
+  check_copilot first
   refute_log_contains 'nix print-dev-env'
-  grep -q 'Codex の公開に失敗' "$FAKE_HOME/.cache/nix-devshell-refresh.log"
+  grep -q 'Copilot の公開に失敗' "$FAKE_HOME/.cache/nix-devshell-refresh.log"
 
   stub_real_cmd mv
   : >"$TEST_LOG"
   refresh
   assert_success
   refute_log_contains 'nix print-dev-env'
-  check_codex second
+  check_copilot second
 }
 
 @test "Nix 評価の失敗では公開済みの CLI を切り替えない" {
@@ -222,7 +187,7 @@ MOVE
   refresh
 
   assert_failure
-  check_codex first
+  check_copilot first
 }
 
 @test "未定義変数を参照する Nix キャッシュも必須配備で読み込める" {
@@ -233,5 +198,5 @@ NIX
   deploy
 
   assert_success
-  check_codex first
+  check_copilot first
 }

@@ -6,4 +6,8 @@ setup_suite() {
   local git_vars git_var
   git_vars=$(git rev-parse --local-env-vars) || return 1
   while IFS= read -r git_var; do unset "$git_var"; done <<<"$git_vars"
+  # テストの codex は隔離用の Nix 版に揃える。普段使いの standalone 版は版が固定されない（ADR-0097）。
+  if [ -x "${NIX_DEVSHELL_CODEX_BIN:-}" ]; then
+    export PATH="${NIX_DEVSHELL_CODEX_BIN%/*}:$PATH"
+  fi
 }

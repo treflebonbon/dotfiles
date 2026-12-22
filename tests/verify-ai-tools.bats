@@ -70,6 +70,11 @@ else:
     Path(os.environ['HOME'], '.agents').mkdir(exist_ok=True)
     Path(os.environ['HOME'], '.agents', 'hook').write_text('isolated')
     command = sys.argv[sys.argv.index('--command') + 1:]
+    codex_dir = 'old-bin' if os.environ.get('AI_FIXTURE_MODE') == 'old-codex' else None
+    bin_dir = Path(os.environ['AI_FIXTURE_BIN'])
+    if codex_dir:
+        bin_dir = bin_dir.parent / codex_dir
+    os.environ['NIX_DEVSHELL_CODEX_BIN'] = str(bin_dir / 'codex')
     os.execvpe(command[0], command, os.environ)
 PY
   local tool
@@ -677,7 +682,7 @@ PY
   mkdir -p "$BATS_TEST_TMPDIR/old-bin"
   cp "$BIN/codex" "$BATS_TEST_TMPDIR/old-bin/codex"
 
-  run env PATH="$BATS_TEST_TMPDIR/old-bin:$BIN:$PATH" python3 "$PROBE" "$SOURCE" \
+  run env PATH="$BIN:$PATH" AI_FIXTURE_MODE=old-codex python3 "$PROBE" "$SOURCE" \
     -- bash -c 'touch "$1"' -- "$BATS_TEST_TMPDIR/should-not-run"
 
   [ "$status" -ne 0 ]

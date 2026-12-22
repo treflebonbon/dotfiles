@@ -293,14 +293,17 @@ def verify_payload(
     return True
 
 
+CLI_INSTALLERS = {
+    "claude": "curl -fsSL https://claude.ai/install.sh | bash",
+    "codex": "curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh",
+}
+
+
 def resolve_cli(name: str) -> Path:
     candidate = shutil.which(name)
     if candidate is None:
-        hint = (
-            " (install: curl -fsSL https://claude.ai/install.sh | bash)"
-            if name == "claude"
-            else ""
-        )
+        installer = CLI_INSTALLERS.get(name)
+        hint = f" (install: {installer})" if installer else ""
         raise PluginSyncError(f"required CLI is missing: {name}{hint}")
     try:
         executable = Path(candidate).resolve(strict=True)
@@ -2424,23 +2427,23 @@ def resolve_global_cli(
             ) from backup_error
 
 
-def user_bun_bin_dir() -> Path:
+def cached_tool_dir(variable: str, tool: str, label: str) -> Path:
     cache = Path.home() / ".cache/nix-devshell-global-env.bash"
     error_message = (
-        "pinned Bun is unavailable. Refresh the user devShell cache after applying dotfiles."
+        f"pinned {label} is unavailable. Refresh the user devShell cache after applying dotfiles."
     )
     try:
         contents = cache.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
         raise PluginSyncError(error_message) from error
     # Read the Nix assignment as data so dispatch does not run the cached shellHook.
-    match = re.search(r"^NIX_DEVSHELL_BUN_BIN='(/[^'\n\x00:]+/bin/bun)'$", contents, re.M)
+    match = re.search(rf"^{variable}='(/[^'\n\x00:]+/bin/{tool})'$", contents, re.M)
     if not match:
         raise PluginSyncError(error_message)
-    bun = Path(match[1])
-    if not os.access(bun, os.X_OK) or not bun.is_file():
+    path = Path(match[1])
+    if not os.access(path, os.X_OK) or not path.is_file():
         raise PluginSyncError(error_message)
-    return bun.parent
+    return path.parent
 
 
 def exec_global_cli(
@@ -2450,7 +2453,7 @@ def exec_global_cli(
     argv = [str(executable), *arguments]
     env = cli_environment()
     if pinned and name in BUN_GLOBAL_CLI_NAMES:
-        bun_bin = user_bun_bin_dir()
+        bun_bin = cached_tool_dir("NIX_DEVSHELL_BUN_BIN", "bun", "Bun")
         env["PATH"] = os.pathsep.join((str(bun_bin), env.get("PATH", os.defpath)))
     try:
         os.execve(str(executable), argv, env)
@@ -2487,7 +2490,11 @@ def exec_raw_runtime(
     argv = [str(entry), *arguments]
     if command != "codex-worktree":
         argv.insert(1, command)
-    os.execv(str(entry), argv)
+    # The isolation requires a Nix store Codex; the everyday Codex on PATH is standalone.
+    codex_bin = cached_tool_dir("NIX_DEVSHELL_CODEX_BIN", "codex", "Codex")
+    env = cli_environment()
+    env["PATH"] = os.pathsep.join((str(codex_bin), env.get("PATH", os.defpath)))
+    os.execve(str(entry), argv, env)
 
 
 def utc_now() -> str:

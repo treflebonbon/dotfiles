@@ -110,8 +110,8 @@ in
 
   packages = [
     # --- AI Coding Agents ---
-    # Claude Code は native installer が所有する（ADR-0097）。
-    codex
+    # Claude Code と普段使いの Codex は公式 installer が所有する（ADR-0097）。
+    # 下の env の Codex は隔離実行とテストの専用で PATH に載せない。
   ]
   ++ lib.optionals pkgs.stdenv.isLinux [
     pkgs.bubblewrap

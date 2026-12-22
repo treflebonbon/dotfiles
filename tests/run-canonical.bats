@@ -88,6 +88,7 @@ elif args[0] == 'build':
         print(os.environ['FIXTURE_PW_PACKAGE'])
 else:
     command = args[args.index('--command')+1:]
+    os.environ['NIX_DEVSHELL_CODEX_BIN'] = str(Path(os.environ['FIXTURE_BIN'])/'codex')
     os.execvpe(command[0], command, os.environ)
 PY
   cat >"$FIXTURE_BIN/bats" <<'SH'

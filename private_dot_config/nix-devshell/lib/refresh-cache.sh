@@ -113,7 +113,6 @@ _nix_devshell_sync_wsl_launchers() {
   local cache="$1" selected_output="$2" log="$3"
   [ "$selected_output" = wsl ] || return 0
   local status=0
-  _nix_devshell_sync_cli "$cache" "$log" codex NIX_DEVSHELL_CODEX_BIN Codex || status=1
   _nix_devshell_sync_cli "$cache" "$log" copilot NIX_DEVSHELL_COPILOT_BIN Copilot || status=1
   return "$status"
 }

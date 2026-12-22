@@ -112,6 +112,7 @@ except tomllib.TOMLDecodeError as e:
 STRICT_PROFILES = ("dotfiles",)
 RETIRED_PROFILE = "dotfiles-secure"
 RETIRED_MANAGED_FILESYSTEM_PATHS = ("~/.ssh/**", "~/.aws/**", "~/.config/gcloud/**")
+RETIRED_MANAGED_READ_PATHS = ("~/.cache/nix-devshell-global-env.bash.codex",)
 MANAGED_ORCA_ARTIFACT_PATH = re.compile(
     r"~/\.orca-remote/(?:orcad-[A-Za-z0-9_.+-]+/out/cli/index\.js|"
     r"runtimes/node-[A-Za-z0-9_.+-]+/bin/node)"
@@ -229,7 +230,10 @@ def strip_stale_managed_filesystem_rules(
                 and isinstance(managed_filesystem, dict)
                 and value == "read"
                 and key not in managed_filesystem
-                and MANAGED_ORCA_ARTIFACT_PATH.fullmatch(key)
+                and (
+                    MANAGED_ORCA_ARTIFACT_PATH.fullmatch(key)
+                    or key in RETIRED_MANAGED_READ_PATHS
+                )
             ):
                 del filesystem[key]
                 continue

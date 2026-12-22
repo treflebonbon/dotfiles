@@ -30,19 +30,21 @@
 | Linter/Formatter | shellcheck, shfmt, oxfmt, oxlint |
 | エディタ | neovim, tmux |
 | Git | gh, lazygit, delta |
-| AI | codex, copilot-cli, antigravity, playwright-cli, apm（Claude Code は [native installer](#claude-code) で別途導入） |
+| AI | copilot-cli, antigravity, playwright-cli, apm（Claude Code と Codex は[公式 installer](#ai-cli) で別途導入） |
 
 ## セットアップ
 
-### Claude Code
+### AI CLI
 
-Claude Code は Nix から配りません（[ADR-0097](docs/adr/0097-install-claude-code-with-the-native-installer.md)）。`install.sh` と配備時の plugin 同期の前に、公式の native installer で `~/.local/bin/claude` を導入してください。
+Claude Code と Codex は Nix から配りません（[ADR-0097](docs/adr/0097-install-claude-code-with-the-native-installer.md)）。`install.sh` と配備時の plugin 同期の前に、公式の installer で `~/.local/bin` へ導入してください。installer が shell profile を書き換えないよう、`~/.local/bin` を PATH に含めた shell で、`CODEX_HOME` を設定せずに実行します。
 
 ```bash
+export PATH="$HOME/.local/bin:$PATH"
 curl -fsSL https://claude.ai/install.sh | bash
+curl -fsSL https://chatgpt.com/codex/install.sh | env -u CODEX_HOME CODEX_NON_INTERACTIVE=1 sh
 ```
 
-背後の自動更新は管理設定で止めています。更新は Orca の更新ボタンか `claude update` で行います。DevPod と Dev Containers では、dotfiles の自動インストールより前に、コンテナの利用ユーザーで上記を実行するようイメージへ追加してください。
+更新は `claude update` と `codex update` で行います。背後の自動更新は管理設定で止めています。DevPod と Dev Containers では、dotfiles の自動インストールより前に、コンテナの利用ユーザーで上記を実行するようイメージへ追加してください。
 
 環境キャッシュの更新では、初回を含めて毎回、排他に PATH 上の `perl`（native `flock` 対応）、鮮度判定に `sha256sum` または `shasum` を使います。生成済みのキャッシュがあってもこれらは必要です。`install.sh` は導入を始める前に、`git`・`curl`・`perl` の存在、Perl の native `flock` 対応、SHA-256 コマンドの存在を確認します。
 

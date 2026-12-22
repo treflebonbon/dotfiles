@@ -14,7 +14,6 @@ from verification_env import create_environment, new_runtime, sandbox_prefix
 
 
 TOOLS = {
-    "codex": "codex",
     "copilot-cli": "copilot",
     "antigravity-cli": "agy",
     "apm": "apm",
@@ -24,7 +23,7 @@ EXPRESSION = """let
   flake = builtins.getFlake ("git+file://" + source + "?dir=private_dot_config/nix-devshell");
   shell = flake.devShells.${builtins.currentSystem}.${builtins.getEnv "AI_TOOL_SHELL"};
   tools = builtins.fromJSON (builtins.getEnv "AI_TOOL_SELECTION");
-in builtins.map (name:
+in [ { name = "codex"; path = shell.NIX_DEVSHELL_CODEX_BIN; } ] ++ builtins.map (name:
   let matches = builtins.filter (p: (p.pname or "") == name) shell.nativeBuildInputs;
       package = builtins.head matches;
   in assert builtins.length matches == 1; {
@@ -39,13 +38,18 @@ set -eu
 metadata=$1
 shift
 while IFS="$(printf '\\t')" read -r tool expected; do
-  actual=$(command -v "$tool") || { printf 'REJECT: %s がありません\\n' "$tool" >&2; exit 1; }
+  # Codex は隔離とテストの専用で PATH に載らないため、env 値を照合する。
+  if [ "$tool" = codex ]; then
+    actual=${NIX_DEVSHELL_CODEX_BIN:-}
+  else
+    actual=$(command -v "$tool") || { printf 'REJECT: %s がありません\\n' "$tool" >&2; exit 1; }
+  fi
   if [ "$actual" != "$expected" ]; then
     printf 'REJECT: %s のoutput不一致: 期待=%s 実際=%s\\n' "$tool" "$expected" "$actual" >&2
     exit 1
   fi
   printf '%s: %s\\n' "$tool" "$actual"
-  "$tool" --version
+  "$actual" --version
 done < "$metadata"
 if [ "$#" -gt 0 ]; then exec "$@"; fi
 """
@@ -131,9 +135,10 @@ def main():
     paths = runtime / "paths.tsv"
     try:
         metadata = json.loads(result.stdout)
-        if {entry["name"] for entry in metadata} != set(TOOLS.values()) or len(
-            metadata
-        ) != len(TOOLS):
+        expected = {"codex", *TOOLS.values()}
+        if {entry["name"] for entry in metadata} != expected or len(metadata) != len(
+            expected
+        ):
             raise ValueError("候補AI CLIのmetadataが欠落または重複しています")
         paths.write_text(
             "".join(f"{entry['name']}\t{entry['path']}\n" for entry in metadata)

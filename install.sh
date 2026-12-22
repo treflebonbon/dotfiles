@@ -44,13 +44,17 @@ fi
 # ~/.local/bin を PATH に追加（chezmoi のインストール先）
 export PATH="$HOME/.local/bin:$PATH"
 
-# Claude Code は Nix から配らない（ADR-0097）。配備中の plugin 同期が claude を必要とする。
-if ! command -v claude &>/dev/null; then
-  echo "Error: claude is required but not installed."
-  echo "Please install it with the official installer, then run install.sh again:"
-  echo "  curl -fsSL https://claude.ai/install.sh | bash"
-  exit 1
-fi
+# AI CLI は Nix から配らない（ADR-0097）。配備中の plugin 同期が claude と codex を必要とする。
+_missing_ai_cli=0
+_require_ai_cli() {
+  command -v "$1" &>/dev/null && return 0
+  echo "Error: $1 is required but not installed. Install it with the official installer, then run install.sh again:"
+  echo "  $2"
+  _missing_ai_cli=1
+}
+_require_ai_cli claude 'curl -fsSL https://claude.ai/install.sh | bash'
+_require_ai_cli codex 'curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh'
+[ "$_missing_ai_cli" -eq 0 ] || exit 1
 
 # gh (GitHub CLI) チェック — soft prerequisite
 # PATH 拡張後に実行（~/.local/bin の gh を検出するため）

@@ -13,6 +13,7 @@ setup() {
   # 依存で使われるコマンドをスタブ
   stub_cmd chezmoi
   stub_cmd claude
+  stub_cmd codex
   cat >"$TEST_BIN_DIR/nix" <<'STUB'
 #!/bin/bash
 echo "nix $*" >> "$TEST_LOG"
@@ -111,14 +112,17 @@ STUB
   refute_log_contains 'direnv'
 }
 
-@test "claude がない場合は公式の導入手順を示して導入を始める前に停止する" {
+@test "必須の AI CLI がない場合はまとめて導入手順を示し、導入を始める前に停止する" {
   unstub_cmd claude
+  unstub_cmd codex
 
   run_install
 
   assert_failure
   assert_output --partial 'claude is required'
   assert_output --partial 'https://claude.ai/install.sh'
+  assert_output --partial 'codex is required'
+  assert_output --partial 'https://chatgpt.com/codex/install.sh'
   refute_log_contains 'chezmoi'
   refute_log_contains 'curl'
   refute_log_contains 'nix '
