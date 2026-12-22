@@ -9,5 +9,12 @@ setup_suite() {
   # テストの codex は隔離用の Nix 版に揃える。普段使いの standalone 版は版が固定されない（ADR-0097）。
   if [ -x "${NIX_DEVSHELL_CODEX_BIN:-}" ]; then
     export PATH="${NIX_DEVSHELL_CODEX_BIN%/*}:$PATH"
+  else
+    # Codex を使わないテストは止めず、使うテストだけを理由付きで失敗させる。
+    mkdir -p "$BATS_SUITE_TMPDIR/no-codex"
+    printf '#!/bin/sh\necho "テストの codex は隔離用の Nix 版です。ユーザー devShell で NIX_DEVSHELL_CODEX_BIN を読み込んでください。" >&2\nexit 127\n' \
+      >"$BATS_SUITE_TMPDIR/no-codex/codex"
+    chmod +x "$BATS_SUITE_TMPDIR/no-codex/codex"
+    export PATH="$BATS_SUITE_TMPDIR/no-codex:$PATH"
   fi
 }
