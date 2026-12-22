@@ -1,7 +1,7 @@
 """Opt-in real Claude lifecycle; a loopback model stub supplies tool calls.
 
 Run: python3 tests/helpers/claude-env-preflight.py [--real-nix]
-With --real-nix --standard-shell, also verify rendered shell startup and human/raw entries.
+With --real-nix --standard-shell, also verify rendered shell startup and human entries.
 No real credentials, API calls or user configuration are used. Evidence is left in /tmp.
 """
 
@@ -412,7 +412,7 @@ try:
         + ("real" if args.real_nix else "fixture")
     )
     if args.standard_shell:
-        # Claude's EnterWorktree left this same target for human/raw entry checks.
+        # Claude's EnterWorktree left this same target for human entry checks.
         worktrees = run(["git", "worktree", "list", "--porcelain"], project)
         target = next(
             Path(line.removeprefix("worktree "))
@@ -475,38 +475,12 @@ try:
             assert f"PASS environment={expected}" in transcript, transcript
             assert "PASS-return" in transcript, transcript
 
-        # Only Codex's model process is replaced; the actual adapter prepares Nix.
-        # Sandbox permission behavior has its own real-Codex preflight in #257.
-        (bin_dir / "codex").write_text(
-            "#!/bin/bash\n"
-            'if [ "${1-}" = app-server ]; then '
-            f"exec python3 {shlex.quote(str(source / 'tests/helpers/codex-config-reader.py'))}; fi\n"
-            f'exec {shlex.quote(str(observer))} "$EXPECTED_259"\n'
-        )
-        (bin_dir / "codex").chmod(0o755)
-        adapter = str(bin_dir / "codex-worktree")
-        shutil.copy(source / "private_dot_local/bin/executable_codex-worktree", adapter)
         for version in ("project", "updated"):
             if version == "updated":
                 with (target / "environment.sh").open("a") as script:
                     script.write("export PROJECT_NAME=updated\n")
-            env["EXPECTED_259"] = version
             human(version)
-            assert f"PASS environment={version}" in run(
-                from_standard_shell([adapter]), target
-            )
 
-        # The explicit direnv path is still available and its inherited environment
-        # must not select a different flake for the new entries.
-        legacy = p / "legacy"
-        legacy.mkdir()
-        (legacy / ".envrc").write_text(
-            "export LEGACY_259=kept\nexport PROJECT_NAME=legacy\n"
-        )
-        run(["direnv", "allow", str(legacy)])
-        assert "PASS environment=updated" in run(
-            ["direnv", "exec", str(legacy), *from_standard_shell([adapter])], target
-        )
         (target / ".env").write_text(
             "DUMMY_DOTENV=sentinel-dotenv-259\nPROJECT_NAME=dotenv\n"
         )
@@ -517,17 +491,6 @@ try:
             ),
             target,
         )
-        package_entry = run(
-            ["nix", "eval", "--raw", f"{source}#apps.{system}.with-env.program"]
-        )
-        (bin_dir / "codex").write_text(
-            "#!/bin/bash\nset -eu\n"
-            'if [ "${1-}" = app-server ]; then '
-            f"exec python3 {shlex.quote(str(source / 'tests/helpers/codex-config-reader.py'))}; fi\n"
-            f"{shlex.quote(str(observer))} updated\n"
-            f"exec {shlex.quote(package_entry)} --prepared -- {shlex.quote(str(observer))} updated sentinel-dotenv-259\n"
-        )
-        assert "PASS environment=updated" in run(from_standard_shell([adapter]), target)
         with (target / "environment.sh").open("a") as script:
             script.write("exit 17\n")
         failed = subprocess.run(
@@ -539,15 +502,9 @@ try:
             timeout=120,
         )
         assert failed.returncode != 0 and not (p / "must-not-start").exists()
-        env["EXPECTED_259"] = "baseline"
-        # A failed AI preparation still starts the investigation process.
-        (bin_dir / "codex").write_text(
-            '#!/bin/bash\ntest "$PROJECT_NAME" = baseline && echo PASS-investigation\n'
-        )
-        assert "PASS-investigation" in run(from_standard_shell([adapter]), target)
         assert not list(p.rglob("envrc-was-read"))
         print(
-            "PASS: standard shell, human return/re-entry, raw restart, explicit direnv, app and failure boundary"
+            "PASS: standard shell, human return/re-entry, app and failure boundary"
         )
 except subprocess.TimeoutExpired as error:
     raise RuntimeError("Claude lifecycle timed out") from error

@@ -27,10 +27,8 @@ if (!lib) {
   );
   process.exit(1);
 }
-const self = process.env.DEVSHELL_ENV_SELF;
 // wrapper の内部変数は Nix 準備と起動先へ渡さない。
 delete process.env.DEVSHELL_ENV_LIB;
-delete process.env.DEVSHELL_ENV_SELF;
 const load = (name: string) => import(path.join(lib, name));
 const environmentModule = await load("devshell-environment.ts");
 const gitContext = await load("git-context.ts");
@@ -38,7 +36,6 @@ const {
   PreparationError,
   executable,
   prepareEnvironment,
-  reuseEnvironment,
   selectedOutput,
   trusted,
   trustCommand,
@@ -92,36 +89,25 @@ const withEnv = async (): Promise<number> => {
   const { rawArguments, writeExecFrame } = await load("raw-exec-frame.ts");
   let args: string[] = rawArguments();
   args = args.slice(1);
-  const reusePrepared = args[0] === "--prepared";
-  if (reusePrepared) {
-    args = args.slice(1);
-  }
   if (args[0] === "--") {
     args = args.slice(1);
   }
   if (!args.length) {
     throw new PreparationError(
-      "usage: devshell-env with-env [--prepared] -- command [args...]"
+      "usage: devshell-env with-env -- command [args...]"
     );
   }
   const inherited: Environment = restoreCallerEnvironment() ?? {
     ...process.env,
   };
   const repo = Repository.discover(process.cwd(), { allowGitfile: true });
-  let prepared: Environment;
-  if (reusePrepared) {
-    prepared = reuseEnvironment(repo, inherited);
-  } else {
-    // The normal public entry always prepares, regardless of ambient metadata.
-    delete inherited.DEVSHELL_ENV_CONTEXT;
-    prepared = prepareEnvironment(repo, inherited, { requireTrust: false });
-    delete prepared.DEVSHELL_ENV_CONTEXT;
-  }
-  // This read-only copy is installed only inside the raw outer namespace.
-  const isolated = self === "/nix/codex-isolation/bin/devshell-env";
-  const environment = isolated
-    ? prepared
-    : dotenvEnvironment(repo.root, prepared, inherited);
+  // The normal public entry always prepares, regardless of ambient metadata.
+  delete inherited.DEVSHELL_ENV_CONTEXT;
+  const prepared: Environment = prepareEnvironment(repo, inherited, {
+    requireTrust: false,
+  });
+  delete prepared.DEVSHELL_ENV_CONTEXT;
+  const environment = dotenvEnvironment(repo.root, prepared, inherited);
   writeExecFrame(args, environment);
   return 0;
 };

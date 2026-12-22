@@ -11,10 +11,10 @@ tags: [ai, claude-code, codex, nix, llm-agents]
 
 Nix devShell の主要な AI ツールは `modules/ai.nix` で選ぶ。
 
-- **共有 snapshot**: code-review-graph と隔離・テスト用の Codex を `github:numtide/llm-agents.nix` から取得する。code-review-graph は CLI のみ常設し、利用はリポジトリ単位で opt-in とする。
+- **共有 snapshot**: code-review-graph とテスト用の Codex を `github:numtide/llm-agents.nix` から取得する。code-review-graph は CLI のみ常設し、利用はリポジトリ単位で opt-in とする。
 - **公式 installer**: Claude Code、Codex、Copilot CLI、Antigravity CLI は公式の installer で `~/.local/bin` へ導入し、各 CLI の update コマンドで更新する（[ADR-0097](../docs/adr/0097-install-claude-code-with-the-native-installer.md)）。
 
-第三者 skill / plugin は APM、`treflebonbon-skills` は固定版の公式 plugin 同期を使う（→ [skill-harness](skill-harness.md)）。Nix devshell は CLI バイナリと dotfiles 固有の配線を供給する。固定版 pin は `~/.config/nix-devshell/skills-plugin.json` に一つだけ置き、共用 CLI・raw Codex 入口・browser 補助資産は同じ immutable source を使う。移行前 copy の撤去許可には、まず `sync-codex-managed-config --verify-only` で各 managed Codex home の exact current version cache grant と deny を現行 config から照合し、続けて `sync-skills-plugin --verify-only` で current pin、source snapshot、receipt、Claude Code・各 Codex home・Antigravity CLI の現在の inventory と payload を照合する。後者の成功 JSON `source` が検証済み source path であり、receipt の過去成功だけでは current install を証明しない。旧 CLI は既知の baseline と一致する固定 snapshot だけへ fallback し、raw 起動は固定 source が欠ける場合に停止する。移行・復旧・適用範囲は [ADR-0082](../docs/adr/0082-extract-local-skills-to-public-repository.md) を参照する。
+第三者 skill / plugin は APM、`treflebonbon-skills` は固定版の公式 plugin 同期を使う（→ [skill-harness](skill-harness.md)）。Nix devshell は CLI バイナリと dotfiles 固有の配線を供給する。固定版 pin は `~/.config/nix-devshell/skills-plugin.json` に一つだけ置き、共用 CLI・browser 補助資産は同じ immutable source を使う。移行前 copy の撤去許可には、まず `sync-codex-managed-config --verify-only` で各 managed Codex home の exact current version cache grant と deny を現行 config から照合し、続けて `sync-skills-plugin --verify-only` で current pin、source snapshot、receipt、Claude Code・各 Codex home・Antigravity CLI の現在の inventory と payload を照合する。後者の成功 JSON `source` が検証済み source path であり、receipt の過去成功だけでは current install を証明しない。旧 CLI は既知の baseline と一致する固定 snapshot だけへ fallback する。移行・復旧・適用範囲は [ADR-0082](../docs/adr/0082-extract-local-skills-to-public-repository.md) を参照する。
 
 WSL2 のユーザー devShell（`#wsl`）は、現行の Nix snapshot から Herdr TUI 本体を供給する。App 移行時の独自連携の残存確認は、[切替後の旧 TUI 配備物](#切替後の旧-tui-配備物)を参照する。
 
@@ -33,7 +33,7 @@ herdr worktree create --cwd /path/to/repo --branch task-example
 herdr worktree open --path /path/to/existing-checkout
 ```
 
-開いたペインで作業ルート・branch・Git common dir を照合する。Codex は対象の linked worktree から実装用の `codex-worktree` または読み取り専用の `codex-reviewer` で起動する。必要な環境変数は利用時に明示的に準備する。App に作業を引き継ぐ場合は、App の Open worktree で同じ checkout を開き、そこでエージェントを起動する。
+開いたペインで作業ルート・branch・Git common dir を照合する。Codex は対象の linked worktree から実装用の `codex` または読み取り専用の `codex-reviewer` で起動する。必要な環境変数は利用時に明示的に準備する。App に作業を引き継ぐ場合は、App の Open worktree で同じ checkout を開き、そこでエージェントを起動する。
 
 ## 切替後の旧 TUI 配備物
 
@@ -89,28 +89,28 @@ git rev-parse HEAD
 git rev-parse --git-dir
 git rev-parse --git-common-dir
 git status --short --branch
-command -v bash nix hc claude codex-worktree codex-reviewer
+command -v bash nix hc claude codex codex-reviewer
 ```
 
 App の terminal / agent menu はユーザーの login / interactive shell を使うため、この環境では Bash、Nix、`hc`、Claude Code、既存 Codex entry points が解決した。Windows 側の parent `hc run` は別経路で、profile 初期化が必要なら command に `bash -lc` を明示する。例:
 
 ```powershell
-& $hc run --on wsl-ubuntu-24-04 --cwd /home/ubuntu/orca/workspaces/dotfiles/herdr-app-593 -- bash -lc 'pwd; command -v bash nix hc codex-worktree codex-reviewer'
+& $hc run --on wsl-ubuntu-24-04 --cwd /home/ubuntu/orca/workspaces/dotfiles/herdr-app-593 -- bash -lc 'pwd; command -v bash nix hc codex codex-reviewer'
 ```
 
 #### App terminal からの Codex 起動
 
-App menu の通常 Codex 起動を使わず、接続先 WSL の validated linked worktree を terminal として開き、`pwd` と `git rev-parse --show-toplevel` で root を確かめてから既存 entry point を使う。実装役は `codex-worktree`、読み取り専用レビュー役は `codex-reviewer`。どちらも Herdr core の terminal に接続するため `--no-daemon` を渡す。
+App menu の通常 Codex 起動を使わず、接続先 WSL の validated linked worktree を terminal として開き、`pwd` と `git rev-parse --show-toplevel` で root を確かめてから既存 entry point を使う。実装役は `codex`、読み取り専用レビュー役は `codex-reviewer`。どちらも Herdr core の terminal に接続するため `--no-daemon` を渡す。
 
 ```bash
 # App が開いた linked worktree の terminal で、役割ごとに別 terminal から実行する。
-codex-worktree --no-daemon
+codex --no-daemon
 codex-reviewer --no-daemon
 ```
 
-`codex-worktree` は validated worktree から実行する raw 経路で、専用 HOME を使い、ホストの秘密値・無関係な worktree・Herdr core 制御 socket を隔離内へ渡さない。`codex-reviewer` は対象 worktree の Git dir と common dir を read-only で Codex に加える既存経路だが、raw 実装役と同じ秘密隔離を提供しない。reviewer は公開情報のレビューに限って使い、秘密隔離が必要な実装には `codex-worktree` を使う（[ADR-0044](../docs/adr/0044-runtime-owned-worktree-entry-and-codex-activation.md)、[ADR-0080](../docs/adr/0080-grant-reviewer-codex-read-only-git-metadata.md)）。
+`codex` は通常の権限で動き、秘密値を隔離しない（[ADR-0098](../docs/adr/0098-retire-raw-codex-isolation.md)）。`codex-reviewer` は対象 worktree の Git dir と common dir を read-only で Codex に加える既存経路で、公開情報のレビューに限って使う（[ADR-0080](../docs/adr/0080-grant-reviewer-codex-read-only-git-metadata.md)）。
 
-親からのレビュー依頼は raw 隔離の外で Windows 側の標準 `hc run` を使い、`--cwd` に同じ validated linked worktree を指定する。WSL の通常 terminal と異なり `hc run` は login shell を自動で通さない場合があるため、`bash -lc` で `hc` と entry point が解決することを確認する。App の表示に出ていない core-only terminal は、Windows App の標準 CLI `herdr-app do terminal.peek --terminal <machine>/<terminal>` で表示する。実機例は `herdr-app do terminal.peek --terminal wsl-ubuntu-24-04/t1c`。App 設定や terminal layout は変更せず、terminal identity と process を照合する。
+親からのレビュー依頼は Windows 側の標準 `hc run` を使い、`--cwd` に同じ validated linked worktree を指定する。WSL の通常 terminal と異なり `hc run` は login shell を自動で通さない場合があるため、`bash -lc` で `hc` と entry point が解決することを確認する。App の表示に出ていない core-only terminal は、Windows App の標準 CLI `herdr-app do terminal.peek --terminal <machine>/<terminal>` で表示する。実機例は `herdr-app do terminal.peek --terminal wsl-ubuntu-24-04/t1c`。App 設定や terminal layout は変更せず、terminal identity と process を照合する。
 
 `hc run` は Windows の公式 CLI `$hc` から次のように起動できる。`--cwd` には検証済み linked worktree の絶対 path を指定し、出力された terminal address（例: `wsl-ubuntu-24-04/t7`）を以降の操作に使う。
 
@@ -161,7 +161,7 @@ workflow パイプライン（mattpocock skills）は Claude Code の Skill tool
 - **Codex**: `private_dot_config/codex/`（config.toml / rules / AGENTS.md / hooks.json / environments）を `run_onchange_after_codex-managed-sync.sh.tmpl` が `~/.config/codex/` 経由で `~/.codex/`（`$CODEX_HOME`）へマージ配置する。既定モデルは `gpt-6.3-astra` / `high`、subagent は `gpt-6-luna` / `xhigh` とする。推論強度の運用は下記「Codex の推論強度と試行」に従う。experimental context management は opt-in しない。managed `hooks.json` は共有ハブの Impeccable runtime を quiet な `PostToolUse` と `Stop` で呼ぶ（Claude と同じ二層）。4.1.2で導入したruntimeは `turn_id` で Codex を判別し、Stop finding を top-level `decision` / `reason` で返すため、managed command は追加変換せず fail-open で pass-through する。宣言的設定のみ管理しローカル state は保全する。**Codex の hook は entry 単位で trust が要る** — `config.toml` の `[hooks.state]` に `"<hooks.json path>:<event>:<idx>:<idx>"` をキーとして `trusted_hash` が積まれ、未登録の entry は "New hook - review required" として初回に承認を求められる。よって `hooks.json` に event を足した回は、Codex 側で一度承認するまでその hook は走らない。
 - **グローバル指示** — Claude Code は `private_dot_claude/CLAUDE.md` → `~/.claude/CLAUDE.md`、Codex は `private_dot_config/codex/AGENTS.md` → `$CODEX_HOME/AGENTS.md`、Gemini は `private_dot_gemini/AGENTS.md`。dotfiles repo 直下の `CLAUDE.md` / `AGENTS.md` は repo 編集用で home へは配備しない（[ADR-0078](../docs/adr/0078-keep-repo-instructions-out-of-home.md)）。
 
-CLI・Desktop の管理既定は公式の [`:workspace`](https://learn.chatgpt.com/docs/permissions)。通常の CLI・Desktop・Orca では、linked worktree の Git 管理領域を個別に登録しない。対話 Bash は `codex` をそのまま起動し、Orca の setup は Git の権限設定を書き込まない。Git の書き込みは[コマンドごとの承認と復旧手順](skill-harness.md#worktree-の開始と復旧)に従う。固定版の `codex-worktree` と `codex-reviewer` は通常の既定に依存せず、厳格な `dotfiles` を明示選択する。
+CLI・Desktop の管理既定は公式の [`:workspace`](https://learn.chatgpt.com/docs/permissions)。通常の CLI・Desktop・Orca では、linked worktree の Git 管理領域を個別に登録しない。対話 Bash は `codex` をそのまま起動し、Orca の setup は Git の権限設定を書き込まない。Git の書き込みは[コマンドごとの承認と復旧手順](skill-harness.md#worktree-の開始と復旧)に従う。固定版の `codex-reviewer` は通常の既定に依存せず、厳格な `dotfiles` を明示選択する。
 
 `sync-codex-managed-config` は標準と明示した `CODEX_HOME` の管理対象から `dotfiles-secure` を除去し、追加されていた拒否を `dotfiles` に移す。起動引数で旧名を指定している場合は `dotfiles` に更新する。旧名は同期後の管理設定では未定義となり、指定すると起動が停止する。
 
@@ -191,7 +191,7 @@ Linux／WSL で `dotfiles` を選ぶ場合は、workspace 直下の `.env` が�
 
 Orca の共有パスを確認するには、対象のプロファイルで **設定 → リポジトリ名 → Worktrees & files → ワークツリー共有パス** を開く。対象リポジトリごとに登録済みのパスを控え、一覧が空なら「設定なし」と記録する。`.env` の登録有無は一覧のパス名だけで確認する。[Orca の共有とコピーの仕様](https://github.com/stablyai/orca/blob/main/docs/site/content/docs/model/orca-yaml.mdx#sharing-versus-copying-ignored-paths)
 
-セッション間で共有する一時ファイルは `/tmp/codex` に置く。`SessionStart` hook が所有者と種類を確認し、mode 700 で準備する。配備後は新しい hook の信頼確認が必要で、未信頼なら準備は実行されない。`mktemp -d /tmp/codex/<task>.XXXXXX` で作業ごとに分ける。`dotfiles` で共有領域とセッションの `$TMPDIR` を利用でき、通常の `/tmp` には拒否を適用する。この拒否と共有領域の機密ファイル名の保護は `dotfiles` に限る。Linux では sandbox 起動時に設定された深さまで走査した既存の名前が対象になる。raw `codex-worktree` は隔離内の一時領域を利用する。[ADR-0074](../docs/adr/0074-allow-codex-tmp-workspace.md) · [ADR-0091](../docs/adr/0091-base-default-codex-permissions-on-workspace.md)
+セッション間で共有する一時ファイルは `/tmp/codex` に置く。`SessionStart` hook が所有者と種類を確認し、mode 700 で準備する。配備後は新しい hook の信頼確認が必要で、未信頼なら準備は実行されない。`mktemp -d /tmp/codex/<task>.XXXXXX` で作業ごとに分ける。`dotfiles` で共有領域とセッションの `$TMPDIR` を利用でき、通常の `/tmp` には拒否を適用する。この拒否と共有領域の機密ファイル名の保護は `dotfiles` に限る。Linux では sandbox 起動時に設定された深さまで走査した既存の名前が対象になる。[ADR-0074](../docs/adr/0074-allow-codex-tmp-workspace.md) · [ADR-0091](../docs/adr/0091-base-default-codex-permissions-on-workspace.md)
 
 ### Codex の推論強度と試行
 
@@ -287,7 +287,7 @@ Claude Code でも利用する repository は、同じ server-side allowlist を
 
 | 経路 | 対象 | 管理ファイル |
 | --- | --- | --- |
-| nix devshell binary | code-review-graph 等（`codex` は隔離とテスト専用） | `private_dot_config/nix-devshell/{flake.nix,modules/ai.nix,packages/*}` |
+| nix devshell binary | code-review-graph 等（`codex` はテスト専用） | `private_dot_config/nix-devshell/{flake.nix,modules/ai.nix,packages/*}` |
 | 公式 installer | Claude Code、Codex、Copilot CLI、Antigravity CLI | `private_dot_claude/settings.json.tmpl`、`private_dot_config/codex/config.toml.tmpl`、`dot_bashrc.tmpl`（自動更新の停止） |
 | APM skill / plugin | 外部 skill / Claude marketplace plugin | `apm.yml` / `apm.lock.yaml` |
 
@@ -295,7 +295,7 @@ Claude Code でも利用する repository は、同じ server-side allowlist を
 
 Codex は `modules/ai.nix` の `minCodex` assert で床固定する。Claude Code は管理設定の `minimumVersion` が更新の下限になるが、下回る版の起動は拒否しない。床の根拠はモデル品質・metadata の正確性（Opus 5.6・Sonnet 5.6 default / GPT-6 Astra catalog）、skill discovery / MCP 接続、および多 agent ワークフロー・worktree 隔離・permission/trust boundary の信頼性（error 伝搬・background daemon 安定化・worktree 隔離破れ・permission bypass・trust boundary の修正）。
 
-**pin と床は別物**として扱う。flake pin は upstream の immutable revision に固定し、床は管理機能に必須の最小版と、運用に必要な修正を根拠に決める。対応 system は x86_64-linux / aarch64-linux / aarch64-darwin。code-review-graph と隔離・テスト用の Codex は、同じ`llm-agents` inputの`packages.${system}`を加工せず直接使う。Numtide cacheと同じderivationを選び、自前ビルドや独自patchで補わない。APM本体・依存の切替は今回の更新対象から外し、`llm-agents-apm`の旧snapshotと既存のBrotli修正で更新前のoutputを維持する。管理スキルの更新は別単位として残す。CRGのdependency / FastMCP patchと`tree-sitter-language-pack<1`検査は終了し、llm-agents側が制約を緩和して供給する1.4.1を使う。Python以外のgrammar互換性とツール同梱Node runtimeの版は未確認である。採否・既存APMの再利用・検証範囲は[更新記録](../docs/research/update-tools-skills-20261031.md)と[ADR-0045](../docs/adr/0045-separate-llm-agents-and-apm-update-units.md)を参照する。Codexの独自patchは2026-10-23に撤去済み。x86_64-darwinは[ADR-0034](../docs/adr/0034-update-ai-toolset-safety-baselines.md)で廃止した。
+**pin と床は別物**として扱う。flake pin は upstream の immutable revision に固定し、床は管理機能に必須の最小版と、運用に必要な修正を根拠に決める。対応 system は x86_64-linux / aarch64-linux / aarch64-darwin。code-review-graph とテスト用の Codex は、同じ`llm-agents` inputの`packages.${system}`を加工せず直接使う。Numtide cacheと同じderivationを選び、自前ビルドや独自patchで補わない。APM本体・依存の切替は今回の更新対象から外し、`llm-agents-apm`の旧snapshotと既存のBrotli修正で更新前のoutputを維持する。管理スキルの更新は別単位として残す。CRGのdependency / FastMCP patchと`tree-sitter-language-pack<1`検査は終了し、llm-agents側が制約を緩和して供給する1.4.1を使う。Python以外のgrammar互換性とツール同梱Node runtimeの版は未確認である。採否・既存APMの再利用・検証範囲は[更新記録](../docs/research/update-tools-skills-20261031.md)と[ADR-0045](../docs/adr/0045-separate-llm-agents-and-apm-update-units.md)を参照する。Codexの独自patchは2026-10-23に撤去済み。x86_64-darwinは[ADR-0034](../docs/adr/0034-update-ai-toolset-safety-baselines.md)で廃止した。
 
 2026-09-01 の Tool Snapshot（Issue #204）は、実装入口で upstream default branch を一度だけ再確認し、`llm-agents.nix` の immutable revision `ea1dc2132fb2669899dc8b3cbe6fe82ed10d23d6` を採用した。3 system の metadata は Claude Code 2.1.252、Codex 0.151.0、Copilot CLI 1.0.82、Antigravity CLI 1.1.22、RTK 0.46.0、APM 0.29.0 で一致する。Codex 0.152.0 は snapshot に未収録のため待機せず、repository から `tools.update_plan.enabled` を opt-in しない。OpenCode は upstream snapshot に存在しても user devShell へ配備しない。通常の APM skill manifest / lock payload は別の更新単位として維持する。Codex の direct output は3 systemとも Numtide cache に存在し、x86_64-linux の user devShell は source build対象を持たず shell derivationだけを2.00秒でbuildした。採用判断と検証 matrix は [ADR-0045](../docs/adr/0045-separate-llm-agents-and-apm-update-units.md) を参照する。
 

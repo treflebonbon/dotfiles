@@ -9,6 +9,8 @@ status: accepted
 
 # Google Cloud と GitHub の調査操作を自動許可する
 
+> 2026-12-23 に Codex の隔離実行を廃止した（[ADR-0098](0098-retire-raw-codex-isolation.md)）。本文の `codex-worktree`、`devshell-env codex|admit`、`with-env --prepared` に関する記述は当時の判断記録で、現在は使えない。
+
 現行設定は `gcloud` を一括禁止しており、Logging・Monitoring や非機密の設定確認も実行できない。`gh` も調査用コマンドの明示許可が不足している。CLI 全体の許可では変更操作や秘密値の取得まで含まれるため、調査に必要な操作と出力を限定して自動許可する。
 
 ## 合意済みの権限境界

@@ -96,7 +96,6 @@ in
   env = {
     DISABLE_TELEMETRY = "1";
     WAZA_TELEMETRY_OPTOUT = "1";
-    CODEX_ISOLATION_CA_BUNDLE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
     NIX_DEVSHELL_CODEX_BIN = "${codex}/bin/codex";
     IMPECCABLE_BIN = "${impeccable}/bin/impeccable";
   };
@@ -104,11 +103,10 @@ in
   packages = [
     # --- AI Coding Agents ---
     # Claude Code と普段使いの Codex は公式 installer が所有する（ADR-0097）。
-    # 下の env の Codex は隔離実行とテストの専用で PATH に載せない。
+    # 下の env の Codex はテスト専用で PATH に載せない。
   ]
   ++ lib.optionals pkgs.stdenv.isLinux [
     pkgs.bubblewrap
-    pkgs.iproute2
     pkgs.util-linux
   ]
   ++ lib.optionals (forWsl && pkgs.stdenv.isLinux) [ llm.herdr ]

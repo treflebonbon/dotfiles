@@ -9,7 +9,7 @@ setup() {
   cp "$PROJECT_ROOT/lefthook.yml" "$FIXTURE/lefthook.yml"
   cp "$PROJECT_ROOT/private_dot_local/bin/executable_sync-codex-managed-config" "$FIXTURE/private_dot_local/bin/"
   cp "$PROJECT_ROOT/private_dot_local/bin/executable_devshell-env" "$FIXTURE/private_dot_local/bin/"
-  cp "$PROJECT_ROOT/private_dot_local/bin/executable_codex-worktree" "$FIXTURE/private_dot_local/bin/"
+  printf '#!/usr/bin/env -S python3 -I\n' >"$FIXTURE/private_dot_local/bin/executable_python-neighbor"
   cp "$PROJECT_ROOT/private_dot_local/share/devshell-env/claude-env.sh" "$FIXTURE/private_dot_local/share/devshell-env/"
   git -C "$FIXTURE" init -q
   git -C "$FIXTURE" add .
@@ -32,7 +32,7 @@ PY
     --job shell-extensionless \
     --file private_dot_local/bin/executable_sync-codex-managed-config \
     --file private_dot_local/bin/executable_devshell-env \
-    --file private_dot_local/bin/executable_codex-worktree
+    --file private_dot_local/bin/executable_python-neighbor
 
   [ "$status" -eq 0 ]
   python3 - "$SHELL_LINT_LOG" <<'PY'

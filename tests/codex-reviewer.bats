@@ -43,7 +43,7 @@ herdr_codex_launches() {
   done
 }
 
-@test "skills and runtime docs start Codex through codex-reviewer or codex-worktree, not herdr agent start" {
+@test "skills and runtime docs start Codex through codex-reviewer, not herdr agent start" {
   [ -x "$SKILLS_ROOT/bin/codex-reviewer" ]
 
   run herdr_codex_launches \

@@ -9,6 +9,8 @@ status: accepted
 
 # runtime-owned Worktree Entry Point と Codex Worktree Activation を採用する
 
+> 2026-12-23 に Codex の隔離実行を廃止した（[ADR-0098](0098-retire-raw-codex-isolation.md)）。本文の `codex-worktree`、`devshell-env codex|admit`、`with-env --prepared` に関する記述は当時の判断記録で、現在は使えない。
+
 ## Context
 
 linked worktree の worktree 固有 Git dir と Git common dir は checkout 外にあるため、Codex の通常 workspace permission だけでは `git add`、`git commit`、`git-push-topic` が完結しない。一方、従来の managed config は dotfiles source repository の common dir を静的に writable とし、`codex-orca` は non-Git directory でも Codex を起動していた。この配線は current task と無関係な Git metadata authority を常設し、worktree の作成、session entry、technical sandbox activation の責務も混同していた（[調査ノート](../research/codex-worktree-git-write-boundary-2026-08-25.md)）。

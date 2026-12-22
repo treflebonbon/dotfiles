@@ -9,6 +9,8 @@ status: accepted
 
 # 日常の Codex 権限を標準の workspace から継承する
 
+> 2026-12-23 に Codex の隔離実行を廃止した（[ADR-0098](0098-retire-raw-codex-isolation.md)）。本文の `codex-worktree`、`devshell-env codex|admit`、`with-env --prepared` に関する記述は当時の判断記録で、現在は使えない。
+
 ## 2026-12-19　通常起動を組み込みの `:workspace` に戻す
 
 CLI と Desktop の既定を [公式の `:workspace`](https://learn.chatgpt.com/docs/permissions) にする。Orca でも Git の個別登録を廃止する。対話 Bash の引数追加とプロジェクト設定への Git 管理パスの書き込みは不要になる。標準の [Git 管理領域の保護](https://learn.chatgpt.com/docs/agent-approvals-security)と操作ごとの承認を使い、[ADR-0046 の追記](0046-separate-orca-native-worktree-entry.md)に従う。

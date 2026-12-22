@@ -9,6 +9,8 @@ status: accepted
 
 # Orca native worktree を built-in agent launch と組み合わせる
 
+> 2026-12-23 に Codex の隔離実行を廃止した（[ADR-0098](0098-retire-raw-codex-isolation.md)）。本文の `codex-worktree`、`devshell-env codex|admit`、`with-env --prepared` に関する記述は当時の判断記録で、現在は使えない。
+
 ## 2026-12-22 追記　`codex-orca` の廃止
 
 `codex-orca`（`codex-worktree` へ argv を転送するだけの互換 shim）を廃止した。決定内の「既存 caller 向け compatibility entry として残す」はこの追記で取り消す。raw CLI 用の `codex-worktree` は維持する。

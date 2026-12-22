@@ -34,7 +34,7 @@ let
       };
     };
   };
-  # Codex は隔離とテストの専用で PATH に載せないため、公開する env 値から確かめる。
+  # Codex はテスト専用で PATH に載せないため、公開する env 値から確かめる。
   selected = module.env.NIX_DEVSHELL_CODEX_BIN;
 in
 # env 値を先に評価して floor の assert を発火させる。

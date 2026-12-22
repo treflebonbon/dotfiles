@@ -3,5 +3,5 @@ version = 1
 name = "default"
 
 [setup]
-# Project environments are explicit in Desktop; raw CLI preparation belongs to codex-worktree.
+# Project environments are explicit in Desktop.
 script = ""

@@ -9,6 +9,8 @@ status: accepted
 
 # ローカル skill を独立した公開配布元へ分離する
 
+> 2026-12-23 に Codex の隔離実行を廃止した（[ADR-0098](0098-retire-raw-codex-isolation.md)）。本文の `codex-worktree`、`devshell-env codex|admit`、`with-env --prepared` に関する記述は当時の判断記録で、現在は使えない。
+
 現在の `local-skills/` は、dotfiles 自身がソースと配布を所有する private skill の集合である。[ADR-0047](0047-local-skill-membership-and-explicit-retirement.md) の配備契約は chezmoi source 内の配置を前提とし、一部の skill は dotfiles が配備する文書や CLI にも依存する。単なる保管先の変更では、dotfiles のない環境で利用できる配布元にはならない。
 
 ## 合意済みの方向

@@ -9,6 +9,8 @@ status: accepted
 
 # Codex の共有一時領域を /tmp/codex に限定する
 
+> 2026-12-23 に Codex の隔離実行を廃止した（[ADR-0098](0098-retire-raw-codex-isolation.md)）。本文の `codex-worktree`、`devshell-env codex|admit`、`with-env --prepared` に関する記述は当時の判断記録で、現在は使えない。
+
 [#668](https://github.com/treflebonbon/dotfiles/issues/668) の併存配備で両プロファイルに適用した一時領域の規則は、旧名の廃止後も `dotfiles` が引き継ぐ。PR #620 での旧候補の設定は [ADR-0091](0091-base-default-codex-permissions-on-workspace.md) に記録している。
 
 Herdr の通常起動で Codex 0.162.1 を検証すると、管理 profile の `":slash_tmp" = "deny"` により、ホストに存在する `/tmp` の通常ファイルが sandbox 内では見えなかった。worktree 内と、そのセッションの `$TMPDIR` 配下の通常ファイルは読み取れた。
