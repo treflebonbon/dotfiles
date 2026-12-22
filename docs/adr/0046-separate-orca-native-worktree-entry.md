@@ -9,6 +9,10 @@ status: accepted
 
 # Orca native worktree を built-in agent launch と組み合わせる
 
+## 2026-12-22 追記　`codex-orca` の廃止
+
+`codex-orca`（`codex-worktree` へ argv を転送するだけの互換 shim）を廃止した。決定内の「既存 caller 向け compatibility entry として残す」はこの追記で取り消す。raw CLI 用の `codex-worktree` は維持する。
+
 ## 2026-12-19 追記　通常の Codex の Git 操作
 
 以下の決定のうち、Codex で Yolo を標準とした部分を改める。Orca が起動と権限モードを所有する点は維持し、CLI・Desktop と同じく [sandbox とコマンドごとの承認](https://learn.chatgpt.com/docs/agent-approvals-security)を優先する。起動時に Git 管理領域が読み取り専用でも、必要な操作の承認を求められる。承認が通ってもホスト側の読み取り専用マウントは残り得るため、各操作の結果で[実機引き継ぎ](0095-resume-orca-codex-work-on-host.md)の要否を決める。
