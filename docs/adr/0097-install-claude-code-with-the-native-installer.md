@@ -1,7 +1,7 @@
 ---
 type: decision
 title: AI CLI を公式 installer へ移し、各 CLI の update コマンドで更新する
-description: Claude Code の試行の後、Codex、Copilot CLI、Antigravity CLI も Nix の配布から外す。テストの Codex は Nix に残す。
+description: Claude Code の試行の後、Codex、Copilot CLI、Antigravity CLI も Nix の配布から外す。Nix の Codex は持たない。
 tags: [adr, nix, cli, orca, claude-code, codex, copilot, antigravity]
 timestamp: 2026-12-22
 status: accepted
@@ -18,10 +18,10 @@ status: accepted
 ## Codex
 
 - 普段使いの Codex は公式の standalone installer の版（`~/.local/bin/codex`、実体は `~/.codex/packages/standalone`）を使います。更新は `env -u CODEX_HOME codex update` です。導入と更新は `CODEX_HOME` の下に package を置くので、別の `CODEX_HOME` を持つ端末（Orca が起動する端末など）でそのまま実行すると、管理 profile が許可する場所から外れます。
-- ユーザー devShell の `NIX_DEVSHELL_CODEX_BIN` と `minCodex` はテストだけが使い、PATH には載せません。テストは `tests/setup_suite.bash` がこの版を先頭に置きます。隔離実行は [ADR-0098](0098-retire-raw-codex-isolation.md) で廃止しました。
+- ユーザー devShell は Codex を持たず、`NIX_DEVSHELL_CODEX_BIN` と `minCodex` は撤去しました。隔離実行は [ADR-0098](0098-retire-raw-codex-isolation.md) で廃止し、テストは PATH の Codex を使います。
 - Codex は sandbox 内で自分の実体を再実行するため、管理 profile は `~/.codex/packages/standalone` だけを読み取り許可にします。一時 HOME の実測では、許可がないと sandbox が起動せず、許可があるとコマンドが動き、`~/.codex/auth.json` は拒否されたままでした。
 - standalone の installer には managed daemon があり、自分の複製を持って自動更新します。管理設定の `features.daemon_auto_start = false` を維持します。認証なしの TUI では daemon の起動まで進まないため、この設定の効果は standalone 版では未確認です。起動時の更新確認の通知は残します。
-- テストの Codex は Nix の版、通常は standalone の版になり、版がずれます。
+- 版の固定と品質 floor がなくなります。テストの結果は手元の版で変わります。
 
 ## GitHub Copilot CLI
 
@@ -41,7 +41,7 @@ status: accepted
 
 ## Claude Code
 
-- ユーザー devShell は `claude-code` を配りません。`minClaudeCode` は撤去します。`llm-agents` input と Codex の品質 floor は変えません。
+- ユーザー devShell は `claude-code` を配りません。`minClaudeCode` は撤去します。`llm-agents` input は変えません（Codex の品質 floor は、その後 [ADR-0098](0098-retire-raw-codex-isolation.md) で撤去しました）。
 - Claude Code は公式の native installer の版（`~/.local/bin/claude`）を使います。
 - 管理設定の `env` で `DISABLE_AUTOUPDATER=1` を設定し、背後の自動更新を止めます。手動の `claude update` は使えます。`DISABLE_UPDATES` は手動更新も止めるので設定しません。
 - 更新は端末の `claude update` で行います。Orca の更新ボタンは使えませんでした。
@@ -64,4 +64,4 @@ status: accepted
 
 ## Verification boundary
 
-評価と bats で、devShell に `claude-code`、PATH 上の `codex`、`copilot-cli`、`antigravity-cli` がないこと、テスト用の env 値が upstream output であること、standalone 配置の sandbox 実行と `auth.json` の拒否を確認します。実機の standalone 版への切替、aarch64 の2 system の実行は未確認です。
+評価と bats で、devShell に `claude-code`、PATH 上の `codex`、`copilot-cli`、`antigravity-cli` がないこと、standalone 配置の sandbox 実行と `auth.json` の拒否を確認します。実機の standalone 版への切替、aarch64 の2 system の実行は未確認です。

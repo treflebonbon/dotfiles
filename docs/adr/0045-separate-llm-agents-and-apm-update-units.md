@@ -9,6 +9,8 @@ status: accepted
 
 # llm-agents と APM skill の更新を四つの更新単位に分ける
 
+> 2026-12-23 に Nix の Codex と `minCodex` を撤去した（[ADR-0098](0098-retire-raw-codex-isolation.md)）。本文の Codex の品質 floor と固定版に関する記述は当時の判断記録である。
+
 2026-08-27 の更新では、導入済み AI ツールセットと導入済み Agent Skill セットの全 dependency を調査対象にする。ただし、互換性ゲートと rollback 境界が異なる変更を一括採用せず、次の四つの更新単位へ分ける。
 
 ## Decision

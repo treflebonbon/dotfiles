@@ -9,9 +9,11 @@ status: accepted
 
 # 品質 floor 判定を配備する package の出力で検証する
 
+> 2026-12-23 に Nix の Codex と `minCodex` を撤去した（[ADR-0098](0098-retire-raw-codex-isolation.md)）。本文の Codex の品質 floor、固定版、削除した `tests/ai-quality-floor.bats` に関する記述は当時の判断記録である。
+
 Claude Code／Codex の品質 floor は、承認済み最低 release より古い版を配備しないための採否条件である。文字列を確認するテストでは、条件が宣言されていても実際の配備時に判定を迂回する変更を検出できない。[設計合意](../research/quality-floor-validation-design-2026-09-07.md)に従い、既存の ai.nix の引数へ version metadata を与え、`packages` 出力から採否と診断を検証する。
 
-floor と短い採用理由、判定、診断は ai.nix 内で扱い、公開 interface を増やさない。[判定テスト](../../tests/ai-quality-floor.bats)は実装の floor から期待値を導出せず、承認済み値を独立して持つ。この意図的な重複により、floor 自体の引き下げも検出する。正当な床上げでは実装と期待値の両方を更新する。
+floor と短い採用理由、判定、診断は ai.nix 内で扱い、公開 interface を増やさない。[判定テスト](https://github.com/treflebonbon/dotfiles/blob/08fd1d97d2f3b43dbd6c2efac702c4380802dde7/tests/ai-quality-floor.bats)は実装の floor から期待値を導出せず、承認済み値を独立して持つ。この意図的な重複により、floor 自体の引き下げも検出する。正当な床上げでは実装と期待値の両方を更新する。
 
 採用理由の履歴は ADR を参照し、実行時の診断にはツール名、実際の版、必要な floor、現在の理由の要約、根拠への参照、修復手順だけを残す。version 欠損は「不明」と表示する。snapshot と floor の値、package の取得経路はこの決定で変更しない。判定テストは根拠機能の動作確認を代替せず、ツール更新時の [ADR-0045 の検証境界](0045-separate-llm-agents-and-apm-update-units.md#verification-boundary)を維持する。
 

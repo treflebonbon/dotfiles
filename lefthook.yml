@@ -124,7 +124,7 @@ pre-commit:
     # 文言変更による契約テストの破損を commit 時に検出する。
     - name: instruction-contract
       run: >-
-        command -v codex >/dev/null || { echo 'instruction-contract: codex がない。docs/conventions.md の devShell 手順（ユーザー devShell と repo devShell）で commit する' >&2; exit 1; } && bats tests/workflow-contract.bats && bats --filter 'Review Round contract' tests/gh-review-thread.bats
+        command -v codex >/dev/null || { echo 'instruction-contract: codex がない。公式の installer で導入して PATH に加え、docs/conventions.md の devShell 手順で commit する' >&2; exit 1; } && bats tests/workflow-contract.bats && bats --filter 'Review Round contract' tests/gh-review-thread.bats
       glob:
         - "CLAUDE.md"
         - "AGENTS.md"

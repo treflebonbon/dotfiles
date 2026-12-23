@@ -33,7 +33,7 @@ sandbox・権限・秘密値の境界を守る入力検査（起動引数、設�
 
 Linux の `tests/skills-plugin.bats` の検証と `tests/codex-tmp.bats` の sandbox probe は、専用の `/tmp` namespace で実行する。Codex の probe には自分の fixture・共有領域・許可外の比較対象だけを bind し、他 suite の一時 directory の作成・撤去や unreadable fixture を glob scan に見せない。共有 `/tmp/codex` の権限は、session TMPDIR と別の fixture で確認する。
 
-`lefthook run test` で `tests/` の全 Bats を実行し、install.sh / nix-devshell / direnv / codex-config / apm-runtime / zsh→bash 移行等を検証する。lefthook の `test` は `bun run test` → `scripts/test.sh` を呼ぶ。入口で `with-env` と `parallel` が Nix store 内へ解決されることを確認してから、依存関係の frozen install と Bats の実行を行う。Bats はテストファイルを CPU コア数で並列に、ファイル内のテストを直列に実行し、GNU parallel は repo の devShell が提供する（[ADR-0079](adr/0079-run-bats-files-in-parallel.md)）。テストはファイルをまたいで共有資源を使わず、`BATS_TEST_TMPDIR` などテストごとの領域を使う。pre-push など git hook が設定する `GIT_DIR` 等は fixture の git を実 repo へ向けるため、`scripts/test.sh` と `tests/setup_suite.bash` の両方で外す（直接 `bats` を実行しても外れる。`tests/suite-git-env.bats` が使い捨て repo で検証する）。不足時は devShell を準備して再実行する。Linux では、入口（`scripts/test.sh` と、文書だけの変更用の `scripts/test-docs.sh`。判定は `scripts/scratch-tmpdir.sh` で共有する）が Bats の起動前に `TMPDIR` を `/tmp/codex` 配下へ寄せる（既存の `TMPDIR` は解決先が配下ならそのまま使い、どちらの場合も `/tmp/codex` の所有者・権限・symlink を検査して不正なら失敗する。検証用 bwrap が書込み可で残すのは `/tmp/codex` だけで、`bats` 本体は `setup_suite` より前に `TMPDIR` から一時領域を作るため、設定は入口で行う）。入口を通さず直接 `bats` を実行するときは `TMPDIR=/tmp/codex` を付ける。付けないと `verify-ai-tools`・`run-canonical`・`codex-config` などの bwrap 関連が環境起因で失敗する。statusline は `tests/statusline_smoke.sh`（手動実行の smoke スクリプト、Bats 非対象）。`.chezmoiignore` で home には非配備。
+`lefthook run test` で `tests/` の全 Bats を実行し、install.sh / nix-devshell / direnv / codex-config / apm-runtime / zsh→bash 移行等を検証する。lefthook の `test` は `bun run test` → `scripts/test.sh` を呼ぶ。入口で `with-env` と `parallel` が Nix store 内へ解決されることを確認してから、依存関係の frozen install と Bats の実行を行う。Bats はテストファイルを CPU コア数で並列に、ファイル内のテストを直列に実行し、GNU parallel は repo の devShell が提供する（[ADR-0079](adr/0079-run-bats-files-in-parallel.md)）。テストはファイルをまたいで共有資源を使わず、`BATS_TEST_TMPDIR` などテストごとの領域を使う。pre-push など git hook が設定する `GIT_DIR` 等は fixture の git を実 repo へ向けるため、`scripts/test.sh` と `tests/setup_suite.bash` の両方で外す（直接 `bats` を実行しても外れる。`tests/suite-git-env.bats` が使い捨て repo で検証する）。不足時は devShell を準備して再実行する。Linux では、入口（`scripts/test.sh` と、文書だけの変更用の `scripts/test-docs.sh`。判定は `scripts/scratch-tmpdir.sh` で共有する）が Bats の起動前に `TMPDIR` を `/tmp/codex` 配下へ寄せる（既存の `TMPDIR` は解決先が配下ならそのまま使い、どちらの場合も `/tmp/codex` の所有者・権限・symlink を検査して不正なら失敗する。検証用 bwrap が書込み可で残すのは `/tmp/codex` だけで、`bats` 本体は `setup_suite` より前に `TMPDIR` から一時領域を作るため、設定は入口で行う）。入口を通さず直接 `bats` を実行するときは `TMPDIR=/tmp/codex` を付ける。付けないと `verify-ai-tools`・`run-canonical`・`codex-config` などの bwrap 関連が環境起因で失敗する。statusline は `tests/statusline_smoke.sh`（手動実行の smoke スクリプト、Bats 非対象）。`.chezmoiignore` で home には非配備。Codex を使うテストは PATH の `codex`（公式の standalone 版）で動かし、版は固定しない。`codex` がなければ理由を表示して失敗する（[ADR-0098](adr/0098-retire-raw-codex-isolation.md)）。
 
 テスト入口は明示的に TAP 形式を使い、試行ごとに `tmp/test-run.*/` へ `tap.log`、環境確認・install のログ（`setup.log`）、選択された Python・with-env の実体パス（`environment`）、終了コード（`exit-code`）を保存する。環境確認や install が失敗した場合も記録し、Bats 未実行なら TAP ログは空になる。lefthook が出力をまとめて表示する場合も、このログで実行中の進捗を確認できる。進捗はログ全体の TAP 結果行から集計する。成功はスキップ指定のない `ok` 行、失敗は `not ok` 行、スキップは `# skip` 指定付きの `ok` 行として数える。入口は Bats が正常終了した後も、計画が1つで結果件数と一致し、結果番号が1から連続し、失敗結果や中断宣言がないことを確認する。不整合な TAP は終了コード1で拒否し、元のログを残す。Bats が正常終了する空 suite（`--allow-empty-suite` の `1..0`）は受け入れる。完了時は保存された終了コードも確認する。再実行の結果は初回の結果と分けて報告する。background で実行するときは、ログ出力などのラッパーが終了コードを隠さないよう `exit $rc` で伝え、成否は通知の終了コードでなく `tmp/test-run.*/exit-code` と TAP の件数で判断する（全 Bats の入口 `scripts/test.sh` の場合。`scripts/test-docs.sh` はこの記録を作らないので、その終了コードで判断する）。
 
@@ -50,7 +50,7 @@ canonical検証の環境準備から開始する場合は、linked task worktree
 採否・判断・関連検証・レビュー結果の追跡ファイルへの記録も、この最終commitまでに終える。canonicalの結果の正本は生成された `result.json` と前後記録・TAPとし、要約はPR本文、公開しない場合は最終報告へ記載する。セッション間で共有する証跡は `/tmp/codex/<task>.XXXXXX/` 配下へコピーして保持する。成功後は検証結果の追記だけを目的に追跡ファイルを変更しない。変更が必要になった場合はcommit後のsourceに既存の再検証規則を適用し、検証済みtreeの判定は維持する。
 
 ```bash
-python3 scripts/run-canonical.py --shell wsl --no-codex-build
+python3 scripts/run-canonical.py --shell wsl
 ```
 
 この入口は最初のNix評価から `verify-ai-tools.py` の境界を使い、両devShellとPlaywright packageを準備する。Impeccable hookは `IMPECCABLE_HOOK_RUNTIME` の明示指定、または呼出元の `~/.agents/skills/impeccable/scripts/impeccable` から取得する。不足時はNix起動前に停止し、APMの導入を自動追加しない。`bats --count` の上限は300秒とし、超過時は準備失敗を保存して検証本体を起動しない。環境準備の記録は表示された `/tmp/codex/canonical-env.*/` に残り、検証本体が書く `canonical-path` がその記録先を指す。検証本体の出力は `canonical.log` へ保存する。中断時は保護された子プロセスを終了し、終了状態を保存する。
@@ -72,10 +72,10 @@ Linux の全 Bats は、物理パスが `/tmp` の外にある task worktree で
 `verify-ai-tools.py` では、`NIX_REMOTE` が [Orca setup の専用ストア](../runtime/ai-runtimes.md#claude-code--codex-マルチランタイム)（`~/.local/share/nix/codex-dotfiles`）を `local?root=…` または `local://?root=…` で選んだ場合、最初の Nix 評価から後続コマンドまでそのディレクトリも書込み可能にする。setup と同じ検査で本人所有・mode `700`・初期化済み・symlink なしを確認し、`boundary.json` の `writable_paths` に記録する。追加オプション付きの URI、別ストア、daemon ではこの例外を適用しない。通常の `verification_env.py` からの実行でも専用ストアへの書込みは許可しない。
 
 ```bash
-python3 scripts/verify-ai-tools.py "$PWD" --shell wsl --no-codex-build -- lefthook run test
+python3 scripts/verify-ai-tools.py "$PWD" --shell wsl -- lefthook run test
 ```
 
-入口は source の `nativeBuildInputs` が選ぶ CLI の絶対パスと `command -v` を照合し、テスト用の Codex は `NIX_DEVSHELL_CODEX_BIN` を照合する。同じ版の別 output も拒否し、全 CLI の `--version` が成功した後だけ `--` 以降のコマンドを実行する。文書 Markdown だけの変更では、末尾を `scripts/test-docs.sh` に置き換える。
+入口は source の `nativeBuildInputs` が選ぶ CLI の絶対パスと `command -v` を照合する。同じ版の別 output も拒否し、全 CLI の `--version` が成功した後だけ `--` 以降のコマンドを実行する。文書 Markdown だけの変更では、末尾を `scripts/test-docs.sh` に置き換える。
 
 Nix の準備を要しない調査・検証コマンドには [verification_env.py](../scripts/verification_env.py) を使う。環境変数の切替を省略しても、入口が一時環境と OS 境界を用意する。コマンドは `--` 以降の argv として渡す。
 
@@ -110,9 +110,7 @@ python3 scripts/verification_env.py --managed-browser "$PWD" -- COMMAND...
 
 WSL から `powershell.exe` へ複数行のスクリプトを渡すときは、`-Command "$script"` の引数で渡す（confirmed、2026-10-23、#496）。stdin（`-Command -`）で渡すと、`-NonInteractive` の有無にかかわらず、エラーも含めて出力が消えた。`MSFT_NetTCPConnection` の `-Filter` に `LocalPort >= …` のような範囲比較を書くと `0x80041017` で失敗するため、`State` などの等価条件だけをプロバイダに渡し、範囲の絞り込みは PowerShell 側の `Where-Object` で行う。
 
-既存バイナリを使う方針の検証では `--no-codex-build` を指定する。最初の devShell 起動前に、選択された Codex output を既存の store または binary cache から確保し、取得できなければ後続の shellHook・コマンドを実行せず停止する。取得ログは `codex-cache.log`、検証中の GC を防ぐ output へのリンクは `codex` に残す。この指定は Codex に適用し、devShell や他の依存関係のビルドは従来どおり許可する。
-
-評価・起動ログ、Nix の metadata 出力、終了コードは `/tmp/codex/ai-tools-*/` の `evaluation.log`／`startup.log`／`metadata.json`／`exit-code` に残す。隔離した HOME／XDG／TMP の各 directory は終了時に削除し、診断用の log root は残す。source tree には隔離用の `tmp/` を作らない。不正 metadata の原文と診断も保持し、評価・metadata・version 検証に失敗した場合は後続コマンドを実行しない。後続テストの TAP は既存の `tmp/test-run.*/tap.log` で確認する。この helper は repo 内の手動入口で、HOME への配備や既存 runner／hook への自動配線はしない。認証ファイルの読取りと network を絞る Codex 検証セッションは、`codex -c 'default_permissions="dotfiles"'` で起動する。環境変数は分離しない（限界は [ADR-0098](adr/0098-retire-raw-codex-isolation.md)）。現在のセッションや Claude／Antigravity の対話セッションの起動方法は、この検証 helper では変更しない。品質 floor の根拠機能、Playwright／Impeccable の runtime は既存の個別 gate で検証する。
+評価・起動ログ、Nix の metadata 出力、終了コードは `/tmp/codex/ai-tools-*/` の `evaluation.log`／`startup.log`／`metadata.json`／`exit-code` に残す。隔離した HOME／XDG／TMP の各 directory は終了時に削除し、診断用の log root は残す。source tree には隔離用の `tmp/` を作らない。不正 metadata の原文と診断も保持し、評価・metadata・version 検証に失敗した場合は後続コマンドを実行しない。後続テストの TAP は既存の `tmp/test-run.*/tap.log` で確認する。この helper は repo 内の手動入口で、HOME への配備や既存 runner／hook への自動配線はしない。認証ファイルの読取りと network を絞る Codex 検証セッションは、`codex -c 'default_permissions="dotfiles"'` で起動する。環境変数は分離しない（限界は [ADR-0098](adr/0098-retire-raw-codex-isolation.md)）。現在のセッションや Claude／Antigravity の対話セッションの起動方法は、この検証 helper では変更しない。Playwright／Impeccable の runtime は既存の個別 gate で検証する。
 
 ### 変更対象の実ランタイム検証
 
@@ -126,7 +124,7 @@ pre-push は未検証の対象変更で準備不足なら全 Bats の開始前�
 ```bash
 TEST_COMPAT_BASH=/absolute/path/to/bash-3.2 \
 NVIM_TREESITTER_RUNTIME=/absolute/path/to/nvim-treesitter \
-python3 scripts/run-canonical.py --shell default --no-codex-build
+python3 scripts/run-canonical.py --shell default
 ```
 
 Linux x86_64 で Bash 3.2 が未導入の場合は、検証専用に Debian archive の配布済みバイナリを使える。以下は `curl`・`dpkg-deb`・`sha256sum` がある環境向けで、リポジトリ root から実行する。既存の `ensure_scratch_root()` で一時領域の作成・所有権・権限を確認し、通常の PATH は変更しない。他の OS／architecture では、その環境で実行できる Bash 3.2 を明示指定する。
@@ -168,15 +166,13 @@ chmod +x "$compat_runtime/bash"
 
 ```bash
 skills_checkout="$HOME/.cache/treflebonbon-skills/checkouts/$(jq -r .rev private_dot_config/nix-devshell/skills-plugin.json)"
-python3 scripts/verify-ai-tools.py "$PWD" --shell wsl --no-codex-build --read-only "$skills_checkout" -- \
+python3 scripts/verify-ai-tools.py "$PWD" --shell wsl --read-only "$skills_checkout" -- \
   python3 scripts/verify-claude-plugin-sync.py "$PWD" --checkout "$skills_checkout"
 ```
 
 判定・CLI path/version・pin・各反復の結果は、表示された `/tmp/codex/claude-plugin-native.*/result.json` に残す。途中で失敗した場合も、判明済みの情報と失敗した反復を保持する。CLI の stdout/stderr は同じ領域へ保存し、設定本文は出力しない。実 CLI の worker へ渡す環境変数は、一時 HOME・XDG・TMP、PATH、locale、Nix と TLS の実行に必要なものに限定する。通常の Bats では mock CLI による成功・設定書換え・途中失敗・親環境の除外を検証する。実 CLI の Bats は `CLAUDE_PLUGIN_NATIVE=1` と `CLAUDE_PLUGIN_NATIVE_CHECKOUT` を指定して `tests/claude-plugin-native.bats` を opt-in する。
 
 GitHub Actions で全 Bats とそのための Nix cache 準備は実行しない。OSV の [PR scan](../.github/workflows/osv-scanner-pr.yml) と [full scan](../.github/workflows/osv-scanner-full.yml) は引き続き GitHub Actions で実行する。PR タイトルの Conventional Commits 検査（[`ci.yml`](../.github/workflows/ci.yml) の `conventional-commits`、token は `GITHUB_TOKEN`）も GitHub Actions で実行する。
-
-品質 floor 判定は `tests/ai-quality-floor.bats` が実際の Nix package 出力を通して検証する。床上げ時は `modules/ai.nix` の値と、このテストの独立した期待値を更新する（[ADR-0047](adr/0047-test-quality-floors-through-package-outputs.md)）。
 
 ## 引継ぎ対象の照合
 
@@ -263,14 +259,14 @@ PYTHON
 ```bash
 export GH_CONFIG_DIR="${GH_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/gh}"
 publication_record="$(mktemp -d /tmp/codex/topic-publication.XXXXXX)"
-python3 scripts/verify-ai-tools.py "$PWD" --shell wsl --no-codex-build -- \
+python3 scripts/verify-ai-tools.py "$PWD" --shell wsl -- \
   python3 scripts/publish-topic.py push --repo treflebonbon/dotfiles --record "$publication_record"
 ```
 
 初回公開では、この後に従来どおり `gh pr create --body-file ...` でPRを作る。既存PRへの更新では作成を省き、番号が確定したPRを次の読取り専用操作で確認する。
 
 ```bash
-python3 scripts/verify-ai-tools.py "$PWD" --shell wsl --no-codex-build -- \
+python3 scripts/verify-ai-tools.py "$PWD" --shell wsl -- \
   python3 scripts/publish-topic.py verify "$publication_record" --pr NUMBER
 ```
 

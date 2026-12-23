@@ -59,6 +59,11 @@ codex_probe() {
     --tmpfs /tmp --dir /tmp/codex --chmod 0700 /tmp/codex
     --bind "$BATS_TEST_TMPDIR" "$BATS_TEST_TMPDIR"
     --bind "$SHARED_TMP" "$SHARED_TMP"
+    # setup_suite が置く codex の wrapper（standalone 版）か、codex がないときの stub。
+    --ro-bind-try "$BATS_SUITE_TMPDIR/codex-bin" "$BATS_SUITE_TMPDIR/codex-bin"
+    --ro-bind-try "$BATS_SUITE_TMPDIR/no-codex" "$BATS_SUITE_TMPDIR/no-codex"
+    # codex の package が /tmp 配下にある場合も、上の tmpfs で隠れないようにする。
+    --ro-bind-try "${DOTFILES_TEST_CODEX%/bin/*}" "${DOTFILES_TEST_CODEX%/bin/*}"
     --dev /dev --proc /proc
   )
   if [[ -n "${OUTSIDE_TMP:-}" ]]; then

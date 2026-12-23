@@ -46,23 +46,12 @@ if sys.argv[1] == 'eval':
         print('invalid-json')
         sys.exit(0)
     metadata = [{'name': name, 'path': os.environ['AI_FIXTURE_BIN'] + '/' + name, 'version': '0.162.1'}
-        for name in ['codex', 'apm']]
+        for name in ['apm']]
     if mode == 'missing': metadata.pop()
-    if mode == 'duplicate': metadata[-1] = metadata[0]
+    if mode == 'duplicate': metadata += metadata
     if mode == 'wrong-type': metadata = None
     if mode == 'missing-path': del metadata[0]['path']
     print(json.dumps(metadata))
-elif sys.argv[1] == 'build':
-    assert sys.argv[sys.argv.index('--max-jobs') + 1] == '0'
-    assert sys.argv[sys.argv.index('--builders') + 1] == ''
-    assert sys.argv[-1] == str(Path(os.environ['AI_FIXTURE_BIN']).parent)
-    if os.environ.get('AI_FIXTURE_MODE') == 'codex-unavailable':
-        print('fixture Codex output unavailable without building', file=sys.stderr)
-        sys.exit(29)
-    if os.environ.get('AI_FIXTURE_MODE') == 'codex-signal':
-        print('fixture Codex cache signal', file=sys.stderr, flush=True)
-        os.kill(os.getpid(), 15)
-    print('fixture Codex output available')
 else:
     if os.environ.get('AI_FIXTURE_MODE') == 'startup-signal':
         print('fixture startup signal', file=sys.stderr, flush=True)
@@ -70,15 +59,12 @@ else:
     Path(os.environ['HOME'], '.agents').mkdir(exist_ok=True)
     Path(os.environ['HOME'], '.agents', 'hook').write_text('isolated')
     command = sys.argv[sys.argv.index('--command') + 1:]
-    codex_dir = 'old-bin' if os.environ.get('AI_FIXTURE_MODE') == 'old-codex' else None
-    bin_dir = Path(os.environ['AI_FIXTURE_BIN'])
-    if codex_dir:
-        bin_dir = bin_dir.parent / codex_dir
-    os.environ['NIX_DEVSHELL_CODEX_BIN'] = str(bin_dir / 'codex')
+    if os.environ.get('AI_FIXTURE_MODE') == 'old-apm':
+        os.environ['PATH'] = str(Path(os.environ['AI_FIXTURE_BIN']).parent / 'old-bin') + os.pathsep + os.environ['PATH']
     os.execvpe(command[0], command, os.environ)
 PY
   local tool
-  for tool in codex apm; do
+  for tool in apm; do
     printf '#!/usr/bin/env bash\nprintf "fixture 0.162.1\\n"\n' >"$BIN/$tool"
   done
   chmod +x "$BIN"/*
@@ -121,7 +107,7 @@ PY
   mkdir -p "$root/nix/store" "$root/nix/var/nix/db" "$original/.config/gh"
   touch "$root/nix/var/nix/db/db.sqlite"
   run env PATH="$BIN:$PATH" HOME="$original" NIX_REMOTE="local?root=$root" \
-    AI_FIXTURE_MODE=store-lock python3 "$PROBE" "$SOURCE" --no-codex-build -- \
+    AI_FIXTURE_MODE=store-lock python3 "$PROBE" "$SOURCE" -- \
     bash -ec 'test ! -w "$1"; test ! -w "$1/.config/gh"; test ! -w "$2/.."; test -w "$2"' _ "$original" "$root"
 
   local runtime
@@ -536,60 +522,6 @@ TS
   [[ "$output" == *"読み取り専用入力"* ]]
 }
 
-@test "AI candidate verification can require a prebuilt Codex before starting either shell" {
-  run env PATH="$BIN:$PATH" python3 "$PROBE" "$SOURCE" --no-codex-build \
-    -- bash -c 'printf "verified-command\n"'
-
-  [ "$status" -eq 0 ]
-  local runtime
-  runtime="$(runtime_from_output "$output")"
-  [ -n "$runtime" ]
-  python3 - "$AI_FIXTURE_LOG" "$runtime" "$SOURCE" <<'PY'
-import json, sys
-from pathlib import Path
-rows=[json.loads(line) for line in Path(sys.argv[1]).read_text().splitlines()]
-assert [row['argv'][0] for row in rows]==['eval', 'build', 'develop', 'develop']
-home=Path(rows[1]['HOME'])
-assert home.parent == Path(sys.argv[2])
-assert Path(sys.argv[2]).parent == Path('/tmp/codex')
-assert not (Path(sys.argv[3])/'tmp').exists()
-assert rows[0]['HOME']==rows[1]['HOME']==rows[2]['HOME']
-assert (home.parent/'codex-cache.log').read_text().strip()=='fixture Codex output available'
-assert 'verified-command' in (home.parent/'startup.log').read_text()
-PY
-}
-
-@test "AI candidate verification stops before shell hooks when Codex needs a source build" {
-  run env PATH="$BIN:$PATH" AI_FIXTURE_MODE=codex-unavailable \
-    python3 "$PROBE" "$SOURCE" --no-codex-build \
-    -- bash -c 'touch "$1"' -- "$BATS_TEST_TMPDIR/should-not-run"
-
-  [ "$status" -eq 29 ]
-  [[ "$output" == *'Codex'*'ビルド'* ]]
-  [ ! -e "$BATS_TEST_TMPDIR/should-not-run" ]
-  local runtime
-  runtime="$(runtime_from_output "$output")"
-  [ -n "$runtime" ]
-  [ ! -e "$runtime/startup.log" ]
-  [ ! -e "$runtime/home/.agents" ]
-  [ "$(cat "$runtime/exit-code")" -eq 29 ]
-  grep -q 'output unavailable' "$runtime/codex-cache.log"
-  [ "$(wc -l <"$AI_FIXTURE_LOG")" -eq 2 ]
-}
-
-@test "AI candidate verification records a signal while checking the Codex cache" {
-  run env PATH="$BIN:$PATH" AI_FIXTURE_MODE=codex-signal \
-    python3 "$PROBE" "$SOURCE" --no-codex-build
-
-  [ "$status" -eq 143 ]
-  local runtime
-  runtime="$(runtime_from_output "$output")"
-  [ -n "$runtime" ]
-  [ ! -e "$runtime/startup.log" ]
-  [ "$(cat "$runtime/exit-code")" -eq 143 ]
-  grep -q 'fixture Codex cache signal' "$runtime/codex-cache.log"
-}
-
 @test "AI candidate verification isolates shell hooks and runs the requested command after output checks" {
   run env PATH="$BIN:$PATH" HOME="$BATS_TEST_TMPDIR/original-home" \
     CODEX_HOME=ambient CLAUDE_CONFIG_DIR=ambient FORCE_COLOR=1 \
@@ -597,7 +529,7 @@ PY
     python3 "$PROBE" "$SOURCE" --shell wsl -- bash -c 'printf "verified-command/%s\n" "$(cat "$HOME/.agents/hook")"'
 
   [ "$status" -eq 0 ]
-  [[ "$output" == *'PASS: 2 CLI'* ]]
+  [[ "$output" == *'PASS: 1 CLI'* ]]
   [ ! -e "$BATS_TEST_TMPDIR/original-home/.agents" ]
   local runtime
   runtime="$(runtime_from_output "$output")"
@@ -680,9 +612,9 @@ PY
 
 @test "AI candidate verification rejects an older output even when its version is identical" {
   mkdir -p "$BATS_TEST_TMPDIR/old-bin"
-  cp "$BIN/codex" "$BATS_TEST_TMPDIR/old-bin/codex"
+  cp "$BIN/apm" "$BATS_TEST_TMPDIR/old-bin/apm"
 
-  run env PATH="$BIN:$PATH" AI_FIXTURE_MODE=old-codex python3 "$PROBE" "$SOURCE" \
+  run env PATH="$BIN:$PATH" AI_FIXTURE_MODE=old-apm python3 "$PROBE" "$SOURCE" \
     -- bash -c 'touch "$1"' -- "$BATS_TEST_TMPDIR/should-not-run"
 
   [ "$status" -ne 0 ]
@@ -690,7 +622,7 @@ PY
   local runtime
   runtime="$(runtime_from_output "$output")"
   [ -n "$runtime" ]
-  grep -q 'codex のoutput不一致' "$runtime/startup.log"
+  grep -q 'apm のoutput不一致' "$runtime/startup.log"
 }
 
 @test "AI candidate verification preserves the requested command failure in its evidence" {
@@ -752,7 +684,7 @@ PY
 }
 
 @test "AI candidate verification preserves version failure evidence and suppresses the requested command" {
-  printf '#!/usr/bin/env bash\nprintf "fixture version failed\\n" >&2\nexit 19\n' >"$BIN/codex"
+  printf '#!/usr/bin/env bash\nprintf "fixture version failed\\n" >&2\nexit 19\n' >"$BIN/apm"
 
   run env PATH="$BIN:$PATH" python3 "$PROBE" "$SOURCE" \
     -- bash -c 'touch "$1"' -- "$BATS_TEST_TMPDIR/should-not-run"
@@ -784,13 +716,13 @@ PY
 
 @test "AI candidate verification records parent interruption and removes isolated directories at every Nix stage" {
   local stage received expected pid waited status runtime name
-  for stage in eval build develop; do
+  for stage in eval develop; do
     for received in TERM HUP; do
       expected=143
       [ "$received" != HUP ] || expected=129
       export AI_FIXTURE_LOG="$BATS_TEST_TMPDIR/$stage-$received.jsonl"
       AI_FIXTURE_MODE="$stage-hang" PATH="$BIN:$PATH" HOME="$BATS_TEST_TMPDIR/original-home" \
-        python3 "$PROBE" "$SOURCE" --no-codex-build >/dev/null 2>&1 &
+        python3 "$PROBE" "$SOURCE" >/dev/null 2>&1 &
       pid=$!
       waited=0
       while [ ! -e "$AI_FIXTURE_LOG.ready" ]; do

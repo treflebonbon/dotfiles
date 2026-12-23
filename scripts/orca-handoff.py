@@ -1323,7 +1323,6 @@ def commit_and_verify(
             str(worktree),
             "--shell",
             arguments.shell,
-            "--no-codex-build",
             "--",
             *inner,
         ]

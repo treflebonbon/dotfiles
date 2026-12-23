@@ -11,7 +11,7 @@ tags: [ai, claude-code, codex, nix, llm-agents]
 
 Nix devShell の主要な AI ツールは `modules/ai.nix` で選ぶ。
 
-- **共有 snapshot**: code-review-graph とテスト用の Codex を `github:numtide/llm-agents.nix` から取得する。code-review-graph は CLI のみ常設し、利用はリポジトリ単位で opt-in とする。
+- **共有 snapshot**: code-review-graph を `github:numtide/llm-agents.nix` から取得する。code-review-graph は CLI のみ常設し、利用はリポジトリ単位で opt-in とする。
 - **公式 installer**: Claude Code、Codex、Copilot CLI、Antigravity CLI は公式の installer で `~/.local/bin` へ導入し、各 CLI の update コマンドで更新する（[ADR-0097](../docs/adr/0097-install-claude-code-with-the-native-installer.md)）。
 
 第三者 skill / plugin は APM、`treflebonbon-skills` は固定版の公式 plugin 同期を使う（→ [skill-harness](skill-harness.md)）。Nix devshell は CLI バイナリと dotfiles 固有の配線を供給する。固定版 pin は `~/.config/nix-devshell/skills-plugin.json` に一つだけ置き、共用 CLI・browser 補助資産は同じ immutable source を使う。移行前 copy の撤去許可には、まず `sync-codex-managed-config --verify-only` で各 managed Codex home の exact current version cache grant と deny を現行 config から照合し、続けて `sync-skills-plugin --verify-only` で current pin、source snapshot、receipt、Claude Code・各 Codex home・Antigravity CLI の現在の inventory と payload を照合する。後者の成功 JSON `source` が検証済み source path であり、receipt の過去成功だけでは current install を証明しない。旧 CLI は既知の baseline と一致する固定 snapshot だけへ fallback する。移行・復旧・適用範囲は [ADR-0082](../docs/adr/0082-extract-local-skills-to-public-repository.md) を参照する。
@@ -287,15 +287,15 @@ Claude Code でも利用する repository は、同じ server-side allowlist を
 
 | 経路 | 対象 | 管理ファイル |
 | --- | --- | --- |
-| nix devshell binary | code-review-graph 等（`codex` はテスト専用） | `private_dot_config/nix-devshell/{flake.nix,modules/ai.nix,packages/*}` |
+| nix devshell binary | code-review-graph 等 | `private_dot_config/nix-devshell/{flake.nix,modules/ai.nix,packages/*}` |
 | 公式 installer | Claude Code、Codex、Copilot CLI、Antigravity CLI | `private_dot_claude/settings.json.tmpl`、`private_dot_config/codex/config.toml.tmpl`、`dot_bashrc.tmpl`（自動更新の停止） |
 | APM skill / plugin | 外部 skill / Claude marketplace plugin | `apm.yml` / `apm.lock.yaml` |
 
 「AI ツールを更新したい」ときは各経路を確認する。Claude Code は `claude update`、Codex は `env -u CODEX_HOME codex update`、Copilot CLI は `copilot update`、Antigravity CLI は `agy update` で更新し、Bash の `type -aP <CLI 名>`（zsh では `whence -ap <CLI 名>`）の先頭（alias を除く実行ファイル）が `~/.local/bin` の入口であることと `--version` を新しいセッションで確認する（[ADR-0097](../docs/adr/0097-install-claude-code-with-the-native-installer.md)）。
 
-Codex は `modules/ai.nix` の `minCodex` assert で床固定する。Claude Code は管理設定の `minimumVersion` が更新の下限になるが、下回る版の起動は拒否しない。床の根拠はモデル品質・metadata の正確性（Opus 5.6・Sonnet 5.6 default / GPT-6 Astra catalog）、skill discovery / MCP 接続、および多 agent ワークフロー・worktree 隔離・permission/trust boundary の信頼性（error 伝搬・background daemon 安定化・worktree 隔離破れ・permission bypass・trust boundary の修正）。
+Claude Code は管理設定の `minimumVersion` が更新の下限になるが、下回る版の起動は拒否しない。Codex の品質 floor は Nix の Codex とともに撤去した（[ADR-0098](../docs/adr/0098-retire-raw-codex-isolation.md)）。
 
-**pin と床は別物**として扱う。flake pin は upstream の immutable revision に固定し、床は管理機能に必須の最小版と、運用に必要な修正を根拠に決める。対応 system は x86_64-linux / aarch64-linux / aarch64-darwin。code-review-graph とテスト用の Codex は、同じ`llm-agents` inputの`packages.${system}`を加工せず直接使う。Numtide cacheと同じderivationを選び、自前ビルドや独自patchで補わない。APM本体・依存の切替は今回の更新対象から外し、`llm-agents-apm`の旧snapshotと既存のBrotli修正で更新前のoutputを維持する。管理スキルの更新は別単位として残す。CRGのdependency / FastMCP patchと`tree-sitter-language-pack<1`検査は終了し、llm-agents側が制約を緩和して供給する1.4.1を使う。Python以外のgrammar互換性とツール同梱Node runtimeの版は未確認である。採否・既存APMの再利用・検証範囲は[更新記録](../docs/research/update-tools-skills-20261031.md)と[ADR-0045](../docs/adr/0045-separate-llm-agents-and-apm-update-units.md)を参照する。Codexの独自patchは2026-10-23に撤去済み。x86_64-darwinは[ADR-0034](../docs/adr/0034-update-ai-toolset-safety-baselines.md)で廃止した。
+**pin と床は別物**として扱う。flake pin は upstream の immutable revision に固定し、床は管理機能に必須の最小版と、運用に必要な修正を根拠に決める。対応 system は x86_64-linux / aarch64-linux / aarch64-darwin。code-review-graph は`llm-agents` inputの`packages.${system}`を加工せず直接使う。Numtide cacheと同じderivationを選び、自前ビルドや独自patchで補わない。APM本体・依存の切替は今回の更新対象から外し、`llm-agents-apm`の旧snapshotと既存のBrotli修正で更新前のoutputを維持する。管理スキルの更新は別単位として残す。CRGのdependency / FastMCP patchと`tree-sitter-language-pack<1`検査は終了し、llm-agents側が制約を緩和して供給する1.4.1を使う。Python以外のgrammar互換性とツール同梱Node runtimeの版は未確認である。採否・既存APMの再利用・検証範囲は[更新記録](../docs/research/update-tools-skills-20261031.md)と[ADR-0045](../docs/adr/0045-separate-llm-agents-and-apm-update-units.md)を参照する。Codexの独自patchは2026-10-23に撤去済み。x86_64-darwinは[ADR-0034](../docs/adr/0034-update-ai-toolset-safety-baselines.md)で廃止した。
 
 2026-09-01 の Tool Snapshot（Issue #204）は、実装入口で upstream default branch を一度だけ再確認し、`llm-agents.nix` の immutable revision `ea1dc2132fb2669899dc8b3cbe6fe82ed10d23d6` を採用した。3 system の metadata は Claude Code 2.1.252、Codex 0.151.0、Copilot CLI 1.0.82、Antigravity CLI 1.1.22、RTK 0.46.0、APM 0.29.0 で一致する。Codex 0.152.0 は snapshot に未収録のため待機せず、repository から `tools.update_plan.enabled` を opt-in しない。OpenCode は upstream snapshot に存在しても user devShell へ配備しない。通常の APM skill manifest / lock payload は別の更新単位として維持する。Codex の direct output は3 systemとも Numtide cache に存在し、x86_64-linux の user devShell は source build対象を持たず shell derivationだけを2.00秒でbuildした。採用判断と検証 matrix は [ADR-0045](../docs/adr/0045-separate-llm-agents-and-apm-update-units.md) を参照する。
 

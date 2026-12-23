@@ -48,40 +48,6 @@ let
     inputs.nixpkgs-ai-sources + "/pkgs/development/python-modules/markitdown/default.nix"
   ) { };
 
-  # Snapshot versions and quality floors are independent; floor validation is in ADR-0047.
-  minCodex = "0.177.1";
-
-  requireQualityFloor =
-    {
-      name,
-      package,
-      minimum,
-      reason,
-      decision,
-    }:
-    let
-      version = package.version or null;
-      actual = if version == null then "不明" else version;
-    in
-    assert lib.assertMsg (version != null && lib.versionAtLeast version minimum) ''
-      ${name} ${actual} は品質 floor ${minimum} を満たしていません。
-      採用理由: ${reason}
-      判断経緯: dotfiles の ${decision}
-      修復手順:
-        validated task worktree で private_dot_config/nix-devshell/flake.nix の llm-agents revision を確認・更新し、
-        nix flake lock ./private_dot_config/nix-devshell を実行してください。
-        検証・受入後に live source から chezmoi apply してください。
-    '';
-    package;
-
-  codex = requireQualityFloor {
-    name = "codex";
-    package = llm.codex;
-    minimum = minCodex;
-    reason = "管理既定の GPT-6.3 Astra を ChatGPT 認証で利用できる最小版。";
-    decision = "docs/adr/0045-separate-llm-agents-and-apm-update-units.md";
-  };
-
   markitdown-cli = pkgs.python3Packages.toPythonApplication markitdown;
   codeReviewGraph = pkgs.callPackage ../packages/code-review-graph.nix { inherit inputs system; };
   design-md-cli = pkgs.callPackage ../packages/design-md-cli.nix { inherit buildNpmPackage nodejs; };
@@ -96,14 +62,12 @@ in
   env = {
     DISABLE_TELEMETRY = "1";
     WAZA_TELEMETRY_OPTOUT = "1";
-    NIX_DEVSHELL_CODEX_BIN = "${codex}/bin/codex";
     IMPECCABLE_BIN = "${impeccable}/bin/impeccable";
   };
 
   packages = [
     # --- AI Coding Agents ---
-    # Claude Code と普段使いの Codex は公式 installer が所有する（ADR-0097）。
-    # 下の env の Codex はテスト専用で PATH に載せない。
+    # Claude Code と Codex は公式 installer が所有する（ADR-0097）。
   ]
   ++ lib.optionals pkgs.stdenv.isLinux [
     pkgs.bubblewrap
