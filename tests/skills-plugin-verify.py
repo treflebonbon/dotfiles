@@ -815,7 +815,7 @@ class VerifyCheckoutTests(unittest.TestCase):
         ]
         if mode == "private-tmp-checkout":
             command[-1] = "/tmp/verification-public-checkout"
-            for tool in ("codex", "agy", "apm"):
+            for tool in ("codex", "apm"):
                 entry = cli.parent / tool
                 entry.write_text("#!/bin/sh\nprintf 'fixture\\n'\n")
                 entry.chmod(0o755)
@@ -825,7 +825,7 @@ class VerifyCheckoutTests(unittest.TestCase):
                 "if sys.argv[1] == 'eval':\n"
                 "    print(json.dumps([{'name': name, 'version': 'fixture', "
                 "'path': str(Path(__file__).parent / name)} for name in "
-                "('codex', 'agy', 'apm')]))\n"
+                "('codex', 'apm')]))\n"
                 "else:\n"
                 "    command = sys.argv[sys.argv.index('--command') + 1:]\n"
                 "    os.environ['NIX_DEVSHELL_CODEX_BIN'] = str(Path(__file__).parent / 'codex')\n"
@@ -944,6 +944,14 @@ class VerifyCheckoutTests(unittest.TestCase):
         self.assertIn("Claude Code", evidence["cli_version"])
         self.assertEqual(evidence["repeated_syncs"][0]["iteration"], 1)
         self.assertEqual(evidence["repeated_syncs"][0]["status"], "failed")
+
+    def test_cli_environment_stops_agy_background_update_without_shell_profile(
+        self,
+    ) -> None:
+        with patch.dict(os.environ, {"HOME": str(self.temporary)}, clear=True):
+            env = sync_skills_plugin.agy_environment()
+
+        self.assertEqual(env["AGY_CLI_DISABLE_AUTO_UPDATE"], "true")
 
     @unittest.skipUnless(
         sys.platform == "linux", "requires Linux/WSL2 write protection"

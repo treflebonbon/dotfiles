@@ -17,6 +17,8 @@ unset _xdg_run
 # AI CLI の更新は各 CLI の update コマンドで行う（ADR-0097）。非対話シェルにも効かせる。
 # `copilot update` はこの設定のままでも更新できる。
 export COPILOT_AUTO_UPDATE=false
+# `agy update` はこの設定のままでも更新できる。`1` では止まらない。
+export AGY_CLI_DISABLE_AUTO_UPDATE=true
 
 # 非対話シェルでは以降の対話設定を読まない
 case $- in

@@ -56,7 +56,7 @@ setup() {
   run --separate-stderr nix eval --impure --json --no-write-lock-file --option warn-dirty false --expr '
     let
       flake = builtins.getFlake ((builtins.getEnv "PROJECT_ROOT") + "/private_dot_config/nix-devshell");
-      names = [ "antigravity-cli" "code-review-graph" ];
+      names = [ "code-review-graph" ];
     in builtins.mapAttrs (system: shells:
       map (name:
         let
@@ -71,7 +71,7 @@ setup() {
     ) flake.devShells
   '
   [ "$status" -eq 0 ]
-  jq -e 'length == 3 and all(.[]; length == 2)' <<<"$output"
+  jq -e 'length == 3 and all(.[]; length == 1)' <<<"$output"
 }
 
 @test "isolation Codex is the upstream output and stays off PATH (ADR-0097)" {
@@ -85,11 +85,11 @@ setup() {
   jq -e '[.[] | .[]] | length == 6 and all(.[]; . == true)' <<<"$output"
 }
 
-@test "Claude Code is not supplied by any user devShell (ADR-0097)" {
+@test "AI CLIs installed by their official installers are not supplied by any user devShell (ADR-0097)" {
   run --separate-stderr nix eval --impure --json --no-write-lock-file --option warn-dirty false --expr '
     let flake = builtins.getFlake ((builtins.getEnv "PROJECT_ROOT") + "/private_dot_config/nix-devshell");
     in builtins.mapAttrs (_: builtins.mapAttrs (_: shell:
-      builtins.any (p: (p.pname or "") == "claude-code") shell.nativeBuildInputs)) flake.devShells
+      builtins.any (p: builtins.elem (p.pname or "") [ "claude-code" "copilot-cli" "antigravity-cli" ]) shell.nativeBuildInputs)) flake.devShells
   '
   [ "$status" -eq 0 ]
   jq -e '[.[] | .[]] | length == 6 and all(.[]; . == false)' <<<"$output"
@@ -177,7 +177,7 @@ setup() {
       repo = builtins.getFlake root;
       user = builtins.getFlake (root + "/private_dot_config/nix-devshell");
       # APM と Herdr は専用テストで output を照会する。
-      separatelyChecked = [ "codex" "antigravity-cli" "apm" "code-review-graph" "herdr" ];
+      separatelyChecked = [ "codex" "apm" "code-review-graph" "herdr" ];
       packages = flake: builtins.filter
         (package: !(builtins.elem (package.pname or "") separatelyChecked))
         flake.devShells.${builtins.currentSystem}.wsl.nativeBuildInputs;

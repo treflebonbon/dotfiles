@@ -8,6 +8,7 @@ case ":$PATH:" in
 esac
 # 更新は各 CLI の update コマンドで行う（ADR-0097）。
 export COPILOT_AUTO_UPDATE=false
+export AGY_CLI_DISABLE_AUTO_UPDATE=true
 
 # nix-devshell グローバル環境を有効化（bash 版 dot_bashrc.tmpl と同じ
 # stale-while-revalidate キャッシュを流用）。プロジェクト開発シェルの外

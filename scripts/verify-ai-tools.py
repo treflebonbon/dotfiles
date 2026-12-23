@@ -14,7 +14,6 @@ from verification_env import create_environment, new_runtime, sandbox_prefix
 
 
 TOOLS = {
-    "antigravity-cli": "agy",
     "apm": "apm",
 }
 EXPRESSION = """let
@@ -217,7 +216,7 @@ def main():
             file=sys.stderr,
         )
     else:
-        print("PASS: 3 CLIの候補outputと実起動が一致しました", flush=True)
+        print("PASS: 2 CLIの候補outputと実起動が一致しました", flush=True)
     return status
 
 

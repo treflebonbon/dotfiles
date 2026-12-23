@@ -30,22 +30,25 @@
 | Linter/Formatter | shellcheck, shfmt, oxfmt, oxlint |
 | エディタ | neovim, tmux |
 | Git | gh, lazygit, delta |
-| AI | antigravity, playwright-cli, apm（Claude Code、Codex、Copilot CLI は[公式 installer](#ai-cli) で別途導入） |
+| AI | playwright-cli, apm（Claude Code、Codex、Copilot CLI、Antigravity CLI は[公式 installer](#ai-cli) で別途導入） |
 
 ## セットアップ
 
 ### AI CLI
 
-Claude Code、Codex、GitHub Copilot CLI は Nix から配りません（[ADR-0097](docs/adr/0097-install-claude-code-with-the-native-installer.md)）。`install.sh` と配備時の plugin 同期の前に、公式の installer で `~/.local/bin` へ導入してください。installer が shell profile を書き換えないよう、`~/.local/bin` を PATH に含めた shell で、`CODEX_HOME` を設定せずに実行します。
+Claude Code、Codex、GitHub Copilot CLI、Antigravity CLI は Nix から配りません（[ADR-0097](docs/adr/0097-install-claude-code-with-the-native-installer.md)）。`install.sh` と配備時の plugin 同期の前に、公式の installer で `~/.local/bin` へ導入してください。Claude Code と Codex の installer が shell profile を書き換えないよう、`~/.local/bin` を PATH に含めた shell で、`CODEX_HOME` を設定せずに実行します。
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
 curl -fsSL https://claude.ai/install.sh | bash
 curl -fsSL https://chatgpt.com/codex/install.sh | env -u CODEX_HOME CODEX_NON_INTERACTIVE=1 sh
 curl -fsSL https://gh.io/copilot-install | bash
+curl -fsSL https://antigravity.google/cli/install.sh | bash
 ```
 
-更新は `claude update`、`env -u CODEX_HOME codex update`、`copilot update` で行います。背後の自動更新は管理設定と shell の環境変数で止めています。Copilot CLI は plugin 同期に使わないため、未導入でも `install.sh` は警告だけで続行します。DevPod と Dev Containers では、dotfiles の自動インストールより前に、コンテナの利用ユーザーで上記を実行するようイメージへ追加してください。
+Antigravity CLI の installer は、PATH が通っていても `~/.bashrc`、`~/.bash_profile`、`~/.profile` に PATH の行を追記します。初回は、あとで実行する `install.sh` が `~/.bashrc` と `~/.bash_profile` の管理版を適用します。chezmoi を導入済みの環境では、導入後に `chezmoi apply ~/.bashrc ~/.bash_profile` で管理版へ戻します。どちらの場合も `~/.profile` の追記は手で削除します。
+
+更新は `claude update`、`env -u CODEX_HOME codex update`、`copilot update`、`agy update` で行います。背後の自動更新は管理設定と shell の環境変数で止めています。Copilot CLI は plugin 同期に使わないため、未導入でも `install.sh` は警告だけで続行します。DevPod と Dev Containers では、dotfiles の自動インストールより前に、コンテナの利用ユーザーで上記を実行するようイメージへ追加してください。
 
 環境キャッシュの更新では、初回を含めて毎回、排他に PATH 上の `perl`（native `flock` 対応）、鮮度判定に `sha256sum` または `shasum` を使います。生成済みのキャッシュがあってもこれらは必要です。`install.sh` は導入を始める前に、`git`・`curl`・`perl` の存在、Perl の native `flock` 対応、SHA-256 コマンドの存在を確認します。
 

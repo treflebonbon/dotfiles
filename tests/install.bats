@@ -14,6 +14,7 @@ setup() {
   stub_cmd chezmoi
   stub_cmd claude
   stub_cmd codex
+  stub_cmd agy
   cat >"$TEST_BIN_DIR/nix" <<'STUB'
 #!/bin/bash
 echo "nix $*" >> "$TEST_LOG"
@@ -115,6 +116,7 @@ STUB
 @test "必須の AI CLI がない場合はまとめて導入手順を示し、導入を始める前に停止する" {
   unstub_cmd claude
   unstub_cmd codex
+  unstub_cmd agy
 
   run_install
 
@@ -123,6 +125,8 @@ STUB
   assert_output --partial 'https://claude.ai/install.sh'
   assert_output --partial 'codex is required'
   assert_output --partial 'https://chatgpt.com/codex/install.sh'
+  assert_output --partial 'agy is required'
+  assert_output --partial 'https://antigravity.google/cli/install.sh'
   refute_log_contains 'chezmoi'
   refute_log_contains 'curl'
   refute_log_contains 'nix '
