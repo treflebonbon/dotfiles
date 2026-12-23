@@ -729,4 +729,9 @@ STUB
   # キャッシュが新しく再評価しない回でも案内する。
   run_required_refresh
   assert_output --partial "$entry は移行前の管理リンクです"
+
+  # 相対指定のキャッシュパスでも、絶対パスを指す管理リンクを見分ける。
+  run /usr/bin/env -i PATH="$TEST_BIN_DIR" HOME="$FAKE_HOME" TEST_LOG="$TEST_LOG" \
+    /bin/bash --noprofile --norc -c 'cd "$HOME" && . "$1" && refresh_nix_devshell_cache .config/nix-devshell .cache/nix-devshell-global-env.bash .cache/refresh.log' _ "$LIB"
+  assert_output --partial "$entry は移行前の管理リンクです"
 }
