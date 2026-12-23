@@ -11,8 +11,8 @@ tags: [ai, claude-code, codex, nix, llm-agents]
 
 Nix devShell の主要な AI ツールは `modules/ai.nix` で選ぶ。
 
-- **共有 snapshot**: Claude Code、Codex、Antigravity CLI、code-review-graph を `github:numtide/llm-agents.nix` から取得する。code-review-graph は CLI のみ常設し、利用はリポジトリ単位で opt-in とする。
-- **公式配布の個別 pin**: Copilot CLI は3環境の公式 npm 配布物を固定する。初回復旧先の Numtide 版も独立した pin で選ぶ。[更新・復旧手順](../docs/adr/0094-pin-official-ai-cli-binaries-individually.md#copilot-の更新入口と初回の復旧先)
+- **共有 snapshot**: Antigravity CLI、code-review-graph と隔離・テスト用の Codex を `github:numtide/llm-agents.nix` から取得する。code-review-graph は CLI のみ常設し、利用はリポジトリ単位で opt-in とする。
+- **公式 installer**: Claude Code、Codex、Copilot CLI は公式の installer で `~/.local/bin` へ導入し、各 CLI の update コマンドで更新する（[ADR-0097](../docs/adr/0097-install-claude-code-with-the-native-installer.md)）。
 
 第三者 skill / plugin は APM、`treflebonbon-skills` は固定版の公式 plugin 同期を使う（→ [skill-harness](skill-harness.md)）。Nix devshell は CLI バイナリと dotfiles 固有の配線を供給する。固定版 pin は `~/.config/nix-devshell/skills-plugin.json` に一つだけ置き、共用 CLI・raw Codex 入口・browser 補助資産は同じ immutable source を使う。移行前 copy の撤去許可には、まず `sync-codex-managed-config --verify-only` で各 managed Codex home の exact current version cache grant と deny を現行 config から照合し、続けて `sync-skills-plugin --verify-only` で current pin、source snapshot、receipt、Claude Code・各 Codex home・Antigravity CLI の現在の inventory と payload を照合する。後者の成功 JSON `source` が検証済み source path であり、receipt の過去成功だけでは current install を証明しない。旧 CLI は既知の baseline と一致する固定 snapshot だけへ fallback し、raw 起動は固定 source が欠ける場合に停止する。移行・復旧・適用範囲は [ADR-0082](../docs/adr/0082-extract-local-skills-to-public-repository.md) を参照する。
 
@@ -287,11 +287,11 @@ Claude Code でも利用する repository は、同じ server-side allowlist を
 
 | 経路 | 対象 | 管理ファイル |
 | --- | --- | --- |
-| nix devshell binary | copilot-cli 等（`codex` は隔離とテスト専用） | `private_dot_config/nix-devshell/{flake.nix,modules/ai.nix,packages/*}` |
-| 公式 installer | Claude Code、Codex | `private_dot_claude/settings.json.tmpl`、`private_dot_config/codex/config.toml.tmpl`（自動更新の停止） |
+| nix devshell binary | antigravity-cli 等（`codex` は隔離とテスト専用） | `private_dot_config/nix-devshell/{flake.nix,modules/ai.nix,packages/*}` |
+| 公式 installer | Claude Code、Codex、Copilot CLI | `private_dot_claude/settings.json.tmpl`、`private_dot_config/codex/config.toml.tmpl`、`dot_bashrc.tmpl`（自動更新の停止） |
 | APM skill / plugin | 外部 skill / Claude marketplace plugin | `apm.yml` / `apm.lock.yaml` |
 
-「AI ツールを更新したい」ときは各経路を確認する。Claude Code は `claude update`、Codex は `env -u CODEX_HOME codex update` で更新し、`type -a` の先頭が `~/.local/bin` の入口であることと `--version` を新しいセッションで確認する（[ADR-0097](../docs/adr/0097-install-claude-code-with-the-native-installer.md)）。
+「AI ツールを更新したい」ときは各経路を確認する。Claude Code は `claude update`、Codex は `env -u CODEX_HOME codex update`、Copilot CLI は `copilot update` で更新し、Bash の `type -aP <CLI 名>`（zsh では `whence -ap <CLI 名>`）の先頭（alias を除く実行ファイル）が `~/.local/bin` の入口であることと `--version` を新しいセッションで確認する（[ADR-0097](../docs/adr/0097-install-claude-code-with-the-native-installer.md)）。
 
 Codex は `modules/ai.nix` の `minCodex` assert で床固定する。Claude Code は管理設定の `minimumVersion` が更新の下限になるが、下回る版の起動は拒否しない。床の根拠はモデル品質・metadata の正確性（Opus 5.6・Sonnet 5.6 default / GPT-6 Astra catalog）、skill discovery / MCP 接続、および多 agent ワークフロー・worktree 隔離・permission/trust boundary の信頼性（error 伝搬・background daemon 安定化・worktree 隔離破れ・permission bypass・trust boundary の修正）。
 
@@ -462,7 +462,7 @@ Claude Code は 2.1.260 で `permissions.blockReadsOutsideWorkingDirectories` �
 
 コミュニティ製 `gws` は devShell から外した。Google 公式の Workspace CLI は `gwscli` で、Nix では管理せず、公式 install script（`curl -fsSL https://dl.google.com/workspace-cli/install.sh | bash`、`~/.local/bin`、`GWSCLI_INSTALL_DIR` で変更）で手動導入する。更新は install script の再実行だけで行う。配布 URL に版がなく、公式文書にチェックサム・署名の手段がないため Nix の hash 固定は採らない。同梱 skill が必要になった場合は、直接配置せず `apm.yml` への追加候補として提示する。
 
-2027-02-01 から AI agent が駆動する Workspace 利用に Google MCP / 公式 CLI の要件が技術的に強制される。AI agent に `gwscli` を使わせる前に規約の最新版を確認する。`gwq` は Google と無関係で、`agy` は人が直接起動するか skill 同期（`sync_agy`）だけで使う。Antigravity CLI は llm-agents 経由を維持し、Claude Code と Codex は公式 installer で導入する（[ADR-0097](../docs/adr/0097-install-claude-code-with-the-native-installer.md)）。判断の根拠と再検討の条件は [調査記録](../docs/research/tool-distribution-official-vs-llm-agents-20261130.md) を参照する。
+2027-02-01 から AI agent が駆動する Workspace 利用に Google MCP / 公式 CLI の要件が技術的に強制される。AI agent に `gwscli` を使わせる前に規約の最新版を確認する。`gwq` は Google と無関係で、`agy` は人が直接起動するか skill 同期（`sync_agy`）だけで使う。Antigravity CLI は llm-agents 経由を維持し、Claude Code、Codex、Copilot CLI は公式 installer で導入する（[ADR-0097](../docs/adr/0097-install-claude-code-with-the-native-installer.md)）。判断の根拠と再検討の条件は [調査記録](../docs/research/tool-distribution-official-vs-llm-agents-20261130.md) を参照する。
 
 ## claude-code 2.1.199 以降の挙動変更（設計→実装ワークフローへの影響）
 

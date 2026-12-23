@@ -202,3 +202,10 @@ STUB_EOF
   grep -q 'flyline mouse --mode disabled' "$SRC"
   ! grep -q 'set-agent-mode' "$SRC"
 }
+
+@test "非対話シェルでも AI CLI の背後の自動更新を止める（ADR-0097）" {
+  run env -i HOME="$FAKE_HOME" PATH=/usr/bin:/bin /bin/bash --noprofile --norc -c \
+    "source '$GENERATED_BASHRC'; printenv COPILOT_AUTO_UPDATE"
+  [ "$status" -eq 0 ]
+  [ "$output" = false ]
+}

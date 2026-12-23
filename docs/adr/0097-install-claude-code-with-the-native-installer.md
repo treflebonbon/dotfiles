@@ -1,8 +1,8 @@
 ---
 type: decision
 title: AI CLI を公式 installer へ移し、各 CLI の update コマンドで更新する
-description: Claude Code の試行の後、Codex を Nix の配布から外す。隔離とテストの Codex は Nix に残す。
-tags: [adr, nix, cli, orca, claude-code, codex]
+description: Claude Code の試行の後、Codex と Copilot CLI を Nix の配布から外す。隔離とテストの Codex は Nix に残す。
+tags: [adr, nix, cli, orca, claude-code, codex, copilot]
 timestamp: 2026-12-22
 status: accepted
 ---
@@ -24,6 +24,14 @@ status: accepted
 - standalone の installer には managed daemon があり、自分の複製を持って自動更新します。管理設定の `features.daemon_auto_start = false` を維持します。認証なしの TUI では daemon の起動まで進まないため、この設定の効果は standalone 版では未確認です。起動時の更新確認の通知は残します。
 - 隔離内の Codex は Nix の版、通常は standalone の版になり、版がずれます。
 
+## GitHub Copilot CLI
+
+- 公式の install script の版（`~/.local/bin/copilot`）を使います。更新は `copilot update` です。
+- `dot_bashrc.tmpl`（非対話シェルを含む）と `dot_zshrc.tmpl` で `COPILOT_AUTO_UPDATE=false` を設定し、背後の自動更新を止めます。
+- 停止の設定で手動更新まで効かなくなる懸念がありましたが、一時 HOME の実測では、この設定のまま `copilot update` が 1.0.110 の binary を 1.0.129 へ置き換え、起動する版も変わりました。
+- 公式 script は版の指定（`VERSION=v<版>`）ができます。checksum の取得に失敗すると検証を省略します。
+- ADR-0094 の固定 package、切戻し用の llm-agents input、候補検証 script、WSL の管理リンクの公開は撤去します。Orca の Copilot の Command override は `~/.local/bin/copilot` のままで起動できます。
+
 ## Claude Code
 
 - ユーザー devShell は `claude-code` を配りません。`minClaudeCode` は撤去します。`llm-agents` input と Codex の品質 floor は変えません。
@@ -41,10 +49,12 @@ status: accepted
 - 管理設定の Codex の sandbox は実体のある `~/.local/share/claude` は許可していません。Codex の sandbox 内からは `claude` を実行できない見込みです（未確認）。
 - 切替直後の実機の版が下限より古い場合は、更新するまで下限を下回ったまま起動します。
 
+- 背後の自動更新を止める環境変数は、管理 shell の設定を読んだ process とその子にだけ届きます。GUI から直接起動した process や、非対話の zsh から起動した CLI には届きません。
+
 ## 戻し方
 
-変更を revert し、受入済みの live source から対象パスを `chezmoi apply` します。次に `~/.local/bin/codex` の standalone の入口を削除してから、環境キャッシュを必須更新します。入口が残っていると管理リンクは作られません。最後に `sync-codex-managed-config` を実行して Orca runtime を再起動します。Claude の native 版は PATH で Nix の版が優先されるので残せます。
+変更を revert し、受入済みの live source から対象パスを `chezmoi apply` します。次に、戻す CLI の公式版の入口（Codex は `~/.local/bin/codex`、Copilot CLI は `~/.local/bin/copilot`）だけを削除してから、環境キャッシュを必須更新します。戻さない CLI の入口は残します。入口が残っていると管理リンクは作られません。最後に `sync-codex-managed-config` を実行して Orca runtime を再起動します。Claude の native 版は PATH で Nix の版が優先されるので残せます。
 
 ## Verification boundary
 
-評価と bats で、devShell に `claude-code` と PATH 上の `codex` がないこと、隔離用の env 値が upstream output であること、standalone 配置の sandbox 実行と `auth.json` の拒否を確認します。実機の standalone 版への切替、実認証での `codex-worktree`、aarch64 の2 system の実行は未確認です。
+評価と bats で、devShell に `claude-code`、PATH 上の `codex`、`copilot-cli` がないこと、隔離用の env 値が upstream output であること、standalone 配置の sandbox 実行と `auth.json` の拒否を確認します。実機の standalone 版への切替、実認証での `codex-worktree`、aarch64 の2 system の実行は未確認です。
