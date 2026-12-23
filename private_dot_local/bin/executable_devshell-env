@@ -13,16 +13,6 @@ __dse_bin_dir="$(dirname -- "$__dse_self")"
 __dse_helper="$__dse_bin_dir/sync-skills-plugin"
 [[ -f "$__dse_helper" ]] || __dse_helper="$__dse_bin_dir/executable_sync-skills-plugin"
 
-if [[ "${1-}" == codex || "${1-}" == admit ]]; then
-  if [[ ! -f "$__dse_helper" ]]; then
-    echo "devshell-env: missing fixed plugin verifier: $__dse_helper" >&2
-    exit 127
-  fi
-  __dse_command="$1"
-  shift
-  exec python3 -I "$__dse_helper" --run-raw "$__dse_command" -- "$@"
-fi
-
 if [[ -n "${TREFLEBONBON_SKILLS_LIB+x}" ]]; then
   __dse_lib="$TREFLEBONBON_SKILLS_LIB"
 else
@@ -58,7 +48,7 @@ fi
 
 __dse_glue="$__dse_bin_dir/../share/devshell-env/devshell-env.ts"
 run_glue() {
-  PATH="${__dse_bun_bin:+$__dse_bun_bin:}$PATH" DEVSHELL_ENV_LIB="$__dse_lib" DEVSHELL_ENV_SELF="$__dse_self" "$__dse_lib/run" run "$__dse_glue" "$@"
+  PATH="${__dse_bun_bin:+$__dse_bun_bin:}$PATH" DEVSHELL_ENV_LIB="$__dse_lib" "$__dse_lib/run" run "$__dse_glue" "$@"
 }
 
 if [[ "${1-}" != with-env ]]; then

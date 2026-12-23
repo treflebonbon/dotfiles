@@ -9,6 +9,8 @@ status: accepted
 
 # Cloudflare の調査を Read token と検査入口に限定する
 
+> 2026-12-23 に Codex の隔離実行を廃止した（[ADR-0098](0098-retire-raw-codex-isolation.md)）。本文の raw 隔離に関する記述は当時の判断記録である。
+
 2026-11-05 更新: Workers の制限付き過去ログ検索については、[ADR-0084](0084-allow-bounded-workers-log-queries.md) で `Workers Observability Write` の例外を認めた。以下の Read のみという決定は初期採用時の記録とし、その他の操作・実行境界は引き続き適用する。
 
 2026-11-06 更新: D1 の新しい限定参照に限る固定 HTTP 入口の設計上の例外を [ADR-0086](0086-constrain-storage-inspection-definitions.md) で定めた。実装・利用手順の更新前に対応済みとは扱わず、それ以外の操作は同梱 CLI と既存の承認境界を維持する。

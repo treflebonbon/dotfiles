@@ -7,7 +7,7 @@ tags: [gcloud, cloudflare, github, codex, claude-code, permissions]
 
 # Google Cloud・Cloudflare・GitHub の調査
 
-通常の Codex と Claude Code は、既存の認証でアクセスできる Google Cloud プロジェクトと GitHub repo を調査できる。private repo も含む。新しいアクセス権の付与や認証設定の変更は、調査許可に含まれない。`codex-worktree` の raw 隔離版は別の認証・通信境界を使い、この入口の対象外。
+通常の Codex と Claude Code は、既存の認証でアクセスできる Google Cloud プロジェクトと GitHub repo を調査できる。private repo も含む。新しいアクセス権の付与や認証設定の変更は、調査許可に含まれない。
 
 ## Google Cloud
 

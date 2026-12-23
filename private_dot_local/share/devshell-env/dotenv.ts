@@ -101,7 +101,7 @@ export const expand = (value: string, environment: Environment): string =>
 
 // root の `.env` だけを読む。root 内の通常ファイルへ解決し、開いた inode が解決結果と一致することを確かめる。
 // 検査と open の間の差替えは検出するが、防ぐものではない（ADR-0092 参照）。
-// raw 隔離の deny placeholder は unlink 済みの inode で、realpath が ENOENT になる（lstat・stat・fstat は通る）。
+// Codex の dotenv deny は、`.env` がなければ unlink 済みの空 inode を置く。realpath は ENOENT になる（lstat・stat・fstat は通る）。
 // symlink のときだけ realpath で解決し、通常ファイルは root からの path をそのまま使う。
 const resolveEnvFile = (physicalRoot: string, file: string): string =>
   lstatSync(file).isSymbolicLink()

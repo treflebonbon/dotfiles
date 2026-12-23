@@ -88,7 +88,7 @@ topic_push_dir="$(mktemp -d /tmp/codex/topic-push.XXXXXX)" &&
   git-push-topic >"$topic_push_log" 2>&1
 ```
 
-通常の Codex でも公開には上記の `git-push-topic` を使い、`git push` の包括許可を追加しない。raw では[登録済みの公開先](shell-environment.md#隔離内の管理-mcp-と-github)だけを使う。
+通常の Codex でも公開には上記の `git-push-topic` を使い、`git push` の包括許可を追加しない。
 
 dotfiles の公開補助入口は `scripts/publish-topic.py`。pushと読取り専用の確認を分け、確認待ちからの再開でpushを繰り返さない。認証selectorの引継ぎと記録の扱いは [公開手順](../docs/conventions.md#topic-branch-の公開と確認)を読む。
 
@@ -98,19 +98,19 @@ Linux／WSL2 の task worktree では、Nix・commit hook・全 Bats・文書変
 
 canonical検証の準備から始める場合は `scripts/run-canonical.py` を使い、既存の検証本体へつなぐ。導入済みImpeccable hookが必要で、最初のNix評価から同じ境界を適用する。
 
-書込み保護を要求する Codex 検証セッションは、native に作成済みの task worktree から既存の `codex-worktree` で起動する。公開入力の登録・trust・モデル接続・結果返却は [raw Codex の隔離入口](shell-environment.md#raw-codex-のプロジェクト開発環境)に従う。既存セッションへ隔離を後付けしない。Claude／Antigravity の対話セッションを保護する起動経路は今回の対象外で、認証方式を含め別に設計する。
+書込み保護を要求する検証は、Codex のセッションごと隔離せず、上記の `scripts/verify-ai-tools.py` か `scripts/verification_env.py SOURCE -- COMMAND...` でコマンド単位に実行する。秘密値は守らないので、Codex に見せたくない場合は Codex を `codex -c 'default_permissions="dotfiles"'` で起動する（[ADR-0098](../docs/adr/0098-retire-raw-codex-isolation.md)）。Claude／Antigravity の対話セッションを保護する起動経路は今回の対象外で、認証方式を含め別に設計する。
 
 ### Worktree の開始と復旧
 
 引継ぎから再開するときは、[引継ぎ対象の照合](../docs/conventions.md#引継ぎからの再開) で最新の完了記録と実起動が残る場合の起動前の条件を確かめる。検証コマンドや検証用 Codex を起動する前に、前節「検証用の実行境界」の入口を選ぶ。
 
-Worktree Entry Point は、対象 task worktree を確認して作業を始める契約。独立スキルの呼出しは不要。作成・選択には実行環境の native 機構を使い、既存の task worktree は同じ依頼への所属を確認して再利用する。変更前に `git fetch origin` し、physical root、ブランチ、HEAD（`origin/<default>` との一致を含む。native 作成は fetch 前の古い参照から作ることがある）、status、worktree 固有 Git dir と common dir を read-only に確認し、全 phase を同じ checkout で続ける。既存の branch を再利用するときは、その branch の PR が merge 済みでないかを `gh pr list --head <branch> --state all --json number,state,headRefName` で確認し、状態を文字で読む。MERGED なら squash 後の履歴は branch と一致せず、`git-push-topic` も拒否するため、積まずに `origin/<default>` から新しい branch を切り、必要な commit だけを持ち込む。隔離内の `gh pr list` は `--head` を拒否し、`--state` も受けず、open な PR しか返さないため、この確認は隔離の起動前にホストで済ませる。新しい branch が要るときは、その branch で GitHub policy を登録してから起動する。policy は1 topic に固定されるので、隔離 session の途中では branch を切り替えない。GitHub を使えないローカル作業では、この確認を公開前まで延期できる。親の未コミット変更を移動・上書きしない。説明・読み取り調査は primary checkout や Git 検証不能の環境でも継続できる。
+Worktree Entry Point は、対象 task worktree を確認して作業を始める契約。独立スキルの呼出しは不要。作成・選択には実行環境の native 機構を使い、既存の task worktree は同じ依頼への所属を確認して再利用する。変更前に `git fetch origin` し、physical root、ブランチ、HEAD（`origin/<default>` との一致を含む。native 作成は fetch 前の古い参照から作ることがある）、status、worktree 固有 Git dir と common dir を read-only に確認し、全 phase を同じ checkout で続ける。既存の branch を再利用するときは、その branch の PR が merge 済みでないかを `gh pr list --head <branch> --state all --json number,state,headRefName` で確認し、状態を文字で読む。MERGED なら squash 後の履歴は branch と一致せず、`git-push-topic` も拒否するため、積まずに `origin/<default>` から新しい branch を切り、必要な commit だけを持ち込む。GitHub を使えないローカル作業では、この確認を公開前まで延期できる。親の未コミット変更を移動・上書きしない。説明・読み取り調査は primary checkout や Git 検証不能の環境でも継続できる。
 
-- **Herdr App**: connected machine の standard worktree を App から開き、validated linked worktree の terminal で `codex-worktree` または `codex-reviewer` を起動する。`--no-daemon` と親側の `hc` orchestration を含む詳細は [AI runtime guide](ai-runtimes.md#windows-herdr-app-と-wsl2-core) を参照する。
-- **Herdr TUI**: WSL2 の TUI で標準の worktree 作成・再利用を行い、validated linked worktree のペインで `codex-worktree` または `codex-reviewer` を起動する。[TUI の起動と worktree の手順](ai-runtimes.md#wsl2-の-herdr-tui)
-- **Orca**: native worktree と Agent Picker の built-in agent 起動を使い、permission mode は Orca に委ねる。Codex では sandbox と承認を有効にした通常起動を優先する。Orca native Codex は `codex-worktree` を使わない。worktree は review / recovery の境界であり OS sandbox ではないため、Yolo は信頼できる repository / host に限る。runtime 自己認識で Orca を識別し、`ORCA_*` environment の汎用判定は導入しない。Orca primary checkout からの実装は native worktree の新しい agent session で開始する。
-- **読み取り専用レビュー役の Codex**: App/core terminal では validated linked worktree を cwd にした shell から `codex-reviewer --no-daemon [codex の引数]` で起動する。reviewer は対象 worktree の Git dir と Git common dir を read だけで加えるので、Git 書込みや別 worktree は扱えず、raw 実装役と同じ秘密隔離も提供しない（[ADR-0080](../docs/adr/0080-grant-reviewer-codex-read-only-git-metadata.md)）。
-- **Claude Code / Codex**: Claude Code は `EnterWorktree`、Codex app は native worktree、Codex CLI の新規作成は導入版の `codex --help` に従い `--worktree` を使う。native 作成と隔離起動は別の責務。raw Codex の秘密隔離が必要な場合は、作成済み linked worktree で既存 `codex-worktree` を使い、その公開入力登録・trust・返却契約に従う。
+- **Herdr App**: connected machine の standard worktree を App から開き、validated linked worktree の terminal で `codex` または `codex-reviewer` を起動する。`--no-daemon` と親側の `hc` orchestration を含む詳細は [AI runtime guide](ai-runtimes.md#windows-herdr-app-と-wsl2-core) を参照する。
+- **Herdr TUI**: WSL2 の TUI で標準の worktree 作成・再利用を行い、validated linked worktree のペインで `codex` または `codex-reviewer` を起動する。[TUI の起動と worktree の手順](ai-runtimes.md#wsl2-の-herdr-tui)
+- **Orca**: native worktree と Agent Picker の built-in agent 起動を使い、permission mode は Orca に委ねる。Codex では sandbox と承認を有効にした通常起動を優先する。worktree は review / recovery の境界であり OS sandbox ではないため、Yolo は信頼できる repository / host に限る。runtime 自己認識で Orca を識別し、`ORCA_*` environment の汎用判定は導入しない。Orca primary checkout からの実装は native worktree の新しい agent session で開始する。
+- **読み取り専用レビュー役の Codex**: App/core terminal では validated linked worktree を cwd にした shell から `codex-reviewer --no-daemon [codex の引数]` で起動する。reviewer は対象 worktree の Git dir と Git common dir を read だけで加えるので、Git 書込みや別 worktree は扱えず、秘密隔離も提供しない（[ADR-0080](../docs/adr/0080-grant-reviewer-codex-read-only-git-metadata.md)）。
+- **Claude Code / Codex**: Claude Code は `EnterWorktree`、Codex app は native worktree、Codex CLI の新規作成は導入版の `codex --help` に従い `--worktree` を使う。
 
 依頼された工程に必要な実行環境を着手時に確かめる。
 
@@ -119,12 +119,6 @@ Worktree Entry Point は、対象 task worktree を確認して作業を始め�
 - `git --no-optional-locks status`・`git diff`・`git rev-parse` は sandbox 内で実行する。標準の `workspace-write` は `.git` と gitfile の参照先を保護する。
 - 作業に必要な `git fetch`、対象パスを指定した `git add -- …`、差分確認後の `git commit` は、保護に当たるコマンドだけを個別に承認へ回す。承認対象には Git が実行する hook も含まれる。検証用の保護や破壊操作の事前確認を維持し、Git 全般の常時許可や `.git` の書き込み登録は追加しない。
 - 書き込みができない場合も、`git ls-remote --symref origin HEAD` で得た既定ブランチの SHA とローカルの `origin/<default>`・HEAD が一致すれば、参照の更新が不要な作業を続けられる。不一致なら古い参照を起点にしない。承認拒否は迂回せず、承認後もホストの制限が残る場合は、完了した工程と未完了の操作を分けて下記の手順で引き継ぐ。Orca では必要な検証を満たせる場合に Source Control も使える。
-
-公開入力だけを使う隔離が必要なときは、[raw の隔離入口](shell-environment.md#raw-codex-のプロジェクト開発環境) を選ぶ。通常起動の Git 権限不足を理由に登録や起動を自動で行わない。
-
-- ホストで[起動前の条件](../docs/conventions.md#引継ぎからの再開)、対象 topic、index と HEAD の一致を確かめる。人間による repo の `trust` と、到達可能な履歴・公開入力の確認に基づく worktree ごとの `admit` が必要。検証には flake の参照先・hook・テストの入力も含める。
-- 公開を依頼された場合は、起動前に公開 repo の対象 topic に [GitHub policy](shell-environment.md#隔離内の管理-mcp-と-github) が登録されているか確認する。確認済みの `.github` を維持し、`git-push-topic` と許可された PR 操作を使う。
-- `codex-worktree` で新規起動した場合は、隔離内で両 Git dir の書き込み権限と、専用ストアでの保護付き Nix 評価の成否を個別に確認する。
 
 通常セッションを含む各工程の確認と引継ぎは次のとおり。
 
@@ -179,18 +173,7 @@ Git 管理情報を解決できない場合は編集・Git 書込みを保留し
 
 Herdr TUI 0.9.0 adapter の agent 認識失敗は [ADR-0057](../docs/adr/0057-retire-to-worktree-for-native-entry.md) の歴史記録であり、App/core の agent 状態を示す根拠には使わない。App の応答完了は [AI runtime guide](ai-runtimes.md#windows-herdr-app-と-wsl2-core) の `hc wait` / `hc read` 条件で確認する。
 
-起動しただけでは引継ぎ完了としない。対話 agent の認識・入力可能状態と、子からの checkout / Git 検証を別々に確認する。`codex-worktree sandbox` の成功は対話 agent 起動の代用にならない。配備済み公開入力・trust・接続前提が不足している場合も、通常環境の秘密値や権限を変更して代用しない。
-
-raw adapter の model 指定は既存の `--model`／`-m`、effort 指定は `-c 'model_reasoning_effort="xhigh"'` を使う。effort は `-c VALUE`／`--config VALUE`／`--config=VALUE`／`-cVALUE` の一回だけを許可する。VALUE は裸キー `model_reasoning_effort` と空でない TOML string の代入に限る。引用キー、別キー・追加キー、未引用の値、重複指定、`-c=VALUE` は起動前に拒否する。省略時は既存 managed config に従う。文字列の復号・境界例は [入力契約](../docs/research/codex-model-effort-contract-20261009.md#cli-入力) を参照する。
-
-app-server で実タスクを引き継ぐ親は、同じ隔離 process/thread で次の gate を満たす。これは親の workflow 手順であり、adapter が自動強制する機能ではない。
-
-1. 対象 checkout の Git 所属を検証し、`thread/start` の model と `config.model_reasoning_effort` を指定する。応答の thread ID、model、reasoningEffort、modelProvider、cwd を記録し、指定値・対象 root・隔離 provider と照合する。
-2. 同じ thread へ読み取りだけの readiness turn を送り、root／branch／HEAD／Git dir／common dir の一致、実応答、`turn/completed` の成功を確認する。
-3. 起動 stderr の隔離 session directory の `config/sessions/` から、その thread ID の rollout を選び、`turn_context` の model／effort／cwd だけを抽出して照合する。effort は TOML の復号値で比較する。hidden reasoning・認証情報は抽出しない。
-4. 一致後に同じ process/thread へ実タスクを送る。`turn/start` の model／effort は省略または readiness と同じ値とする。不一致・観測不能・未対応なら送らず、設定を黙って下げない。設定変更、thread／process の変更・resume 後は readiness と記録確認をやり直す。
-
-CLI の model／effort 指定は利用できるが、CLI 自動引継ぎは未対応。同じ隔離 process/thread の有効値観測と readiness からの継続を確認するまで対応済みとしない。別 raw 起動の `exec resume` は過去の rollout を持ち込まないため、この gate の継続経路に使わない。確認は runtime 設定とモデル応答までで、バックエンドの実際の推論計算量は保証しない。
+起動しただけでは引継ぎ完了としない。対話 agent の認識・入力可能状態と、子からの checkout / Git 検証を別々に確認する。通常環境の秘密値や権限を変更して代用しない。
 
 - wayfinding: 巨大で曖昧な作業は `wayfinder` で調査・決定 ticket の map を作り、frontier が明確になってから Planner / Builder-Evaluator へ合流する
 
@@ -372,7 +355,7 @@ Agent Skill、5つの共用 CLI、WSL2 browser 資産の正本は公開 `trefleb
 
 移行対象は移行前 revision の11件で、名前は `.chezmoitemplates/local-skills-legacy.py` にある。旧配備から撤去できるのは移行前 revision `6d5b73dd8b9c88531a74e724ca9d83fa34b44b35` の既知の内容に一致する明示対象だけである。unknown、変更済み、読取不能、symlink / special file、検査中に消えた項目や新規追加は、理由と path を残して保持する。対象外の user skill と APM 配備は維持する。旧 source が空または不在でも現行 plugin の導入・同期が成立する。
 
-共用 CLI は `git-push-topic`、`git-push-reviewed`、`gh-review-thread`、`orca-send`、`codex-reviewer`。`sync-skills-plugin --run-cli <name> -- <arguments>` は current public source の CLI を検証して起動し、利用できない場合も固定 legacy snapshot が hash・mode と manifest に一致するときだけその旧 CLI に fallback する。snapshot は `$XDG_STATE_HOME/treflebonbon-skills/legacy/<revision>/`（`XDG_STATE_HOME` 未指定時は `~/.local/state/` 配下）にあり、未知または壊れた snapshot を使わない。raw Codex entry は public source 欠損時に旧 implementation へ fallback しない。
+共用 CLI は `git-push-topic`、`git-push-reviewed`、`gh-review-thread`、`orca-send`、`codex-reviewer`。`sync-skills-plugin --run-cli <name> -- <arguments>` は current public source の CLI を検証して起動し、利用できない場合も固定 legacy snapshot が hash・mode と manifest に一致するときだけその旧 CLI に fallback する。snapshot は `$XDG_STATE_HOME/treflebonbon-skills/legacy/<revision>/`（`XDG_STATE_HOME` 未指定時は `~/.local/state/` 配下）にあり、未知または壊れた snapshot を使わない。
 
 新 pin への更新では `skills-plugin.json` の owner / repo / 完全な rev / tree / version / NAR hash / file count を同じ受入済み source の値に揃える。移行時の `run_onchange_after_codex-managed-sync.sh.tmpl` hook は mutating な `sync-codex-managed-config` の成功後に、`sync-codex-managed-config --verify-only`、`sync-skills-plugin --verify-only`、`legacy_skills retire-known-skills` をこの順で実行する。二つの verifier は現在の Codex cache grant / deny と3 runtime の plugin inventory / payload を読み取り照合し、receipt の過去成功だけでは撤去 gate を通さない。両方成功後に限り、helper が current pin・旧 baseline・5つの live CLI shim と pinned CLI / module / APM lock 所有権を確認し、既知の旧 copy を file 単位で再確認して撤去する。空 directory だけを rmdir する。失敗・不明の path は理由とともに保持する。初回移行では live source から旧 CLI backup の保存だけを先に実行し、その後の `chezmoi diff` で差分を確認する。未知差分があれば保留する。5つの CLI shim を差し替えるときは差分確認後に before hook を実行してから、変更対象 path のみを apply し、その後に after hook を明示実行する。path apply 自体は hook を起動しない。after hook が同期から撤去までを行うため、単独の同期コマンドで代替しない。初回 backup の保存から配備する場合は [Architecture の配備手順](../docs/architecture.md#architecture)を参照する。旧版へ戻す場合は、過去に受け入れた pin record 全体を復元して通常の公式同期と両 read-only 検証を行う。
 
@@ -387,12 +370,6 @@ browser 資産は public pin が正本。source path は `sync-skills-plugin --v
 **Orca native agent launch**: Orca は native worktree を agent の `cwd` にして Agent Picker から built-in agent を起動し、Settings の Agent Permissions で permission mode を所有する。Git 操作のために Yolo へ切り替えない。Yolo の worktree isolation は disposable diff の review / recovery 境界であり、filesystem / network を強制する Technical Sandbox Boundary ではない。Orca native Codex の entry / activation に repository wrapper や Active Git Metadata Boundary を挟まない（[ADR-0046](../docs/adr/0046-separate-orca-native-worktree-entry.md)）。
 
 Orca の起動設定を調べるときは、稼働中のインスタンスの Settings → Agents 画面か、そのインスタンスが使う設定ストアを読み取り専用で確認する。Agent Permissions の全体設定とエージェント個別のモードに加え、各エージェントのカスタム起動引数とカスタム環境変数の有無を確認する。
-
-**Codex Runtime Adapter（raw CLI only）**: `codex-worktree` は current linked worktree の physical root、absolute worktree Git dir、absolute Git common dir を inherited `GIT_*` なしで解決し、Codex の公式 `-C` / `-c` interface へ変換する。`.git` pointer → worktree Git dir → `commondir` → common dir と、common dir 直下の `worktrees/<entry>`、worktree Git dir の `gitdir` back-pointer → top-level `.git` を同じ physical ownership chain として検証する。metadata-file-relative target は受理し、不一致は Codex 未起動で fail closed にする。profile は ambient `CODEX_PERMISSION_PROFILE` や managed config の default に委ねず、top-level agent launch が受理する `-c 'default_permissions="dotfiles"'` で固定する（`-P dotfiles` は `codex sandbox` subcommand の直接検証で使う）。primary checkout、non-Git、unresolved metadata、working root / permission boundary を置換・拡張する caller argument、sandbox / hook trust を迂回する dangerous argument は fail closed とし、Git operation や workflow policy を持たない。Orca native session の entry / activation には使わない。managed `dotfiles` config は secret-path deny と network policy を保持するが static repository Git write exception を持たず、Active Git Metadata Boundary は raw adapter が session ごとにだけ追加する（[ADR-0044](../docs/adr/0044-runtime-owned-worktree-entry-and-codex-activation.md)）。
-
-raw adapter は Linux／WSL2 で `devshell-env trust` と worktree ごとの公開入力登録 `devshell-env admit --git-head FULL_SHA -- FILES` を要求する。`codex-worktree`、`devshell-env codex`、`devshell-env admit` は current pin の receipt・checkout・source を検証した後、固定 plugin source の `bin/codex-worktree` と `bin/devshell-env` を実行する。欠損や不一致時は停止し、旧 raw 実装へ fallback しない。登録した Git 履歴・ファイル・公開設定だけをコピーし、Nix／shellHook より前に専用 HOME・store・process・network の境界を作る。起動元の任意変数は復元せず、root dotenv の read 例外も追加しない。管理 permission と Active Git Metadata Boundary は読み取り専用の requirements に固定する。
-
-終了時に commit・index・通常ファイルを元の worktree へ返す。実行中の host 並行編集、未登録入力との衝突、初期化／隔離の失敗では非0終了して結果を保持する。無保護な fallback は使わない。入力登録・導入条件・再起動・復旧は [利用方法](shell-environment.md#raw-codex-のプロジェクト開発環境) を読む。人間の明示 `with-env` は従来の dotenv 注入を保持し、raw の `with-env --prepared` は秘密なしの環境だけを再利用する。管理 Context7・Serena は明示選択して同じ隔離内で起動し、GitHub は人間が確認した公開 repo・topic・CI/外部連携の方針を登録して限定 gateway へ接続する。必要な認証は host に保持する。[対応 CLI と確認条件](shell-environment.md#隔離内の管理-mcp-と-github) を参照する。Orca／Herdr の native 起動、既存セッションには遡及適用しない。
 
 `sync-codex-managed-config` は native Codex home と explicit `CODEX_HOME` の managed `dotfiles` から、旧 absolute `…/.git = "write"` と `:workspace_roots` の `".git" = "write"` を除去する。Codex self-expanded concrete map は、管理設定に明示されていない absolute root と managed workspace の `"."` mode が一致する場合だけ除去する。明示的に管理する `/tmp/codex` の追加拒否ルール、managed profile の独立 nested deny、`:minimal` など他の scalar baseline、user-defined profile の path rule は保持する。旧 managed `dotfiles-secure` は取り除き、利用者が追加していたファイルと通信の拒否は `dotfiles` に引き継ぐ。
 

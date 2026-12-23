@@ -9,6 +9,8 @@ status: accepted
 
 # devshell-env の dotfiles 側 glue を TypeScript（Bun）へ移す
 
+> 2026-12-23 に Codex の隔離実行を廃止した（[ADR-0098](0098-retire-raw-codex-isolation.md)）。本文の `codex-worktree`、`devshell-env codex|admit`、`with-env --prepared` に関する記述は当時の判断記録で、現在は使えない。
+
 公開 plugin 0.4.4 は `lib/python` を持たず、Repository・trust・環境準備を `lib/bun` の TypeScript で提供する。0.4.4 の採用は #645 で 0.4.2 へ戻していた。dotfiles が所有する `with-env`・`reload`・`claude-hook`・`.env` 読込みを TypeScript に移し（[#644](https://github.com/treflebonbon/dotfiles/issues/644)）、`TREFLEBONBON_SKILLS_LIB` の consumer も `lib/bun` へ揃えて（[#647](https://github.com/treflebonbon/dotfiles/issues/647)）、pin を 0.4.4 に戻した。upstream の helper は import するだけで、payload をコピーしない（[ADR-0082](0082-extract-local-skills-to-public-repository.md)）。
 
 オーナーの方針は、gap を純 TypeScript/Bun で埋め、Perl と新しい Python 依存は最後の手段にすること。dotfiles の glue に Perl は使わない。

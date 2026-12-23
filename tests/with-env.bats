@@ -1,9 +1,6 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
-load helpers/raw-codex
-
-teardown() { raw_cleanup; }
 
 setup() {
   PROJECT_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
@@ -85,7 +82,7 @@ assert os.environ["GIT_DIR"] == os.environ["GIT_COMMON_DIR"] == os.environ["GIT_
   [ "$status" -eq 0 ]
 }
 
-@test "with-env supports separate Git directories and raw startup holds without a verified plugin runtime" {
+@test "with-env supports separate Git directories and trust holds them" {
   git init -q --separate-git-dir "$FIXTURE/metadata" "$FIXTURE/separate"
   touch "$FIXTURE/separate/flake.nix"
   printf 'DUMMY_257=separate\n' >"$FIXTURE/separate/.env"
@@ -99,9 +96,6 @@ assert os.environ["GIT_DIR"] == os.environ["GIT_COMMON_DIR"] == os.environ["GIT_
   done
   run env HOME="$FIXTURE/home" XDG_STATE_HOME="$FIXTURE/state" "$CLI" trust "$FIXTURE/separate"
   [ "$status" -ne 0 ]
-  run env HOME="$FIXTURE/home" PATH="$FIXTURE/bin:$PATH" bash -c 'cd "$1"; exec "$2" codex' _ "$FIXTURE/separate" "$CLI"
-  [ "$status" -ne 0 ]
-  [[ "$output" == *'pinned raw runtime unavailable'* ]]
 }
 
 @test "with-env accepts a submodule and reads only its own root dotenv" {
@@ -145,13 +139,6 @@ EOF
   [[ "$output" == *'changed during preparation'* ]]
   [[ "$output" != *'devshell-env: ready;'* ]]
   [ ! -e "$FIXTURE/separate/launched" ]
-}
-
-@test "prepared entry refuses to execute without successful adapter preparation" {
-  run env -u DEVSHELL_ENV_CONTEXT "$CLI" with-env --prepared -- touch "$FIXTURE/launched"
-  [ "$status" -ne 0 ]
-  [[ "$output" == *'no prepared devShell'* ]]
-  [ ! -e "$FIXTURE/launched" ]
 }
 
 @test "dotenv parsing preserves values, expands variables with caller precedence, and never executes shell text" {
@@ -351,13 +338,6 @@ EOF
   done
 }
 
-@test "the actual public Nix app package remains secret-free inside the raw runtime" {
-  [ "${WITH_ENV_REAL_NIX:-0}" = 1 ] || skip "opt in with WITH_ENV_REAL_NIX=1; builds the public app inside the dedicated store"
-  run python3 "$PROJECT_ROOT/tests/helpers/with-env-preflight.py"
-  raw_assert_status 0
-  [[ "$output" == *'Evidence:'* ]]
-}
-
 @test "chezmoi deployed with-env runs without its source checkout or ambient Python modules" {
   local source="$FIXTURE/source" config="$FIXTURE/chezmoi.yaml"
   mkdir -p "$source/private_dot_local/bin" "$source/private_dot_local/share"
@@ -473,7 +453,7 @@ NIX
   [[ "$output" == *'caller-lib|caller-self|caller-glue|caller-helper'* ]]
 }
 
-@test "dotenv accepts the empty unlinked placeholder that raw isolation mounts over .env" {
+@test "dotenv accepts the empty unlinked placeholder that a Codex dotenv deny mounts" {
   unshare -Urm true 2>/dev/null || skip "unprivileged user and mount namespaces are unavailable"
   run unshare -Urm bash -c '
     set -e

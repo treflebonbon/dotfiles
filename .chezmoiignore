@@ -52,7 +52,6 @@ CLAUDE.md
 AGENTS.md
 node_modules/**
 package.json
-codex
 bun.lock
 bunfig.toml
 tsconfig.json

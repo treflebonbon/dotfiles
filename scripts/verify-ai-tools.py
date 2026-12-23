@@ -36,7 +36,7 @@ set -eu
 metadata=$1
 shift
 while IFS="$(printf '\\t')" read -r tool expected; do
-  # Codex は隔離とテストの専用で PATH に載らないため、env 値を照合する。
+  # Codex はテスト専用で PATH に載らないため、env 値を照合する。
   if [ "$tool" = codex ]; then
     actual=${NIX_DEVSHELL_CODEX_BIN:-}
   else

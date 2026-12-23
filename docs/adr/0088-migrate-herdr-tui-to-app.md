@@ -9,6 +9,8 @@ status: accepted
 
 # Herdr App の標準機能を基準に TUI から移行する
 
+> 2026-12-23 に Codex の隔離実行を廃止した（[ADR-0098](0098-retire-raw-codex-isolation.md)）。本文の `codex-worktree`、`devshell-env codex|admit`、`with-env --prepared` に関する記述は当時の判断記録で、現在は使えない。
+
 Herdr TUI から Herdr App へ日常利用を移す。既存の独自連携をそのまま移植する前提は置かず、App の標準機能を基準に必要性を見直す。必要な動作を App で確認した後、日常利用と dotfiles の管理対象から TUI への依存を外す。
 
 その後の併用方針で、TUI 本体の供給と Worktree Owner に関する判断を見直した。[ADR-0090](0090-use-herdr-app-and-tui-together.md)
@@ -104,7 +106,7 @@ cmp "$recovery_check/before.json" "$recovery_check/after.json"
 - [App の公式 updater](https://github.com/herdrdev/herdr-app/blob/v0.1.15/src/update.rs) は App と App 所有の local core を扱う。App update は download と SHA-256 を確認してから再起動で適用し、初回起動で同 generation の local core を更新する。package manager 所有の local core は App が更新しない。WSL 側 core は別 machine なので、App の更新だけで更新済みとは扱わず、公式の `hc machine update` 手順も運用に含める。
 - 2026-11-11 の初期確認では WSL PATH 上に Nix 由来 Herdr TUI 0.9.5 があり、`hc` と `herdr-app` は未検出だった。翌日の #594/#595 では Windows App 0.1.15、Windows/WSL core 0.1.20、WSL Codex 0.167.0 を確認した。
 - #595 では remote machine `wsl-ubuntu-24-04` に接続し、App terminal の `codex-worktree --no-daemon` と reviewer `codex-reviewer --no-daemon` を公開 fixture で実行した。raw wrapper の file/index/commit 返却と host HEAD 照合を確認し、reviewer の `git update-index --force-write-index` は read-only filesystem により拒否された。
-- `codex-worktree` は既にホストの制御 socket を隔離内へ公開しない。[既存の隔離契約](../../runtime/shell-environment.md#raw-codex-のプロジェクト開発環境) と [ADR-0080](0080-grant-reviewer-codex-read-only-git-metadata.md) の保護は、新 App の通常起動だけで満たせるとは扱わない。
+- `codex-worktree` は既にホストの制御 socket を隔離内へ公開しない。[既存の隔離契約](https://github.com/treflebonbon/dotfiles/blob/08fd1d97d2f3b43dbd6c2efac702c4380802dde7/runtime/shell-environment.md#raw-codex-のプロジェクト開発環境) と [ADR-0080](0080-grant-reviewer-codex-read-only-git-metadata.md) の保護は、新 App の通常起動だけで満たせるとは扱わない。
 - [core のマニュアル](https://github.com/herdrdev/herdr-core/blob/v0.1.20/crates/herdr-core/src/SKILL.md) に従い、両起動経路で `--no-daemon` を使った。#595 では実起動と必要な隔離を確認した。親の `hc wait` は timeout/working の後に done へ進み、`hc read` の stitched 応答から今回の marker と公開 file の読取りを確認した。別の no-model fixture での `reason=message` は実 reviewer の回答と区別した。
 - #595 の同じ reviewer process で `plugin contents changed; hook approval required` が再発した。承認後のモデル応答・Git boundary は確認したが、hook warning は解消済みと扱わず、正確な mismatch 原因は未確定である。
 - 2026-11-12 の更新確認では Windows App `0.1.15`、Windows local core `0.1.20`、登録済み WSL machine `wsl-ubuntu-24-04` の remote core `0.1.20` を確認した。公式 release feed の latest も App `0.1.15` / Core `0.1.20` で、App の Settings → Updates から App と Core の「Check now」を実行すると双方が最新状態と表示された。`hc machine ls` は WSL machine を `connected`、`hc exec --on wsl-ubuntu-24-04 -- hc --version` は `hc 0.1.20` と返した。
@@ -118,15 +120,12 @@ cmp "$recovery_check/before.json" "$recovery_check/after.json"
 
 - 変更前 source baseline `34fa46fdd7a7cd8e30b910b2d5c0be5bebf30e63` を一時 archive し、Herdr TUI package / copy-env / registration の旧 Bats 34件を実行した。32件成功、opt-in App integration と Bash 3.2 指定の2件は実行せず skip。Nix は 0.9.5 を全対応 system / shell で返した。
 - 同じ baseline から隔離した APM fixture で 21 dependencies の `apm install --frozen --target claude,codex --https` と `apm audit --ci` が成功し、audit 10/10、lock SHA-256 は不変。Herdr TUI skill は revision `2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01`、content hash `sha256:72177e911f55467de8737174072ec6bb08e30bbf62bceabcb69678e944398b18` で復旧可能なことを確認した。
-- 現行 candidate lock は移行前 lock を初期値にした隔離 runtime で native
-  生成し、frozen install 前後の SHA-256 不変、audit 10/10 を確認した。
-  Herdr TUI dependency と両 target の4 ledger rowを除いた。
+- 現行 candidate lock は移行前 lock を初期値にした隔離 runtime で native 生成し、frozen install 前後の SHA-256 不変、audit 10/10 を確認した。 Herdr TUI dependency と両 target の4 ledger rowを除いた。
   残る 1,512 deployment entries は元 lock と一致した。
   - base は baseline commit `34fa46f...` の元 lockを直接取得する。
   - plan は Herdr TUI dependency の削除1件だけを追加0・削除4として列挙した。
   - verifier は元 base と candidate を比較し、削除4以外の drift を拒否する。
-  - Bats は未宣言削除、削除 dependency の配備残り、候補外 hash drift、
-    exact pin / ref / version drift を拒否する。
+  - Bats は未宣言削除、削除 dependency の配備残り、候補外 hash drift、 exact pin / ref / version drift を拒否する。
   - 照合結果は dependency 20、各 target 46 skill、追加0・削除4。
 - `chezmoi apply` の回帰 fixture は Herdr TUI を含まない source から既存 `~/.herdr/history` と worktree marker を保持する。通常 HOME、App/core の live 更新・失敗注入、TUI state は変更していない。
 - 2026-11-12 の復旧 fixture は retirement 候補を起点にし、baseline から Nix package・APM dependency/lock・Claude permission の差分だけを重ね、削除された copy-env source を復元した。Nix eval は 3 system / default・wsl の全 shell で Herdr TUI 0.9.5 を返し、`flake.lock` の `llm-agents` revision と現行 Matt / Orca dependency は維持された。APM lock の Herdr TUI revision/content hash と無関係な Matt revision を確認した。

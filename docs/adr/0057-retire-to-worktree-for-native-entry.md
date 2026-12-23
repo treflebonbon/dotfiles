@@ -9,6 +9,8 @@ status: accepted
 
 # native worktree を使い to-worktree スキルを廃止する
 
+> 2026-12-23 に Codex の隔離実行を廃止した（[ADR-0098](0098-retire-raw-codex-isolation.md)）。本文の `codex-worktree`、`devshell-env codex|admit`、`with-env --prepared` に関する記述は当時の判断記録で、現在は使えない。
+
 ## Context
 
 PR #298 のマージ後レビュー対応で、Herdr が作成した linked worktree は親から Git 管理情報を解決できたが、plain Codex の子セッションからは参照できなかった。`to-worktree` は所有関係の破損と実行環境からの参照不能をまとめて停止し、復旧経路を持たなかった。同型の参照不能は [Issue #294 の検証記録](../research/update-294-language-templates.md) にもある。

@@ -30,7 +30,6 @@ PY
   cp "$PROJECT_ROOT/private_dot_local/bin/executable_devshell-env" "$TEST_HOME/.local/bin/devshell-env"
   mkdir -p "$TEST_HOME/.local/share"
   cp -R "$PROJECT_ROOT/private_dot_local/share/devshell-env" "$TEST_HOME/.local/share/devshell-env"
-  cp "$PROJECT_ROOT/private_dot_local/bin/executable_codex-worktree" "$TEST_HOME/.local/bin/codex-worktree"
   export DISPATCH_LOG="$BATS_TEST_TMPDIR/dispatch.log"
 }
 
@@ -68,22 +67,6 @@ assert_dispatch() {
   assert_dispatch codex-reviewer --no-daemon --model gpt-6
 }
 
-@test "generic devshell-env routes only raw Codex startup through the raw verifier" {
-  run env HOME="$TEST_HOME" DISPATCH_LOG="$DISPATCH_LOG" \
-    "$TEST_HOME/.local/bin/devshell-env" codex --probe "task with spaces"
-  [ "$status" -eq 0 ]
-  printf '%s\n' --run-raw codex -- --probe "task with spaces" >"$BATS_TEST_TMPDIR/expected.log"
-  cmp "$BATS_TEST_TMPDIR/expected.log" "$DISPATCH_LOG"
-}
-
-@test "generic devshell-env routes raw admit with every public-input argument intact" {
-  run env HOME="$TEST_HOME" DISPATCH_LOG="$DISPATCH_LOG" \
-    "$TEST_HOME/.local/bin/devshell-env" admit --git-head abc --mcp context7 -- flake.nix task.sh
-  [ "$status" -eq 0 ]
-  printf '%s\n' --run-raw admit -- --git-head abc --mcp context7 -- flake.nix task.sh >"$BATS_TEST_TMPDIR/expected.log"
-  cmp "$BATS_TEST_TMPDIR/expected.log" "$DISPATCH_LOG"
-}
-
 # 固定版 plugin の lib/bun を最小限に模した source。runner は実物を借り、環境モジュールだけ差し替える。
 make_fixed_source() {
   local runtime="$BATS_TEST_TMPDIR/fixed/lib/bun"
@@ -93,7 +76,6 @@ make_fixed_source() {
 export class PreparationError extends Error {}
 export const executable = () => null;
 export const prepareEnvironment = () => ({});
-export const reuseEnvironment = () => ({});
 export const selectedOutput = () => "";
 export const trusted = () => false;
 export const trustCommand = (command: string) => `stub ${command}`;
@@ -139,12 +121,4 @@ TS
   [ "$status" -eq 0 ]
   find "$BATS_TEST_TMPDIR/fixed" | sort >"$BATS_TEST_TMPDIR/after"
   cmp "$BATS_TEST_TMPDIR/before" "$BATS_TEST_TMPDIR/after"
-}
-
-@test "codex-worktree starts only through the verified public raw entry" {
-  run env HOME="$TEST_HOME" DISPATCH_LOG="$DISPATCH_LOG" \
-    "$TEST_HOME/.local/bin/codex-worktree" --no-alt-screen "task with spaces"
-  [ "$status" -eq 0 ]
-  printf '%s\n' --run-raw codex-worktree -- --no-alt-screen "task with spaces" >"$BATS_TEST_TMPDIR/expected.log"
-  cmp "$BATS_TEST_TMPDIR/expected.log" "$DISPATCH_LOG"
 }

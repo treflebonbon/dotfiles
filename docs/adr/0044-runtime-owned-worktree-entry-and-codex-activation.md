@@ -9,6 +9,8 @@ status: accepted
 
 # runtime-owned Worktree Entry Point と Codex Worktree Activation を採用する
 
+> 2026-12-23 に Codex の隔離実行を廃止した（[ADR-0098](0098-retire-raw-codex-isolation.md)）。本文の `codex-worktree`、`devshell-env codex|admit`、`with-env --prepared` に関する記述は当時の判断記録で、現在は使えない。
+
 ## Context
 
 linked worktree の worktree 固有 Git dir と Git common dir は checkout 外にあるため、Codex の通常 workspace permission だけでは `git add`、`git commit`、`git-push-topic` が完結しない。一方、従来の managed config は dotfiles source repository の common dir を静的に writable とし、`codex-orca` は non-Git directory でも Codex を起動していた。この配線は current task と無関係な Git metadata authority を常設し、worktree の作成、session entry、technical sandbox activation の責務も混同していた（[調査ノート](../research/codex-worktree-git-write-boundary-2026-08-25.md)）。
@@ -47,7 +49,7 @@ managed `dotfiles-secure` profile は workspace write、protected-path deny、ne
 
 明示的に公開と宣言したファイルと到達可能 Git 履歴をコピーし、専用 HOME・store・process・network の中で初期化する。元の physical root と Git ownership を再構成し、管理 requirements の `dotfiles-secure` に当該 metadata の write だけを加える。実行後は検証した commit・index・通常ファイルを元の worktree に返す。初期化の失敗や host 並行変更は復旧用 session を保持して停止する。
 
-この選択は live filesystem の即時共有・store cache の再利用より、秘密を初期入力に含めず host の後発変更にも追従しない境界を優先する。人間の公開入力宣言が必要で、履歴の機密分類を自動化しない。返却は全ファイルの原子的 transaction ではない。実行条件と復旧は [利用方法](../../runtime/shell-environment.md#raw-codex-のプロジェクト開発環境)、実測は [検証記録](../research/raw-codex-isolation-271.md) を正本とする。
+この選択は live filesystem の即時共有・store cache の再利用より、秘密を初期入力に含めず host の後発変更にも追従しない境界を優先する。人間の公開入力宣言が必要で、履歴の機密分類を自動化しない。返却は全ファイルの原子的 transaction ではない。実行条件と復旧は [利用方法](https://github.com/treflebonbon/dotfiles/blob/08fd1d97d2f3b43dbd6c2efac702c4380802dde7/runtime/shell-environment.md#raw-codex-のプロジェクト開発環境)、実測は [検証記録](../research/raw-codex-isolation-271.md) を正本とする。
 
 以下の 2026-09-09 amendment は変更前の決定履歴として残す。raw の初期化順序・fallback・dotenv grant にはこの amendment を適用する。人間向け `with-env`、Claude、native runtime の契約は変更しない。
 
@@ -59,7 +61,7 @@ repo の信頼登録・解除による永続書込みは、利用者が明示実
 
 未登録、flake 不在、Nix／shellHook の準備失敗は理由を通知し、プロジェクト環境を加えず調査用に起動する。不正な起動要求、metadata 不一致、準備後の所属・identity 変更は引き続き Codex 未起動で fail closed にする。起動元から選んだ Codex の実行ファイル、検証済み root と Active Git Metadata Boundary、標準 profile を準備後にも固定する。
 
-新経路は `.envrc`、dotenv、秘密取得と独自の永続プロジェクト環境キャッシュを追加しない。環境準備は Codex sandbox 起動前に行い、flake 更新はセッション再起動で反映する。Git 操作・worktree 作成・workflow policy は引き続き adapter の責務に含めない。実装と検証の正本は [検証記録](../research/devshell-env-255.md) と [利用方法](../../runtime/shell-environment.md#raw-codex-のプロジェクト開発環境) を参照。
+新経路は `.envrc`、dotenv、秘密取得と独自の永続プロジェクト環境キャッシュを追加しない。環境準備は Codex sandbox 起動前に行い、flake 更新はセッション再起動で反映する。Git 操作・worktree 作成・workflow policy は引き続き adapter の責務に含めない。実装と検証の正本は [検証記録](../research/devshell-env-255.md) と [利用方法](https://github.com/treflebonbon/dotfiles/blob/08fd1d97d2f3b43dbd6c2efac702c4380802dde7/runtime/shell-environment.md#raw-codex-のプロジェクト開発環境) を参照。
 
 ## 2026-09-09 amendment: 指定コマンドの dotenv と外側の読取り境界
 

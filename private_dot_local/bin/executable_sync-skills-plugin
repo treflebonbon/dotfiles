@@ -49,7 +49,6 @@ GLOBAL_CLI_NAMES = {
     "codex-reviewer",
 }
 BUN_GLOBAL_CLI_NAMES = {"gh-review-thread", "orca-send"}
-RAW_RUNTIME_COMMANDS = {"codex", "admit", "codex-worktree"}
 LEGACY_CLI_REVISION = "6d5b73dd8b9c88531a74e724ca9d83fa34b44b35"
 
 
@@ -2394,30 +2393,6 @@ def public_cli_path(source: str | Path, name: str) -> Path:
     return path
 
 
-def public_raw_entry_path(source: str | Path, command: str) -> Path:
-    if command not in RAW_RUNTIME_COMMANDS:
-        raise PluginSyncError(f"unsupported raw runtime command: {command}")
-    relative = (
-        "bin/codex-worktree" if command == "codex-worktree" else "bin/devshell-env"
-    )
-    path = Path(source) / relative
-    try:
-        metadata = path.stat(follow_symlinks=False)
-    except OSError as error:
-        raise PluginSyncError(
-            f"pinned raw runtime entry is missing: {command}"
-        ) from error
-    if (
-        path.is_symlink()
-        or not stat.S_ISREG(metadata.st_mode)
-        or not metadata.st_mode & 0o111
-    ):
-        raise PluginSyncError(
-            f"pinned raw runtime entry is not an executable regular file: {command}"
-        )
-    return path
-
-
 def resolve_global_cli(
     name: str, codex_homes: Iterable[Path] | None = None
 ) -> tuple[Path, bool]:
@@ -2479,28 +2454,6 @@ def exec_global_cli(
             file=sys.stderr,
         )
         os.execv(str(fallback), [str(fallback), *arguments])
-
-
-def exec_raw_runtime(
-    command: str,
-    arguments: list[str],
-    codex_homes: Iterable[Path] | None = None,
-) -> None:
-    if command not in RAW_RUNTIME_COMMANDS:
-        raise PluginSyncError(f"unsupported raw runtime command: {command}")
-    try:
-        verified = verify_cli_source(codex_homes)
-        entry = public_raw_entry_path(verified["source"], command)
-    except (PluginSyncError, OSError) as error:
-        raise PluginSyncError(f"pinned raw runtime unavailable: {error}") from error
-    argv = [str(entry), *arguments]
-    if command != "codex-worktree":
-        argv.insert(1, command)
-    # The isolation requires a Nix store Codex; the everyday Codex on PATH is standalone.
-    codex_bin = cached_tool_dir("NIX_DEVSHELL_CODEX_BIN", "codex", "Codex")
-    env = cli_environment()
-    env["PATH"] = os.pathsep.join((str(codex_bin), env.get("PATH", os.defpath)))
-    os.execve(str(entry), argv, env)
 
 
 def utc_now() -> str:
@@ -2648,11 +2601,6 @@ def main() -> int:
         choices=sorted(GLOBAL_CLI_NAMES),
         help="run a verified public CLI, falling back only to its verified legacy backup",
     )
-    parser.add_argument(
-        "--run-raw",
-        choices=sorted(RAW_RUNTIME_COMMANDS),
-        help="run raw Codex through the verified public fixed source",
-    )
     parser.add_argument("cli_arguments", nargs=argparse.REMAINDER)
     arguments = parser.parse_args()
     try:
@@ -2660,7 +2608,6 @@ def main() -> int:
             if (
                 arguments.verify_source_only
                 or arguments.run_cli
-                or arguments.run_raw
                 or arguments.cli_arguments
             ):
                 parser.error("--verify-only cannot be combined with CLI execution")
@@ -2670,7 +2617,7 @@ def main() -> int:
             print(json.dumps(result, ensure_ascii=False, sort_keys=True))
             return 0
         if arguments.verify_source_only:
-            if arguments.run_cli or arguments.run_raw or arguments.cli_arguments:
+            if arguments.run_cli or arguments.cli_arguments:
                 parser.error(
                     "--verify-source-only cannot be combined with CLI execution"
                 )
@@ -2678,23 +2625,11 @@ def main() -> int:
             print(json.dumps(result, ensure_ascii=False, sort_keys=True))
             return 0
         if arguments.run_cli:
-            if arguments.run_raw:
-                parser.error("--run-cli and --run-raw cannot be combined")
             cli_arguments = arguments.cli_arguments
             if cli_arguments[:1] == ["--"]:
                 cli_arguments = cli_arguments[1:]
             exec_global_cli(
                 arguments.run_cli,
-                cli_arguments,
-                [Path(home) for home in arguments.codex_home] or None,
-            )
-            return 0
-        if arguments.run_raw:
-            cli_arguments = arguments.cli_arguments
-            if cli_arguments[:1] == ["--"]:
-                cli_arguments = cli_arguments[1:]
-            exec_raw_runtime(
-                arguments.run_raw,
                 cli_arguments,
                 [Path(home) for home in arguments.codex_home] or None,
             )

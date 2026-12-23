@@ -13,8 +13,6 @@ setup_file() {
 }
 
 setup() {
-  export CODEX_CONTEXT="$PROJECT_ROOT/private_dot_local/bin/executable_codex-context"
-  export CODEX_WORKTREE="$BATS_TEST_TMPDIR/runtime-bin/codex-worktree"
   export CODEX_MANAGED_CONFIG_SYNC="$PROJECT_ROOT/private_dot_local/bin/executable_sync-codex-managed-config"
   CODEX_SOURCE_GIT_COMMON_DIR="$(git -C "$PROJECT_ROOT" rev-parse --path-format=absolute --git-common-dir)"
   export CODEX_SOURCE_GIT_COMMON_DIR
@@ -40,7 +38,6 @@ while index < len(args):
     else:
         index += 1
 if not homes:
-    print("DISPATCHED")
     sys.exit(0)
 pin_path = Path(os.environ["PROJECT_ROOT"]) / "private_dot_config/nix-devshell/skills-plugin.json"
 version = json.loads(pin_path.read_text())["version"]
@@ -76,9 +73,6 @@ for home in homes:
 PY
   chmod +x "$BATS_TEST_TMPDIR/runtime-bin/sync-skills-plugin"
   export SKILLS_PLUGIN_SYNC_LOG="$BATS_TEST_TMPDIR/skills-plugin-sync.log"
-  export PATH="$BATS_TEST_TMPDIR/runtime-bin:$PATH"
-  cp "$PROJECT_ROOT/private_dot_local/bin/executable_codex-worktree" "$CODEX_WORKTREE"
-  ln -s "$PROJECT_ROOT/private_dot_local/bin/executable_devshell-env" "$BATS_TEST_TMPDIR/runtime-bin/devshell-env"
   export PATH="$BATS_TEST_TMPDIR/runtime-bin:$PATH"
   export XDG_STATE_HOME="$BATS_TEST_TMPDIR/state"
   # Skip the ponytail plugin-sync step by default: an explicitly empty source
@@ -124,65 +118,6 @@ EOF
   git -C "$root" init -q
   git -C "$root" add -A
   git -C "$root" -c user.email=test@example.com -c user.name=Test commit -qm init
-}
-
-install_codex_package_test_commands() {
-  local bin="$1"
-  mkdir -p "$bin"
-  ln -s "$CODEX_CONTEXT" "$bin/codex-context"
-  cp "$CODEX_WORKTREE" "$bin/codex-worktree"
-  cp "$BATS_TEST_TMPDIR/runtime-bin/sync-skills-plugin" "$bin/sync-skills-plugin"
-  ln -s "$PROJECT_ROOT/private_dot_local/bin/executable_devshell-env" "$bin/devshell-env"
-}
-
-stage_codex_package_launcher() {
-  local workspace="$1"
-  local bin="$2"
-  cp "$PROJECT_ROOT/package.json" "$workspace/package.json"
-  cp "$PROJECT_ROOT/codex" "$workspace/codex"
-  install_codex_package_test_commands "$bin"
-}
-
-install_codex_launch_sentinel() {
-  local bin="$1"
-  mkdir -p "$bin"
-  cat >"$bin/codex" <<'EOF'
-#!/usr/bin/env bash
-touch "$CODEX_LAUNCHED"
-EOF
-  chmod +x "$bin/codex"
-}
-
-create_linked_worktree() {
-  local repo="$1"
-  local worktree="$2"
-  local relative_paths="${3:-}"
-  local worktree_args=()
-  mkdir -p "$repo"
-  git -C "$repo" init -q
-  git -C "$repo" config user.email test@example.com
-  git -C "$repo" config user.name Test
-  printf 'base\n' >"$repo/base.txt"
-  git -C "$repo" add base.txt
-  git -C "$repo" commit -qm 'test: initialize repository'
-  if [ "$relative_paths" = "relative" ]; then
-    worktree_args+=(--relative-paths)
-  fi
-  git -C "$repo" worktree add "${worktree_args[@]}" -qb linked "$worktree"
-}
-
-assert_codex_worktree_rejects_boundary_argument() {
-  local worktree="$1"
-  local bin="$2"
-  local launched="$3"
-  shift 3
-
-  run env PATH="$bin:$PATH" CODEX_LAUNCHED="$launched" bash -c \
-    'cd "$1"; shift; adapter="$1"; shift; exec "$adapter" "$@"' \
-    _ "$worktree" "$CODEX_WORKTREE" "$@"
-
-  [ "$status" -ne 0 ]
-  [ ! -e "$launched" ]
 }
 
 assert_codex_managed_values() {
@@ -913,7 +848,7 @@ PY
   local workspace="$BATS_TEST_TMPDIR/workspace"
   local guide
   local guides=(
-    ai-runtimes.md human-validation.md index.md
+    ai-runtimes.md index.md
     investigation.md shell-environment.md skill-harness.md
   )
   mkdir -p "$workspace" "$home/.codex"
@@ -1085,115 +1020,10 @@ PY
   [[ "$output" =~ $proxy_denied ]]
 }
 
-@test "bun codex launches plain Codex from a primary checkout without overriding managed settings" {
-  local repo="$BATS_TEST_TMPDIR/repo"
-  local bin="$BATS_TEST_TMPDIR/bin"
-  mkdir -p "$repo"
-  git -C "$repo" init -q
-  stage_codex_package_launcher "$repo" "$bin"
-
-  cat >"$bin/codex" <<'EOF'
-#!/usr/bin/env bash
-printf 'target=<plain>\n'
-printf 'arg=<%s>\n' "$@"
-EOF
-  chmod +x "$bin/codex"
-
-  run env PATH="$bin:$PATH" bash -c \
-    'cd "$1" && exec bun --silent codex --model "model with space" "" "prompt with space"' \
-    _ "$repo"
-
-  [ "$status" -eq 0 ]
-  [ "${lines[0]}" = "target=<plain>" ]
-  [ "${lines[1]}" = "arg=<--model>" ]
-  [ "${lines[2]}" = "arg=<model with space>" ]
-  [ "${lines[3]}" = "arg=<>" ]
-  [ "${lines[4]}" = "arg=<prompt with space>" ]
-  [ "${#lines[@]}" -eq 5 ]
-}
-
-@test "bun codex launches plain Codex from a primary checkout with a separate Git directory" {
-  local repo="$BATS_TEST_TMPDIR/repo"
-  local separate_git_dir="$BATS_TEST_TMPDIR/separate.git"
-  local bin="$BATS_TEST_TMPDIR/bin"
-  git init -q --separate-git-dir "$separate_git_dir" "$repo"
-  stage_codex_package_launcher "$repo" "$bin"
-
-  cat >"$bin/codex" <<'EOF'
-#!/usr/bin/env bash
-printf 'target=<plain>\n'
-printf 'arg=<%s>\n' "$@"
-EOF
-  chmod +x "$bin/codex"
-
-  run env PATH="$bin:$PATH" bash -c \
-    'cd "$1" && exec bun --silent codex prompt' _ "$repo"
-
-  [ "$status" -eq 0 ]
-  [ "${lines[0]}" = "target=<plain>" ]
-  [ "${lines[1]}" = "arg=<prompt>" ]
-  [ "${#lines[@]}" -eq 2 ]
-}
-
-@test "bun codex routes linked worktrees through the fixed raw dispatcher with arguments intact" {
-  local repo="$BATS_TEST_TMPDIR/repo"
-  local worktree="$BATS_TEST_TMPDIR/worktree"
-  local bin="$BATS_TEST_TMPDIR/bin"
-  create_linked_worktree "$repo" "$worktree"
-  cp "$PROJECT_ROOT/package.json" "$worktree/package.json"
-  cp "$PROJECT_ROOT/codex" "$worktree/codex"
-  stage_codex_package_launcher "$worktree" "$bin"
-
-  run env PATH="$bin:$PATH" SKILLS_PLUGIN_SYNC_LOG="$SKILLS_PLUGIN_SYNC_LOG" bash -c \
-    'cd "$1" && exec bun --silent codex sandbox -c '\''model_reasoning_effort="xhigh"'\'' -- printf "arg=<%s>\\n" "model with space" "" "prompt with space"' \
-    _ "$worktree"
-
-  [ "$status" -eq 0 ]
-  [[ "$output" == *DISPATCHED* ]]
-  python3 - "$SKILLS_PLUGIN_SYNC_LOG" <<'PY'
-import json
-import sys
-from pathlib import Path
-
-arguments = json.loads(Path(sys.argv[1]).read_text())
-assert arguments == [
-    "--run-raw",
-    "codex-worktree",
-    "--",
-    "sandbox",
-    "-c",
-    'model_reasoning_effort="xhigh"',
-    "--",
-    "printf",
-    "arg=<%s>\\n",
-    "model with space",
-    "",
-    "prompt with space",
-]
-PY
-}
-
-@test "bun codex fails closed outside Git without launching Codex" {
-  local workspace="$BATS_TEST_TMPDIR/workspace"
-  local bin="$BATS_TEST_TMPDIR/bin"
-  local launched="$BATS_TEST_TMPDIR/codex-launched"
-  mkdir -p "$workspace"
-  stage_codex_package_launcher "$workspace" "$bin"
-  install_codex_launch_sentinel "$bin"
-
-  run env PATH="$bin:$PATH" CODEX_LAUNCHED="$launched" bash -c \
-    'cd "$1" && exec bun --silent codex prompt' _ "$workspace"
-
-  [ "$status" -ne 0 ]
-  [[ "$output" == *"codex-context: current directory is not a Git checkout"* ]]
-  [ ! -e "$launched" ]
-}
-
 @test "Codex runtime directory remains unmanaged by chezmoi" {
   local ignore="$PROJECT_ROOT/.chezmoiignore"
 
   grep -q '^\.codex$' "$ignore"
-  grep -q '^codex$' "$ignore"
   grep -q '^apm_modules/\*\*$' "$ignore"
   grep -q '^\.agents/\*\*$' "$ignore"
   grep -q '^\.claude/agents/\*\*$' "$ignore"

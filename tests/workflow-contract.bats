@@ -260,7 +260,6 @@ setup() {
   grep -Fq '**owner 側でも検証不能**' "$RUNTIME"
   grep -Fq '**owner 側では有効、子から参照不能**' "$RUNTIME"
   grep -Fq '子が自分の環境で再検証に成功してから' "$RUNTIME"
-  grep -Fq 'Orca native Codex は `codex-worktree` を使わない' "$RUNTIME"
   [ ! -e "$PROJECT_ROOT/private_dot_local/bin/executable_codex-orca" ]
   run grep -Fq 'codex-orca' "$RUNTIME"
   [ "$status" -eq 1 ]
