@@ -39,7 +39,7 @@ status: accepted
 
 受入済みの live source で `chezmoi diff` を確認し、この変更の対象だけを `chezmoi apply <配備先パス>` で反映する。無関係な差分は反映せず報告する（[編集・配備ルール](../architecture.md#architecture)）。対象は `~/.local/bin/devshell-env`、`~/.local/bin/sync-skills-plugin`、`~/.local/bin/sync-codex-managed-config`、`~/.local/share/devshell-env`、`~/.config/codex`、`~/.config/nix-devshell`、`~/.claude/settings.json`、`~/runtime` である。続けて環境キャッシュを必須更新し、`sync-codex-managed-config` を実行する。chezmoi は source から消した配備先を削除しないので、`~/.local/bin/codex-worktree`、`~/.local/bin/codex-context`、`~/runtime/human-validation.md` は手で削除する。`~/.local/state/devshell-env/` のデータは削除しなくてよい。
 
-戻すときは撤去の commit を revert し、同じ手順で対象パスを指定して反映し、環境キャッシュの更新と `sync-codex-managed-config` を実行する。pin の操作は要らない。
+戻すときは撤去の commit を revert し、同じ手順で対象パスを指定して反映する。このとき、上の対象に `~/.local/bin/codex-worktree` と `~/.local/bin/codex-context` を加え、手での削除は行わない。続けて環境キャッシュの更新と `sync-codex-managed-config` を実行する。pin の操作は要らない。
 
 ## Verification boundary
 
