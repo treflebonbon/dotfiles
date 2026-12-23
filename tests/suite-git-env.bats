@@ -18,6 +18,16 @@ victim_state() {
   git -C "$VICTIM" worktree list
 }
 
+@test "隔離用の Nix 版がない環境では、テストが PATH の Codex を黙って使わない" {
+  printf '@test "probe" { run codex --version; [ "$status" -eq 127 ]; [[ "$output" == *NIX_DEVSHELL_CODEX_BIN* ]]; }\n' \
+    >"$BATS_TEST_TMPDIR/probe.bats"
+  cp "$PROJECT_ROOT/tests/setup_suite.bash" "$BATS_TEST_TMPDIR/setup_suite.bash"
+
+  run env -u NIX_DEVSHELL_CODEX_BIN bats "$BATS_TEST_TMPDIR/probe.bats"
+
+  [ "$status" -eq 0 ]
+}
+
 @test "bats を直接実行しても、継承した GIT_DIR 系が fixture の git に届かず実 repo を変えない" {
   local before
   before="$(victim_state)"

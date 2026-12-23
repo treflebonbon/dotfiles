@@ -56,7 +56,7 @@ setup() {
   run --separate-stderr nix eval --impure --json --no-write-lock-file --option warn-dirty false --expr '
     let
       flake = builtins.getFlake ((builtins.getEnv "PROJECT_ROOT") + "/private_dot_config/nix-devshell");
-      names = [ "codex" "antigravity-cli" "code-review-graph" ];
+      names = [ "antigravity-cli" "code-review-graph" ];
     in builtins.mapAttrs (system: shells:
       map (name:
         let
@@ -71,7 +71,18 @@ setup() {
     ) flake.devShells
   '
   [ "$status" -eq 0 ]
-  jq -e 'length == 3 and all(.[]; length == 3)' <<<"$output"
+  jq -e 'length == 3 and all(.[]; length == 2)' <<<"$output"
+}
+
+@test "isolation Codex is the upstream output and stays off PATH (ADR-0097)" {
+  run --separate-stderr nix eval --impure --json --no-write-lock-file --option warn-dirty false --expr '
+    let flake = builtins.getFlake ((builtins.getEnv "PROJECT_ROOT") + "/private_dot_config/nix-devshell");
+    in builtins.mapAttrs (system: builtins.mapAttrs (_: shell:
+      shell.NIX_DEVSHELL_CODEX_BIN == "${flake.inputs.llm-agents.packages.${system}.codex}/bin/codex"
+      && !(builtins.any (p: (p.pname or "") == "codex") shell.nativeBuildInputs))) flake.devShells
+  '
+  [ "$status" -eq 0 ]
+  jq -e '[.[] | .[]] | length == 6 and all(.[]; . == true)' <<<"$output"
 }
 
 @test "Claude Code is not supplied by any user devShell (ADR-0097)" {

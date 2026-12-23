@@ -806,35 +806,37 @@ EOF
   grep -Fq '"**/.env*" = "deny"' "$home/.codex/config.toml"
 }
 
-@test "managed Codex sandboxes execute the published CLI through its cache link without exposing adjacent cache files" {
+@test "managed Codex sandboxes execute standalone Codex without exposing other Codex home files" {
   local home="$BATS_TEST_TMPDIR/home"
   local workspace="$BATS_TEST_TMPDIR/workspace"
-  local codex_path bash_path env_path
-  mkdir -p "$workspace" "$home/.codex" "$home/.cache" "$home/.local/bin"
+  local release="$home/.codex/packages/standalone/releases/fixture/bin"
+  local bash_path env_path
+  mkdir -p "$workspace" "$release" "$home/.local/bin"
   prepare_codex_permission_roots "$home"
   render_codex_managed_config "$home/.codex/config.toml" "$home"
-  codex_path="$(readlink -f "$(command -v codex)")"
   bash_path="$(command -v bash)"
   env_path="$(command -v env)"
-  ln -s "$codex_path" "$home/.cache/nix-devshell-global-env.bash.codex"
-  ln -s /home/probe/.cache/nix-devshell-global-env.bash.codex "$home/.local/bin/codex"
-  printf 'private fixture\n' >"$home/.cache/private.txt"
+  printf '#!%s\necho STANDALONE-CODEX\n' "$bash_path" >"$release/codex"
+  chmod +x "$release/codex"
+  ln -s releases/fixture "$home/.codex/packages/standalone/current"
+  ln -s /home/probe/.codex/packages/standalone/current/bin/codex "$home/.local/bin/codex"
+  printf 'private fixture\n' >"$home/.codex/auth.json"
 
   run_codex_with_virtual_home "$home" "$workspace" \
     sandbox -P dotfiles -C "$workspace" -- \
     "$env_path" PATH=/home/probe/.local/bin "$bash_path" --noprofile --norc -c \
-    'command -v codex; codex --version'
+    'command -v codex; codex'
 
   if [ "$status" -ne 0 ]; then
     printf '%s\n' "$output" >&3
   fi
   [ "$status" -eq 0 ]
   [[ "$output" == *'/home/probe/.local/bin/codex'* ]]
-  [[ "$output" == *'codex-cli '* ]]
+  [[ "$output" == *'STANDALONE-CODEX'* ]]
 
   run_codex_with_virtual_home "$home" "$workspace" \
     sandbox -P dotfiles -C "$workspace" -- \
-    sh -c 'cat "$HOME/.cache/private.txt"'
+    sh -c 'cat "$HOME/.codex/auth.json"'
 
   [ "$status" -ne 0 ]
   [[ "$output" != *'private fixture'* ]]

@@ -576,6 +576,7 @@ SH
 [permissions.dotfiles.filesystem]
 ":slash_tmp" = "deny"
 "~/.orca-remote/orcad-previous/out/cli/index.js" = "read"
+"~/.cache/nix-devshell-global-env.bash.codex" = "read"
 
 [permissions.dotfiles.filesystem."/tmp/codex"]
 "." = "write"
@@ -649,6 +650,7 @@ if fixture_home.is_relative_to("/tmp/codex"):
 else:
     assert "~/orca/workspaces" not in migrated_daily
 assert "~/.orca-remote/orcad-previous/out/cli/index.js" not in migrated_daily
+assert "~/.cache/nix-devshell-global-env.bash.codex" not in migrated_daily
 assert migrated_daily[str(Path(sys.argv[3]).parent / "auth.json")] == "deny"
 domains = migrated["dotfiles"]["network"]["domains"]
 assert domains["registry.npmjs.org"] == domains["private.example"] == "deny"

@@ -1,43 +1,50 @@
 ---
 type: decision
-title: Claude Code を native installer へ移し、Orca から手動で更新する
-description: Claude Code だけを Nix の配布から外して試行し、結果を見て Codex、Copilot CLI、Antigravity CLI を決める。
-tags: [adr, nix, cli, orca, claude-code]
+title: AI CLI を公式 installer へ移し、各 CLI の update コマンドで更新する
+description: Claude Code の試行の後、Codex を Nix の配布から外す。隔離とテストの Codex は Nix に残す。
+tags: [adr, nix, cli, orca, claude-code, codex]
 timestamp: 2026-12-22
 status: accepted
 ---
 
-# Claude Code を native installer へ移し、Orca から手動で更新する
+# AI CLI を公式 installer へ移し、各 CLI の update コマンドで更新する
 
-オーナーは、AI CLI を Orca から更新できるようにするため、まず Claude Code だけを試すと決めました。これは試行です。結果を見て、残りの Codex、Copilot CLI、Antigravity CLI の扱いを決めます。この決定は、[ADR-0094](0094-pin-official-ai-cli-binaries-individually.md) の配布方針と [ADR-0045](0045-separate-llm-agents-and-apm-update-units.md) の Claude Code の品質 floor を、Claude Code についてだけ置き換えます。
+オーナーは、AI CLI を Orca から更新できるようにするため、まず Claude Code だけを試しました。反映後、Orca の更新ボタンは使えませんでした（原因は不明）。オーナーは、ボタンがなくても残りの CLI を移し、更新は各 CLI の update コマンドで行うと決めました。この決定は、[ADR-0094](0094-pin-official-ai-cli-binaries-individually.md) の配布方針と [ADR-0045](0045-separate-llm-agents-and-apm-update-units.md) の品質 floor を、移した CLI の普段使いについて置き換えます。
 
-## Decision
+## 共通の扱い
+
+`install.sh` は必須の CLI がなければ、公式の導入手順をまとめて示して停止します。自動では導入しません。
+
+## Codex
+
+- 普段使いの Codex は公式の standalone installer の版（`~/.local/bin/codex`、実体は `~/.codex/packages/standalone`）を使います。更新は `env -u CODEX_HOME codex update` です。導入と更新は `CODEX_HOME` の下に package を置くので、別の `CODEX_HOME` を持つ端末（Orca が起動する端末など）でそのまま実行すると、管理 profile が許可する場所から外れます。
+- ユーザー devShell の `NIX_DEVSHELL_CODEX_BIN` と `minCodex` は残します。隔離実行（`codex-worktree`、`devshell-env codex|admit`）とテストだけが使い、PATH には載せません。
+- 公開 skills repo の隔離は Codex が `/nix/store` にあることを要求します。この条件は緩めず、`sync-skills-plugin` がキャッシュの `NIX_DEVSHELL_CODEX_BIN` を PATH の先頭に置いて隔離の入口を起動します。テストは `tests/setup_suite.bash` が同じ版を先頭に置きます。
+- Codex は sandbox 内で自分の実体を再実行するため、管理 profile は `~/.codex/packages/standalone` だけを読み取り許可にします。一時 HOME の実測では、許可がないと sandbox が起動せず、許可があるとコマンドが動き、`~/.codex/auth.json` は拒否されたままでした。
+- standalone の installer には managed daemon があり、自分の複製を持って自動更新します。管理設定の `features.daemon_auto_start = false` を維持します。認証なしの TUI では daemon の起動まで進まないため、この設定の効果は standalone 版では未確認です。起動時の更新確認の通知は残します。
+- 隔離内の Codex は Nix の版、通常は standalone の版になり、版がずれます。
+
+## Claude Code
 
 - ユーザー devShell は `claude-code` を配りません。`minClaudeCode` は撤去します。`llm-agents` input と Codex の品質 floor は変えません。
 - Claude Code は公式の native installer の版（`~/.local/bin/claude`）を使います。
 - 管理設定の `env` で `DISABLE_AUTOUPDATER=1` を設定し、背後の自動更新を止めます。手動の `claude update` は使えます。`DISABLE_UPDATES` は手動更新も止めるので設定しません。
-- 更新は Orca の更新ボタンで行います。使えない場合は端末で `claude update` を実行します。
+- 更新は端末の `claude update` で行います。Orca の更新ボタンは使えませんでした。
 - 最小版 2.1.354 は管理設定の `minimumVersion` に移します。
 - Nix の wrapper が設定していた値のうち、`FORCE_AUTOUPDATE_PLUGINS=1` は管理設定へ移し、plugin の自動更新を保ちます。`CLAUDE_CODE_CERT_STORE=system`（既定は `bundled,system`）、`DISABLE_NON_ESSENTIAL_MODEL_CALLS`、`DISABLE_INSTALLATION_CHECKS`、`socat` と `bubblewrap` の PATH 追加は移しません。管理設定は Claude の sandbox を有効にしていません。
-- `install.sh` は `claude` がなければ、公式の導入手順を示して停止します。自動では導入しません。
-
-## Orca の手動更新が動く根拠
-
-Orca 1.4.317 の bundle を静的に読むと、`DISABLE_AUTOUPDATER` と `minimumVersion` は自動更新の判定だけが参照し、更新ボタンの経路は `claude update` を実行します。公式 docs は、`DISABLE_AUTOUPDATER` を設定しても `claude update` が動くと説明しています（[環境変数](https://code.claude.com/docs/en/env-vars)、[更新](https://code.claude.com/docs/en/setup)）。更新ボタンの実機確認は、この決定の時点では未実施です。Orca で Claude の Command override を設定すると、更新は提示されません。
 
 ## 失う保護
 
 - 版の固定と、ハッシュを含む commit 単位のレビューがなくなります。
 - root 所有で読み取り専用の Nix store ではなく、利用ユーザーが書き換えられる `~/.local` の実体を実行します。
 - `minimumVersion` は Nix の品質 floor と同じではありません。下限未満への更新を拒みますが、下限未満の版の起動は拒みません。
-- `minimumVersion` があると、Orca の自動更新は無効になります。今回は手動更新を選ぶので支障はありません。
-- 管理設定の Codex の sandbox は `/nix` と `~/.local/bin` を読めますが、実体のある `~/.local/share/claude` は許可していません。Codex の sandbox 内からは `claude` を実行できない見込みです（未確認）。
+- 管理設定の Codex の sandbox は実体のある `~/.local/share/claude` は許可していません。Codex の sandbox 内からは `claude` を実行できない見込みです（未確認）。
 - 切替直後の実機の版が下限より古い場合は、更新するまで下限を下回ったまま起動します。
 
 ## 戻し方
 
-この変更を revert し、受入済みの live source から対象パスを `chezmoi apply` して環境キャッシュを必須更新し、Orca runtime を再起動します。PATH では Nix の版が優先されるので、native installer の版は残せます。
+変更を revert し、受入済みの live source から対象パスを `chezmoi apply` します。次に `~/.local/bin/codex` の standalone の入口を削除してから、環境キャッシュを必須更新します。入口が残っていると管理リンクは作られません。最後に `sync-codex-managed-config` を実行して Orca runtime を再起動します。Claude の native 版は PATH で Nix の版が優先されるので残せます。
 
 ## Verification boundary
 
-評価と bats で、devShell に `claude-code` がないこと、管理設定の3値、`claude` がないときの `install.sh` の停止を確認します。実機の native 版への切替、Orca の更新ボタン、aarch64 の2 system の実行は未確認です。
+評価と bats で、devShell に `claude-code` と PATH 上の `codex` がないこと、隔離用の env 値が upstream output であること、standalone 配置の sandbox 実行と `auth.json` の拒否を確認します。実機の standalone 版への切替、実認証での `codex-worktree`、aarch64 の2 system の実行は未確認です。

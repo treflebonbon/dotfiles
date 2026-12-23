@@ -34,17 +34,11 @@ let
       };
     };
   };
-  selected = builtins.filter (package: (package.pname or null) == tool) module.packages;
-  package = builtins.head selected;
+  # Codex は隔離とテストの専用で PATH に載せないため、公開する env 値から確かめる。
+  selected = module.env.NIX_DEVSHELL_CODEX_BIN;
 in
-assert builtins.length selected == 1;
-{
-  version = package.version;
-  preBuild = package.preBuild or "";
-  matchesSource =
-    if tool == "codex" && pkgs.stdenv.isLinux then
-      package.src.drvPath == candidate.src.drvPath
-      && package.cargoArtifacts.drvPath == candidate.cargoArtifacts.drvPath
-    else
-      package.drvPath == candidate.drvPath;
+# env 値を先に評価して floor の assert を発火させる。
+builtins.seq selected {
+  version = candidate.version;
+  matchesSource = selected == "${candidate}/bin/codex";
 }
