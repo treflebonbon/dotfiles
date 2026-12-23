@@ -191,10 +191,15 @@ _nix_devshell_refresh_locked() {
 # Nix の版を公開していた管理リンクは、古い store の版を起動し続ける。消すと未導入の端末で CLI が
 # なくなるため、保持して公式 installer の導入を案内する（installer はリンクを置き換える。ADR-0097）。
 _nix_devshell_warn_retired_links() {
-  local cli entry
+  local cli entry cache=$1
+  # 管理リンクは絶対パスを指すので、相対指定のキャッシュパスはそろえてから比べる。
+  case "$cache" in
+  /*) ;;
+  *) cache="$(pwd -P)/$cache" || return 0 ;;
+  esac
   for cli in codex copilot; do
     entry="$HOME/.local/bin/$cli"
-    if [ -L "$entry" ] && [ "$(readlink "$entry")" = "$1.$cli" ]; then
+    if [ -L "$entry" ] && [ "$(readlink "$entry")" = "$cache.$cli" ]; then
       printf 'refresh-nix-devshell-cache: %s は移行前の管理リンクです。README の「AI CLI」の手順で %s の公式版を導入してください。\n' "$entry" "$cli" >&2
     fi
   done
