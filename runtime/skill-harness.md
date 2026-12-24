@@ -32,7 +32,7 @@ tags: [skills, apm, mattpocock, playwright, claude-code, antigravity]
 
 `apm.yml` / `apm.lock.yaml` が外部 skill を `~/.claude/skills/` へ展開する。lockfile の再生成は下記「APM lock の生成」の手順に従う（`apm lock` 単体では不十分）。配備は `apm install --frozen` が `run_onchange_after_apm-install.sh.tmpl` から冪等に走る。
 
-**mattpocock 設計→実装ワークフロー** (`mattpocock/skills/skills/engineering/`)。公式27 skillを exact revision `6634aff3416b6cd9cc6ac825ab68349096ff35eb`（上流 plugin manifest version `1.3.2`）から APM で配備する。公式セットと標準workflowは [ADR-0071](../docs/adr/0071-adopt-mattpocock-standard-workflow.md) に従い、`ask-matt` の案内更新は [検証記録](../docs/research/update-mattpocock-20261005.md)、wizard更新の採用は [検証記録](../docs/research/mattpocock-pr-20261013.md)、1.3.2のfresh context案内などの採用は [2026-10-31の更新記録](../docs/research/update-tools-skills-20261031.md) を参照する。Matt の `package_type` は APM の native 出力に従い、lock の更新経路によって `apm_package` と `marketplace_plugin` の間で変わる（2026-10-09 の native lock は `marketplace_plugin`）。どちらも pin・selected payload・配備 ledger は同じで、手で書き換えない。
+**mattpocock 設計→実装ワークフロー** (`mattpocock/skills/skills/engineering/`)。公式27 skillを exact revision `6634aff3416b6cd9cc6ac825ab68349096ff35eb`（上流 plugin manifest version `1.3.2`）から APM で配備する。公式セットと標準workflowは [ADR-0071](../docs/adr/0071-adopt-mattpocock-standard-workflow.md) に従い、`ask-matt` の案内更新は [検証記録](../docs/research/update-mattpocock-20261005.md)、wizard更新の採用は [検証記録](../docs/research/mattpocock-pr-20261013.md)、1.3.2のfresh context案内などの採用は [2026-10-31の更新記録](../docs/research/update-tools-skills-20261031.md) を参照する。APM 1.0.0 では `git:` と `skills: ["*"]` を指定して、Claude にも plugin 登録を介さず全 skill をファイルとして配備する。Matt の `package_type` は APM の native 出力に従い、lock の更新経路によって `apm_package` と `marketplace_plugin` の間で変わる（2026-10-09 の native lock は `marketplace_plugin`）。どちらも pin・selected payload・配備 ledger は同じで、手で書き換えない。
 
 _User-invoked_（明示起動のみ、orchestration 層。メインフロー1本 + on-ramp 2つで構成する — 詳細は [ADR-0014](../docs/adr/0014-triage-not-after-to-issues.md)、上流 `ask-matt` の main-flow/on-ramp 構造に整合）:
 
@@ -221,7 +221,7 @@ apm の target 解決はカレントディレクトリ基準なので、validate
 
 installが新規配備時にdeployed_files / deployed_file_hashesをlockへ追記するため、`apm lock`だけのlockを採用するとmaterialization情報が欠落する。共通コマンドが成功したら同じ隔離環境で`apm install --frozen --target claude,codex --https`前後のlock SHA-256不変と`apm audit --ci`を確認し、対象payloadの検証も終えてからlockをsourceへ戻す。
 
-最終的な `apm.lock.yaml` は、検証用の一時 pin を外した `apm.yml` から生成し、APM の出力形式を保つ。APM 0.35.0 では、この manifest でコミットを固定した依存だけに `resolved_ref` が付き、SHA は引用符なしで出力される。`~/.agents/skills` / `~/.claude/skills` は直接変更しない。lock を oxfmt で再整形すると、APM が配備時に書き戻して chezmoi との差分が残るため、`lefthook.yml` で整形対象から除外している。
+最終的な `apm.lock.yaml` は、検証用の一時 pin を外した `apm.yml` から生成し、APM の出力形式を保つ。APM 1.0.0 では、この manifest でコミットを固定した依存だけに `resolved_ref` が付き、SHA は引用符なしで出力される。`~/.agents/skills` / `~/.claude/skills` は直接変更しない。lock を oxfmt で再整形すると、APM が配備時に書き戻して chezmoi との差分が残るため、`lefthook.yml` で整形対象から除外している。
 
 ### `bin/` を持つ外部 skill の制約
 

@@ -84,41 +84,28 @@ setup() {
   jq -e '[.[] | .[]] | length == 6 and all(.[]; . == false)' <<<"$output"
 }
 
-@test "APM retains the pre-update outputs and patched Brotli closure" {
+@test "APM uses the independently pinned upstream output and patched Brotli closure" {
   run --separate-stderr nix eval --impure --json --no-write-lock-file --option warn-dirty false --expr '
     let
       flake = builtins.getFlake ((builtins.getEnv "PROJECT_ROOT") + "/private_dot_config/nix-devshell");
     in {
       host = builtins.currentSystem;
-      systems = builtins.mapAttrs (_: shells:
+      systems = builtins.mapAttrs (system: shells:
         let
           matches = builtins.filter (p: (p.pname or "") == "apm") shells.wsl.nativeBuildInputs;
           package = builtins.head matches;
-        in assert builtins.length matches == 1; {
-          output = toString package;
-          derivation = package.drvPath;
-        }
+          upstream = flake.inputs.llm-agents-apm.packages.${system}.apm;
+        in assert builtins.length matches == 1;
+           assert package.drvPath == upstream.drvPath;
+           assert package.outPath == upstream.outPath;
+           package.outPath
       ) flake.devShells;
     }
   '
   [ "$status" -eq 0 ]
-  # 更新開始点 9782063 の3環境の出力。APMの依存再計算も検出する。
-  jq -e '.systems == {
-    "x86_64-linux": {
-      "output": "/nix/store/b57d3rsdby4w5pf67hs20y5ddp3kkach-apm-0.35.0",
-      "derivation": "/nix/store/fb0sjxmrbi9ava7f6knglrwsqppq0z9j-apm-0.35.0.drv"
-    },
-    "aarch64-linux": {
-      "output": "/nix/store/mqcnr5qzkkfv405yzf8zwx1h5lfzzl9b-apm-0.35.0",
-      "derivation": "/nix/store/qby915a132smkb5cr2qbccfhhvsvhl1m-apm-0.35.0.drv"
-    },
-    "aarch64-darwin": {
-      "output": "/nix/store/54n5hgrpwg7x44k3qja84mkw5n4273hz-apm-0.35.0",
-      "derivation": "/nix/store/0c1d98q808vffbw581rb9i0x368nvpji-apm-0.35.0.drv"
-    }
-  }' <<<"$output"
+  jq -e '.systems | keys == ["aarch64-darwin", "aarch64-linux", "x86_64-linux"]' <<<"$output"
   local package
-  package="$(jq -r '.systems[.host].output' <<<"$output")"
+  package="$(jq -r '.systems[.host]' <<<"$output")"
   run nix-store --query --requisites "$package"
   [ "$status" -eq 0 ]
   local path version found=0

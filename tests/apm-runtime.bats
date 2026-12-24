@@ -56,10 +56,10 @@ assert_lock_entry() {
 @test "APM lock materializes the validated Impeccable payload" {
   local lock="$PROJECT_ROOT/apm.lock.yaml"
 
-  grep -Fq 'apm_version: 0.35.0' "$lock"
+  grep -Fq 'apm_version: 1.0.0' "$lock"
   grep -Fq 'repo_url: pbakaus/impeccable' "$lock"
   grep -Fq 'resolved_commit: 179c3919db60d1b097268e241c96cd198698a929' "$lock"
-  grep -Fq 'content_hash: sha256:36c8dfaf6b061661b51f6cd4bc692156ba83e2261e672342aa6e19960c407b2a' "$lock"
+  grep -Fq 'content_hash: sha256:8ec5852cecd8259f904fd91a22e61345b0b13bfbf2909d7d49cfc82c51a23b77' "$lock"
   grep -Fq 'virtual_path: .agents/skills/impeccable' "$lock"
   grep -Fq '.agents/skills/impeccable/scripts/impeccable' "$lock"
   grep -Fq '.claude/skills/impeccable/scripts/impeccable' "$lock"
@@ -79,7 +79,7 @@ assert_lock_entry() {
   grep -Fq 'name: mattpocock-skills' "$lock"
   assert_lock_entry "$lock" 'mattpocock/skills' 'mattpocock-skills' \
     "$revision" \
-    'sha256:be3e63f710088c2095e46b6f269a663a49261992a5437030e74797661a808c52'
+    'sha256:3cbee261b46e86642023fcda0530cd26a51b138da1f771c9a7bfb09ee8ea299b'
   for skill in \
     ask-matt diagnosing-bugs grill-with-docs triage improve-codebase-architecture \
     setup-matt-pocock-skills tdd to-spec to-tickets wayfinder implement implement-spec pr retro prototype \
@@ -119,26 +119,26 @@ assert_lock_entry() {
 
   assert_lock_entry "$lock" 'googlechrome/modern-web-guidance' 'modern-web-guidance' \
     'f86bda736bdb4cf7391e097b74adb0c2c8b700d0' \
-    'sha256:cf232428182dfd23bd67a4c2e36090f98e9d73381d731be45494bb319904c056'
+    'sha256:8f54a7a3f89672ceb1ffa1a6646cb8b84ee893ed4a3dc37ae2a9e08b98da6c9f'
   assert_lock_entry "$lock" 'anthropics/skills' 'pdf' \
     '[0-9a-f]{40}' \
-    'sha256:497a959da9488ad7e05ca032c4c36db183cde6548c9c0014d87137827d30f2e5'
+    'sha256:f8eb9632978f0cbb080ae2f4cc99d8e46b8b7b6cb4410d5ea72f81c7b2e34982'
   assert_lock_entry "$lock" 'anthropics/skills' 'skill-creator' \
     '[0-9a-f]{40}' \
-    'sha256:b2bfe91d69ca99994c0566baede889e7d2b9bb8791c6b6106c5d387392f717f6'
+    'sha256:412558e2d4103a965f8bd319273797a4787f1d4635c2b16f1df0d77d7e0680f4'
   assert_lock_entry "$lock" 'remotion-dev/skills' 'remotion-best-practices' \
     '5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a' \
-    'sha256:dd35d740e27953a419d70a931f6c8f5f33828d9551fde4c7bee27d08497d7969'
+    'sha256:0fcc2125ff486093f80a5de42896348d88fa69b177b8082ca306b100910dc96c'
   assert_lock_entry "$lock" 'shadcn-ui/ui' 'shadcn' \
     '[0-9a-f]{40}' \
-    'sha256:7443a15b89a833081ad6cbd8e2e694a8e264f6a9e2d2403b64da83dc7a522e30'
+    'sha256:3eb454d58a381f67e11901ad2aa73b73db74bf7ba7e8f4e8f5af7183202a5ddd'
   ! grep -Fq 'virtual_path: skills/computer-use' "$lock"
   ! grep -Fq 'virtual_path: skills/orca-cli' "$lock"
   ! grep -Fq 'virtual_path: skills/orchestration' "$lock"
   ! grep -Fq 'virtual_path: skills/orca-per-workspace-env' "$lock"
   ! grep -Fq 'repo_url: stablyai/orca' "$lock"
   manifest_pins="$(
-    sed -nE 's/^[[:space:]]*-[[:space:]]+([^#[:space:]]+)#([0-9a-f]{40})[[:space:]]*$/\1 \2/p' "$manifest" |
+    sed -nE 's/^[[:space:]]*-[[:space:]]+(git:[[:space:]]+)?([^#[:space:]]+)#([0-9a-f]{40})[[:space:]]*$/\2 \3/p' "$manifest" |
       awk '{
         count = split($1, parts, "/")
         repo = tolower(parts[1] "/" parts[2])
@@ -186,14 +186,14 @@ assert_lock_entry() {
   grep -Eq '^  resolved_commit: [0-9a-f]{40}$' <<<"$effect_entry"
   grep -Fq '.agents/skills/effect-ts/SKILL.md: sha256:30acc24da779cb4e530732bc74cca172adb372f24f42f2d1af18370c27938bff' <<<"$effect_entry"
   grep -Fq '.claude/skills/effect-ts/SKILL.md: sha256:30acc24da779cb4e530732bc74cca172adb372f24f42f2d1af18370c27938bff' <<<"$effect_entry"
-  grep -Fq 'content_hash: sha256:cb225ba5dda169883dfee680fba6c570c89245ba19242a9bc5c3f2ac8218a55f' <<<"$effect_entry"
+  grep -Fq 'content_hash: sha256:4bb52c734564e4871f1676bff36d625be08b7ce9bd4a80ca9a63e31ba94fac0f' <<<"$effect_entry"
 
   grep -Eq '^  resolved_commit: [0-9a-f]{40}$' <<<"$view_transition_entry"
   grep -Fq '.agents/skills/react-view-transitions/references/nextjs.md' <<<"$view_transition_entry"
   grep -Fq '.agents/skills/react-view-transitions/references/troubleshooting.md' <<<"$view_transition_entry"
   grep -Fq '.agents/skills/react-view-transitions/SKILL.md: sha256:1a7db5ba5ee3dfd31f213568f95e5c5d6d7bb37b3db2b56ca8ece53a4f1e472a' <<<"$view_transition_entry"
   grep -Fq '.claude/skills/react-view-transitions/SKILL.md: sha256:1a7db5ba5ee3dfd31f213568f95e5c5d6d7bb37b3db2b56ca8ece53a4f1e472a' <<<"$view_transition_entry"
-  grep -Fq 'content_hash: sha256:5e2a5e6c6572a5ec2f69904575d2c1c9b7c0274b834475650d2ecea3446ba728' <<<"$view_transition_entry"
+  grep -Fq 'content_hash: sha256:ed1292fb024b2ecb534e5f7e842e7299f43770c9189f116bdfe2c48bed489136' <<<"$view_transition_entry"
 }
 
 @test "APM runtime deploy targets remain git-ignored" {
@@ -239,7 +239,7 @@ prepare_lock_generation() {
   if [[ ${1:-} != real-nix ]]; then
     cat >"$GENERATION_BIN/nix" <<'EOF'
 #!/usr/bin/env bash
-printf '%s' "${APM_TEST_SNAPSHOT_VERSION-0.35.0}"
+printf '%s' "${APM_TEST_SNAPSHOT_VERSION-1.0.0}"
 exit "${APM_TEST_NIX_STATUS:-0}"
 EOF
   fi
@@ -247,11 +247,11 @@ EOF
 #!/usr/bin/env bash
 if [[ "$*" == --version ]]; then
   [[ -z ${PYTHONPATH:-} ]] || { printf 'Agent Package Manager (APM) CLI version 0.33.0\n'; exit 0; }
-  printf '%s\n' "${APM_TEST_CLI_OUTPUT-Agent Package Manager (APM) CLI version 0.35.0}"
+  printf '%s\n' "${APM_TEST_CLI_OUTPUT-Agent Package Manager (APM) CLI version 1.0.0}"
   exit "${APM_TEST_CLI_STATUS:-0}"
 fi
 printf '%s\n' "$*" >>"$APM_TEST_LOG"
-printf '%s\n' "${APM_TEST_LOCK-apm_version: 0.35.0}" >apm.lock.yaml
+printf '%s\n' "${APM_TEST_LOCK-apm_version: 1.0.0}" >apm.lock.yaml
 EOF
   chmod +x "$GENERATION_BIN"/*
   cd "$BATS_TEST_TMPDIR/runtime"
@@ -267,7 +267,7 @@ EOF
   run "$GENERATOR" "$PROJECT_ROOT"
 
   [ "$status" -eq 0 ]
-  [ "$(cat apm.lock.yaml)" = 'apm_version: 0.35.0' ]
+  [ "$(cat apm.lock.yaml)" = 'apm_version: 1.0.0' ]
   [ "$(cat "$GENERATION_LOG")" = 'install --target claude,codex --https' ]
 }
 
@@ -327,7 +327,7 @@ EOF
 @test "APM candidate generation rejects missing, malformed, and incorrect CLI versions before install" {
   prepare_lock_generation
   local banner
-  for banner in '' '0.35.0' 'Agent Package Manager (APM) CLI version 0.32.0'; do
+  for banner in '' '1.0.0' 'Agent Package Manager (APM) CLI version 0.32.0'; do
     run env APM_TEST_CLI_OUTPUT="$banner" "$GENERATOR" "$PROJECT_ROOT"
     [ "$status" -ne 0 ]
     [[ "$output" == *'APM CLI'* ]]
@@ -358,7 +358,7 @@ EOF
   prepare_lock_generation
   local lock
   for lock in 'lockfile_version: 1' 'apm_version: unknown' 'apm_version: 0.32.0' \
-    $'apm_version: 0.35.0\napm_version: 0.35.0'; do
+    $'apm_version: 1.0.0\napm_version: 1.0.0'; do
     run env APM_TEST_LOCK="$lock" "$GENERATOR" "$PROJECT_ROOT"
     [ "$status" -ne 0 ]
     [[ "$output" == *'生成lockのAPM版'* ]]

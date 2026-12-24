@@ -1,67 +1,9 @@
-lockfile_version: '1'
-apm_version: 0.35.0
+lockfile_version: '4'
+apm_version: 1.0.0
+manifest_targets:
+- claude
+- codex
 dependencies:
-- repo_url: anthropics/skills
-  name: pdf
-  host: github.com
-  resolved_commit: c82f95bc9d46711013adb11f692bcd915f559ce0
-  version: unknown
-  virtual_path: skills/pdf
-  is_virtual: true
-  package_type: claude_skill
-  deployed_files:
-  - .agents/skills/pdf
-  - .agents/skills/pdf/FORMS.md
-  - .agents/skills/pdf/LICENSE.txt
-  - .agents/skills/pdf/REFERENCE.md
-  - .agents/skills/pdf/SKILL.md
-  - .agents/skills/pdf/scripts/check_bounding_boxes.py
-  - .agents/skills/pdf/scripts/check_fillable_fields.py
-  - .agents/skills/pdf/scripts/convert_pdf_to_images.py
-  - .agents/skills/pdf/scripts/create_validation_image.py
-  - .agents/skills/pdf/scripts/extract_form_field_info.py
-  - .agents/skills/pdf/scripts/extract_form_structure.py
-  - .agents/skills/pdf/scripts/fill_fillable_fields.py
-  - .agents/skills/pdf/scripts/fill_pdf_form_with_annotations.py
-  - .claude/skills/pdf
-  - .claude/skills/pdf/FORMS.md
-  - .claude/skills/pdf/LICENSE.txt
-  - .claude/skills/pdf/REFERENCE.md
-  - .claude/skills/pdf/SKILL.md
-  - .claude/skills/pdf/scripts/check_bounding_boxes.py
-  - .claude/skills/pdf/scripts/check_fillable_fields.py
-  - .claude/skills/pdf/scripts/convert_pdf_to_images.py
-  - .claude/skills/pdf/scripts/create_validation_image.py
-  - .claude/skills/pdf/scripts/extract_form_field_info.py
-  - .claude/skills/pdf/scripts/extract_form_structure.py
-  - .claude/skills/pdf/scripts/fill_fillable_fields.py
-  - .claude/skills/pdf/scripts/fill_pdf_form_with_annotations.py
-  deployed_file_hashes:
-    .agents/skills/pdf/FORMS.md: sha256:d5df5757e23634cd8a1a37e092af6c3b3b63afb3fd3ce86337fce9017cc3ee9f
-    .agents/skills/pdf/LICENSE.txt: sha256:58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd
-    .agents/skills/pdf/REFERENCE.md: sha256:07af9a8f59e77e88fe9b238a403348244f38a4771c54911c412716d8f88f0ea9
-    .agents/skills/pdf/SKILL.md: sha256:d1c7caf5f35eb7d37877dd7fc33a095037be2b34fb5d2f7f4d43bde3165bb4ee
-    .agents/skills/pdf/scripts/check_bounding_boxes.py: sha256:0ced522402dd7b3c82a0be9518cf4e485fa9cc0467d7beab6ddb04cb36fcc3e1
-    .agents/skills/pdf/scripts/check_fillable_fields.py: sha256:1fe10b9980a5493c9bbec8c20630c603eaa475b45403751c08f26738736647b8
-    .agents/skills/pdf/scripts/convert_pdf_to_images.py: sha256:7f58e292a67e18a8ff000d30bad2469389546731f7e8a698cc1d0aed001ea15d
-    .agents/skills/pdf/scripts/create_validation_image.py: sha256:8fa9fd7962c9f940045b81cf6b991e7c1057c1838e3f9cc6d305007a222ffebf
-    .agents/skills/pdf/scripts/extract_form_field_info.py: sha256:bb235b36f497bbb1c7c6821cecf527bbba7213520de11219da99f7b13a38c109
-    .agents/skills/pdf/scripts/extract_form_structure.py: sha256:6814e3fe8f78c2b16d766c132b5a727ff7a31b71d76a7d46bd6e40fe50bc97c5
-    .agents/skills/pdf/scripts/fill_fillable_fields.py: sha256:d140872c2e92e41b1e05370ae8d270c5b7f5ebdf55d9905f03bc974a9c708ff5
-    .agents/skills/pdf/scripts/fill_pdf_form_with_annotations.py: sha256:8a56e063a49ed53c0b0e1d312ecf8023af76816ed139486ec3b539873de202fd
-    .claude/skills/pdf/FORMS.md: sha256:d5df5757e23634cd8a1a37e092af6c3b3b63afb3fd3ce86337fce9017cc3ee9f
-    .claude/skills/pdf/LICENSE.txt: sha256:58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd
-    .claude/skills/pdf/REFERENCE.md: sha256:07af9a8f59e77e88fe9b238a403348244f38a4771c54911c412716d8f88f0ea9
-    .claude/skills/pdf/SKILL.md: sha256:d1c7caf5f35eb7d37877dd7fc33a095037be2b34fb5d2f7f4d43bde3165bb4ee
-    .claude/skills/pdf/scripts/check_bounding_boxes.py: sha256:0ced522402dd7b3c82a0be9518cf4e485fa9cc0467d7beab6ddb04cb36fcc3e1
-    .claude/skills/pdf/scripts/check_fillable_fields.py: sha256:1fe10b9980a5493c9bbec8c20630c603eaa475b45403751c08f26738736647b8
-    .claude/skills/pdf/scripts/convert_pdf_to_images.py: sha256:7f58e292a67e18a8ff000d30bad2469389546731f7e8a698cc1d0aed001ea15d
-    .claude/skills/pdf/scripts/create_validation_image.py: sha256:8fa9fd7962c9f940045b81cf6b991e7c1057c1838e3f9cc6d305007a222ffebf
-    .claude/skills/pdf/scripts/extract_form_field_info.py: sha256:bb235b36f497bbb1c7c6821cecf527bbba7213520de11219da99f7b13a38c109
-    .claude/skills/pdf/scripts/extract_form_structure.py: sha256:6814e3fe8f78c2b16d766c132b5a727ff7a31b71d76a7d46bd6e40fe50bc97c5
-    .claude/skills/pdf/scripts/fill_fillable_fields.py: sha256:d140872c2e92e41b1e05370ae8d270c5b7f5ebdf55d9905f03bc974a9c708ff5
-    .claude/skills/pdf/scripts/fill_pdf_form_with_annotations.py: sha256:8a56e063a49ed53c0b0e1d312ecf8023af76816ed139486ec3b539873de202fd
-  content_hash: sha256:497a959da9488ad7e05ca032c4c36db183cde6548c9c0014d87137827d30f2e5
 - repo_url: anthropics/skills
   name: skill-creator
   host: github.com
@@ -146,7 +88,68 @@ dependencies:
     .claude/skills/skill-creator/scripts/run_eval.py: sha256:43e3b8f80dbf69c343967ba77e268fae991d9fa3ed68b32a0ff02532cd48657f
     .claude/skills/skill-creator/scripts/run_loop.py: sha256:7bd6f674203168520517eec94c55f493c0d154339b061b4d7c0f0dad187d0f21
     .claude/skills/skill-creator/scripts/utils.py: sha256:3af8ae62c40c73ab712207436a0d9a981e845f25c5a7040229eb189cc8e45bb1
-  content_hash: sha256:b2bfe91d69ca99994c0566baede889e7d2b9bb8791c6b6106c5d387392f717f6
+  content_hash: sha256:412558e2d4103a965f8bd319273797a4787f1d4635c2b16f1df0d77d7e0680f4
+- repo_url: anthropics/skills
+  name: pdf
+  host: github.com
+  resolved_commit: c82f95bc9d46711013adb11f692bcd915f559ce0
+  version: unknown
+  virtual_path: skills/pdf
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/pdf
+  - .agents/skills/pdf/FORMS.md
+  - .agents/skills/pdf/LICENSE.txt
+  - .agents/skills/pdf/REFERENCE.md
+  - .agents/skills/pdf/SKILL.md
+  - .agents/skills/pdf/scripts/check_bounding_boxes.py
+  - .agents/skills/pdf/scripts/check_fillable_fields.py
+  - .agents/skills/pdf/scripts/convert_pdf_to_images.py
+  - .agents/skills/pdf/scripts/create_validation_image.py
+  - .agents/skills/pdf/scripts/extract_form_field_info.py
+  - .agents/skills/pdf/scripts/extract_form_structure.py
+  - .agents/skills/pdf/scripts/fill_fillable_fields.py
+  - .agents/skills/pdf/scripts/fill_pdf_form_with_annotations.py
+  - .claude/skills/pdf
+  - .claude/skills/pdf/FORMS.md
+  - .claude/skills/pdf/LICENSE.txt
+  - .claude/skills/pdf/REFERENCE.md
+  - .claude/skills/pdf/SKILL.md
+  - .claude/skills/pdf/scripts/check_bounding_boxes.py
+  - .claude/skills/pdf/scripts/check_fillable_fields.py
+  - .claude/skills/pdf/scripts/convert_pdf_to_images.py
+  - .claude/skills/pdf/scripts/create_validation_image.py
+  - .claude/skills/pdf/scripts/extract_form_field_info.py
+  - .claude/skills/pdf/scripts/extract_form_structure.py
+  - .claude/skills/pdf/scripts/fill_fillable_fields.py
+  - .claude/skills/pdf/scripts/fill_pdf_form_with_annotations.py
+  deployed_file_hashes:
+    .agents/skills/pdf/FORMS.md: sha256:d5df5757e23634cd8a1a37e092af6c3b3b63afb3fd3ce86337fce9017cc3ee9f
+    .agents/skills/pdf/LICENSE.txt: sha256:58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd
+    .agents/skills/pdf/REFERENCE.md: sha256:07af9a8f59e77e88fe9b238a403348244f38a4771c54911c412716d8f88f0ea9
+    .agents/skills/pdf/SKILL.md: sha256:d1c7caf5f35eb7d37877dd7fc33a095037be2b34fb5d2f7f4d43bde3165bb4ee
+    .agents/skills/pdf/scripts/check_bounding_boxes.py: sha256:0ced522402dd7b3c82a0be9518cf4e485fa9cc0467d7beab6ddb04cb36fcc3e1
+    .agents/skills/pdf/scripts/check_fillable_fields.py: sha256:1fe10b9980a5493c9bbec8c20630c603eaa475b45403751c08f26738736647b8
+    .agents/skills/pdf/scripts/convert_pdf_to_images.py: sha256:7f58e292a67e18a8ff000d30bad2469389546731f7e8a698cc1d0aed001ea15d
+    .agents/skills/pdf/scripts/create_validation_image.py: sha256:8fa9fd7962c9f940045b81cf6b991e7c1057c1838e3f9cc6d305007a222ffebf
+    .agents/skills/pdf/scripts/extract_form_field_info.py: sha256:bb235b36f497bbb1c7c6821cecf527bbba7213520de11219da99f7b13a38c109
+    .agents/skills/pdf/scripts/extract_form_structure.py: sha256:6814e3fe8f78c2b16d766c132b5a727ff7a31b71d76a7d46bd6e40fe50bc97c5
+    .agents/skills/pdf/scripts/fill_fillable_fields.py: sha256:d140872c2e92e41b1e05370ae8d270c5b7f5ebdf55d9905f03bc974a9c708ff5
+    .agents/skills/pdf/scripts/fill_pdf_form_with_annotations.py: sha256:8a56e063a49ed53c0b0e1d312ecf8023af76816ed139486ec3b539873de202fd
+    .claude/skills/pdf/FORMS.md: sha256:d5df5757e23634cd8a1a37e092af6c3b3b63afb3fd3ce86337fce9017cc3ee9f
+    .claude/skills/pdf/LICENSE.txt: sha256:58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd
+    .claude/skills/pdf/REFERENCE.md: sha256:07af9a8f59e77e88fe9b238a403348244f38a4771c54911c412716d8f88f0ea9
+    .claude/skills/pdf/SKILL.md: sha256:d1c7caf5f35eb7d37877dd7fc33a095037be2b34fb5d2f7f4d43bde3165bb4ee
+    .claude/skills/pdf/scripts/check_bounding_boxes.py: sha256:0ced522402dd7b3c82a0be9518cf4e485fa9cc0467d7beab6ddb04cb36fcc3e1
+    .claude/skills/pdf/scripts/check_fillable_fields.py: sha256:1fe10b9980a5493c9bbec8c20630c603eaa475b45403751c08f26738736647b8
+    .claude/skills/pdf/scripts/convert_pdf_to_images.py: sha256:7f58e292a67e18a8ff000d30bad2469389546731f7e8a698cc1d0aed001ea15d
+    .claude/skills/pdf/scripts/create_validation_image.py: sha256:8fa9fd7962c9f940045b81cf6b991e7c1057c1838e3f9cc6d305007a222ffebf
+    .claude/skills/pdf/scripts/extract_form_field_info.py: sha256:bb235b36f497bbb1c7c6821cecf527bbba7213520de11219da99f7b13a38c109
+    .claude/skills/pdf/scripts/extract_form_structure.py: sha256:6814e3fe8f78c2b16d766c132b5a727ff7a31b71d76a7d46bd6e40fe50bc97c5
+    .claude/skills/pdf/scripts/fill_fillable_fields.py: sha256:d140872c2e92e41b1e05370ae8d270c5b7f5ebdf55d9905f03bc974a9c708ff5
+    .claude/skills/pdf/scripts/fill_pdf_form_with_annotations.py: sha256:8a56e063a49ed53c0b0e1d312ecf8023af76816ed139486ec3b539873de202fd
+  content_hash: sha256:f8eb9632978f0cbb080ae2f4cc99d8e46b8b7b6cb4410d5ea72f81c7b2e34982
 - repo_url: cloudflare/security-audit-skill
   name: security-audit
   host: github.com
@@ -168,6 +171,7 @@ dependencies:
   - .agents/skills/security-audit/DIFF-REVIEW.md
   - .agents/skills/security-audit/FRAMEWORK-DEFAULTS.md
   - .agents/skills/security-audit/HUNTING.md
+  - .agents/skills/security-audit/LICENSE
   - .agents/skills/security-audit/MEMORY-SAFETY-AND-BINARY.md
   - .agents/skills/security-audit/ORG-CONTEXT-TEMPLATE.md
   - .agents/skills/security-audit/PROTOCOLS-RPC-AND-MESSAGING.md
@@ -254,6 +258,7 @@ dependencies:
   - .claude/skills/security-audit/DIFF-REVIEW.md
   - .claude/skills/security-audit/FRAMEWORK-DEFAULTS.md
   - .claude/skills/security-audit/HUNTING.md
+  - .claude/skills/security-audit/LICENSE
   - .claude/skills/security-audit/MEMORY-SAFETY-AND-BINARY.md
   - .claude/skills/security-audit/ORG-CONTEXT-TEMPLATE.md
   - .claude/skills/security-audit/PROTOCOLS-RPC-AND-MESSAGING.md
@@ -340,6 +345,7 @@ dependencies:
     .agents/skills/security-audit/DIFF-REVIEW.md: sha256:72111ee3209136701da3af574419f1fbec03dcbc2bdfee6a306744b86cd5d00a
     .agents/skills/security-audit/FRAMEWORK-DEFAULTS.md: sha256:f06078c701b67ac345e48033e026fa3b1d25ad4e5b42f4b706a5b54dac1bc667
     .agents/skills/security-audit/HUNTING.md: sha256:bdb224331a0a28e5679b1b6f7452e86cb6858a5b66b6125dd4a03e95b2a5097d
+    .agents/skills/security-audit/LICENSE: sha256:e598e694aa506650c7192d5ea3be0e50aca0d356ea00551c53429f0b01eb6391
     .agents/skills/security-audit/MEMORY-SAFETY-AND-BINARY.md: sha256:152ebc802fb7b8cf907a924e57e9d4eca71523a1c9ae920fab51137113e6f2a1
     .agents/skills/security-audit/ORG-CONTEXT-TEMPLATE.md: sha256:009d2887fa2289d36cfeb5890f24cba8361f70e92aebb185b462cae09418504e
     .agents/skills/security-audit/PROTOCOLS-RPC-AND-MESSAGING.md: sha256:58473f98f70b6de1ae09d4b5f720bccd4ee96b5a0ffe795818d90cf335cdb961
@@ -425,6 +431,7 @@ dependencies:
     .claude/skills/security-audit/DIFF-REVIEW.md: sha256:72111ee3209136701da3af574419f1fbec03dcbc2bdfee6a306744b86cd5d00a
     .claude/skills/security-audit/FRAMEWORK-DEFAULTS.md: sha256:f06078c701b67ac345e48033e026fa3b1d25ad4e5b42f4b706a5b54dac1bc667
     .claude/skills/security-audit/HUNTING.md: sha256:bdb224331a0a28e5679b1b6f7452e86cb6858a5b66b6125dd4a03e95b2a5097d
+    .claude/skills/security-audit/LICENSE: sha256:e598e694aa506650c7192d5ea3be0e50aca0d356ea00551c53429f0b01eb6391
     .claude/skills/security-audit/MEMORY-SAFETY-AND-BINARY.md: sha256:152ebc802fb7b8cf907a924e57e9d4eca71523a1c9ae920fab51137113e6f2a1
     .claude/skills/security-audit/ORG-CONTEXT-TEMPLATE.md: sha256:009d2887fa2289d36cfeb5890f24cba8361f70e92aebb185b462cae09418504e
     .claude/skills/security-audit/PROTOCOLS-RPC-AND-MESSAGING.md: sha256:58473f98f70b6de1ae09d4b5f720bccd4ee96b5a0ffe795818d90cf335cdb961
@@ -500,7 +507,11 @@ dependencies:
     .claude/skills/security-audit/validate-coverage-ledger.test.cjs: sha256:d2aa108318fbdd5aac9cc836451f0a771b4c6771a14c2f365edb192dba4115a5
     .claude/skills/security-audit/validate-findings.cjs: sha256:f66b37915410d2aa5c6106a87ef68ab7acd2dbf1177b4bd29abb10cb22eb4acf
     .claude/skills/security-audit/validate-findings.test.cjs: sha256:61767b469ccf8cd6933d0a791f49a33d86ba079b17dce99df1355c4507a6aaac
-  content_hash: sha256:f9591502a480a606ee0b5ae6ea23cb13df5cbe4a830d2f8008472588b7825889
+  content_hash: sha256:ba5843e2ed04e8c36db32a50ad3a1de1b16d8c4bd91d56d4da9bccdcc614d26c
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:e598e694aa506650c7192d5ea3be0e50aca0d356ea00551c53429f0b01eb6391
 - repo_url: effect-ts/skills
   materialization_repo_url: Effect-TS/skills
   name: effect-ts
@@ -512,13 +523,21 @@ dependencies:
   package_type: claude_skill
   deployed_files:
   - .agents/skills/effect-ts
+  - .agents/skills/effect-ts/LICENSE
   - .agents/skills/effect-ts/SKILL.md
   - .claude/skills/effect-ts
+  - .claude/skills/effect-ts/LICENSE
   - .claude/skills/effect-ts/SKILL.md
   deployed_file_hashes:
+    .agents/skills/effect-ts/LICENSE: sha256:774c3bc5924ad8ae6c5a75f1c53db13feb238ade15989625c513d07b60dedf30
     .agents/skills/effect-ts/SKILL.md: sha256:30acc24da779cb4e530732bc74cca172adb372f24f42f2d1af18370c27938bff
+    .claude/skills/effect-ts/LICENSE: sha256:774c3bc5924ad8ae6c5a75f1c53db13feb238ade15989625c513d07b60dedf30
     .claude/skills/effect-ts/SKILL.md: sha256:30acc24da779cb4e530732bc74cca172adb372f24f42f2d1af18370c27938bff
-  content_hash: sha256:cb225ba5dda169883dfee680fba6c570c89245ba19242a9bc5c3f2ac8218a55f
+  content_hash: sha256:4bb52c734564e4871f1676bff36d625be08b7ce9bd4a80ca9a63e31ba94fac0f
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:774c3bc5924ad8ae6c5a75f1c53db13feb238ade15989625c513d07b60dedf30
 - repo_url: googlechrome/modern-web-guidance
   materialization_repo_url: GoogleChrome/modern-web-guidance
   name: modern-web-guidance
@@ -531,6 +550,7 @@ dependencies:
   package_type: claude_skill
   deployed_files:
   - .agents/skills/modern-web-guidance
+  - .agents/skills/modern-web-guidance/LICENSE
   - .agents/skills/modern-web-guidance/SKILL.md
   - .agents/skills/modern-web-guidance/guides/accessibility/accessibility.md
   - .agents/skills/modern-web-guidance/guides/accessibility/accessible-error-announcement.md
@@ -750,6 +770,7 @@ dependencies:
   - .agents/skills/modern-web-guidance/guides/webmcp/agentic-javascript-tools.md
   - .agents/skills/modern-web-guidance/guides/webmcp/webmcp.md
   - .claude/skills/modern-web-guidance
+  - .claude/skills/modern-web-guidance/LICENSE
   - .claude/skills/modern-web-guidance/SKILL.md
   - .claude/skills/modern-web-guidance/guides/accessibility/accessibility.md
   - .claude/skills/modern-web-guidance/guides/accessibility/accessible-error-announcement.md
@@ -969,6 +990,7 @@ dependencies:
   - .claude/skills/modern-web-guidance/guides/webmcp/agentic-javascript-tools.md
   - .claude/skills/modern-web-guidance/guides/webmcp/webmcp.md
   deployed_file_hashes:
+    .agents/skills/modern-web-guidance/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     .agents/skills/modern-web-guidance/SKILL.md: sha256:a7d4ef83cd43097ba2f79da609c1c608602802b1a9d53ac49d7f656e09d42b91
     .agents/skills/modern-web-guidance/guides/accessibility/accessibility.md: sha256:752d3998044bbcdd2736262906ba0951fd6e334efeb52ebf1f8f54cbb6e21217
     .agents/skills/modern-web-guidance/guides/accessibility/accessible-error-announcement.md: sha256:82b0bc7b4a67cc1aa7d9ddfbbc5c1289560e851bad7597f3fff6db5964ace3c7
@@ -1187,6 +1209,7 @@ dependencies:
     .agents/skills/modern-web-guidance/guides/webmcp/agentic-forms.md: sha256:85e2320343299cd20ed511be1b9dc9fa4d44b9fcf822e3351f2ef24f62d49b05
     .agents/skills/modern-web-guidance/guides/webmcp/agentic-javascript-tools.md: sha256:7855c25536d863e6f989be6ced12c946ef40cd232cf59908b79f0d119bf55f10
     .agents/skills/modern-web-guidance/guides/webmcp/webmcp.md: sha256:ed20a7cb5bb400b186e234ec0f4ffa0d923ded078447777ff42499cce902afa9
+    .claude/skills/modern-web-guidance/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     .claude/skills/modern-web-guidance/SKILL.md: sha256:a7d4ef83cd43097ba2f79da609c1c608602802b1a9d53ac49d7f656e09d42b91
     .claude/skills/modern-web-guidance/guides/accessibility/accessibility.md: sha256:752d3998044bbcdd2736262906ba0951fd6e334efeb52ebf1f8f54cbb6e21217
     .claude/skills/modern-web-guidance/guides/accessibility/accessible-error-announcement.md: sha256:82b0bc7b4a67cc1aa7d9ddfbbc5c1289560e851bad7597f3fff6db5964ace3c7
@@ -1405,74 +1428,95 @@ dependencies:
     .claude/skills/modern-web-guidance/guides/webmcp/agentic-forms.md: sha256:85e2320343299cd20ed511be1b9dc9fa4d44b9fcf822e3351f2ef24f62d49b05
     .claude/skills/modern-web-guidance/guides/webmcp/agentic-javascript-tools.md: sha256:7855c25536d863e6f989be6ced12c946ef40cd232cf59908b79f0d119bf55f10
     .claude/skills/modern-web-guidance/guides/webmcp/webmcp.md: sha256:ed20a7cb5bb400b186e234ec0f4ffa0d923ded078447777ff42499cce902afa9
-  content_hash: sha256:cf232428182dfd23bd67a4c2e36090f98e9d73381d731be45494bb319904c056
+  content_hash: sha256:8f54a7a3f89672ceb1ffa1a6646cb8b84ee893ed4a3dc37ae2a9e08b98da6c9f
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 - repo_url: mattpocock/skills
   name: mattpocock-skills
   host: github.com
   resolved_commit: 6634aff3416b6cd9cc6ac825ab68349096ff35eb
   resolved_ref: 6634aff3416b6cd9cc6ac825ab68349096ff35eb
   version: 1.3.2
-  package_type: apm_package
+  package_type: marketplace_plugin
   deployed_files:
   - .agents/skills/ask-matt
+  - .agents/skills/ask-matt/LICENSE
   - .agents/skills/ask-matt/PHASE-BOUNDARIES.md
   - .agents/skills/ask-matt/SKILL.md
   - .agents/skills/ask-matt/agents/openai.yaml
   - .agents/skills/code-review
+  - .agents/skills/code-review/LICENSE
   - .agents/skills/code-review/SKILL.md
   - .agents/skills/code-review/agents/openai.yaml
   - .agents/skills/codebase-design
   - .agents/skills/codebase-design/DEEPENING.md
   - .agents/skills/codebase-design/DESIGN-IT-TWICE.md
+  - .agents/skills/codebase-design/LICENSE
   - .agents/skills/codebase-design/SKILL.md
   - .agents/skills/codebase-design/agents/openai.yaml
   - .agents/skills/diagnosing-bugs
+  - .agents/skills/diagnosing-bugs/LICENSE
   - .agents/skills/diagnosing-bugs/SKILL.md
   - .agents/skills/diagnosing-bugs/agents/openai.yaml
   - .agents/skills/diagnosing-bugs/scripts/hitl-loop.template.sh
   - .agents/skills/domain-modeling
   - .agents/skills/domain-modeling/ADR-FORMAT.md
   - .agents/skills/domain-modeling/GLOSSARY-FORMAT.md
+  - .agents/skills/domain-modeling/LICENSE
   - .agents/skills/domain-modeling/SKILL.md
   - .agents/skills/domain-modeling/agents/openai.yaml
   - .agents/skills/grill-me
+  - .agents/skills/grill-me/LICENSE
   - .agents/skills/grill-me/SKILL.md
   - .agents/skills/grill-me/agents/openai.yaml
   - .agents/skills/grill-with-docs
+  - .agents/skills/grill-with-docs/LICENSE
   - .agents/skills/grill-with-docs/SKILL.md
   - .agents/skills/grill-with-docs/agents/openai.yaml
   - .agents/skills/grilling
+  - .agents/skills/grilling/LICENSE
   - .agents/skills/grilling/SKILL.md
   - .agents/skills/grilling/agents/openai.yaml
   - .agents/skills/handoff
+  - .agents/skills/handoff/LICENSE
   - .agents/skills/handoff/SKILL.md
   - .agents/skills/handoff/agents/openai.yaml
   - .agents/skills/implement
   - .agents/skills/implement-spec
+  - .agents/skills/implement-spec/LICENSE
   - .agents/skills/implement-spec/SKILL.md
   - .agents/skills/implement-spec/agents/openai.yaml
+  - .agents/skills/implement/LICENSE
   - .agents/skills/implement/SKILL.md
   - .agents/skills/implement/agents/openai.yaml
   - .agents/skills/improve-codebase-architecture
   - .agents/skills/improve-codebase-architecture/HTML-REPORT.md
+  - .agents/skills/improve-codebase-architecture/LICENSE
   - .agents/skills/improve-codebase-architecture/SKILL.md
   - .agents/skills/improve-codebase-architecture/agents/openai.yaml
   - .agents/skills/pr
   - .agents/skills/pr/CREDITS.md
+  - .agents/skills/pr/LICENSE
   - .agents/skills/pr/SKILL.md
   - .agents/skills/pr/agents/openai.yaml
   - .agents/skills/prototype
+  - .agents/skills/prototype/LICENSE
   - .agents/skills/prototype/LOGIC.md
   - .agents/skills/prototype/SKILL.md
   - .agents/skills/prototype/UI.md
   - .agents/skills/prototype/agents/openai.yaml
   - .agents/skills/research
+  - .agents/skills/research/LICENSE
   - .agents/skills/research/SKILL.md
   - .agents/skills/research/agents/openai.yaml
   - .agents/skills/retro
+  - .agents/skills/retro/LICENSE
   - .agents/skills/retro/SKILL.md
   - .agents/skills/retro/agents/openai.yaml
   - .agents/skills/setup-matt-pocock-skills
+  - .agents/skills/setup-matt-pocock-skills/LICENSE
   - .agents/skills/setup-matt-pocock-skills/SKILL.md
   - .agents/skills/setup-matt-pocock-skills/agents/openai.yaml
   - .agents/skills/setup-matt-pocock-skills/domain.md
@@ -1481,103 +1525,130 @@ dependencies:
   - .agents/skills/setup-matt-pocock-skills/issue-tracker-local.md
   - .agents/skills/setup-matt-pocock-skills/triage-labels.md
   - .agents/skills/tdd
+  - .agents/skills/tdd/LICENSE
   - .agents/skills/tdd/SKILL.md
   - .agents/skills/tdd/agents/openai.yaml
   - .agents/skills/tdd/mocking.md
   - .agents/skills/tdd/tests.md
   - .agents/skills/teach
   - .agents/skills/teach/LEARNING-RECORD-FORMAT.md
+  - .agents/skills/teach/LICENSE
   - .agents/skills/teach/MISSION-FORMAT.md
   - .agents/skills/teach/RESOURCES-FORMAT.md
   - .agents/skills/teach/SKILL.md
   - .agents/skills/teach/agents/openai.yaml
   - .agents/skills/to-questionnaire
+  - .agents/skills/to-questionnaire/LICENSE
   - .agents/skills/to-questionnaire/SKILL.md
   - .agents/skills/to-questionnaire/agents/openai.yaml
   - .agents/skills/to-spec
+  - .agents/skills/to-spec/LICENSE
   - .agents/skills/to-spec/SKILL.md
   - .agents/skills/to-spec/agents/openai.yaml
   - .agents/skills/to-tickets
+  - .agents/skills/to-tickets/LICENSE
   - .agents/skills/to-tickets/SKILL.md
   - .agents/skills/to-tickets/agents/openai.yaml
   - .agents/skills/triage
   - .agents/skills/triage/AGENT-BRIEF.md
+  - .agents/skills/triage/LICENSE
   - .agents/skills/triage/OUT-OF-SCOPE.md
   - .agents/skills/triage/SKILL.md
   - .agents/skills/triage/agents/openai.yaml
   - .agents/skills/wait-what
+  - .agents/skills/wait-what/LICENSE
   - .agents/skills/wait-what/SKILL.md
   - .agents/skills/wait-what/agents/openai.yaml
   - .agents/skills/wayfinder
+  - .agents/skills/wayfinder/LICENSE
   - .agents/skills/wayfinder/SKILL.md
   - .agents/skills/wayfinder/agents/openai.yaml
   - .agents/skills/wizard
+  - .agents/skills/wizard/LICENSE
   - .agents/skills/wizard/SKILL.md
   - .agents/skills/wizard/agents/openai.yaml
   - .agents/skills/wizard/template.sh
   - .agents/skills/writing-for-agents
+  - .agents/skills/writing-for-agents/LICENSE
   - .agents/skills/writing-for-agents/SKILL-MECHANICS.md
   - .agents/skills/writing-for-agents/SKILL.md
   - .agents/skills/writing-for-agents/agents/openai.yaml
   - .claude/skills/ask-matt
+  - .claude/skills/ask-matt/LICENSE
   - .claude/skills/ask-matt/PHASE-BOUNDARIES.md
   - .claude/skills/ask-matt/SKILL.md
   - .claude/skills/ask-matt/agents/openai.yaml
   - .claude/skills/code-review
+  - .claude/skills/code-review/LICENSE
   - .claude/skills/code-review/SKILL.md
   - .claude/skills/code-review/agents/openai.yaml
   - .claude/skills/codebase-design
   - .claude/skills/codebase-design/DEEPENING.md
   - .claude/skills/codebase-design/DESIGN-IT-TWICE.md
+  - .claude/skills/codebase-design/LICENSE
   - .claude/skills/codebase-design/SKILL.md
   - .claude/skills/codebase-design/agents/openai.yaml
   - .claude/skills/diagnosing-bugs
+  - .claude/skills/diagnosing-bugs/LICENSE
   - .claude/skills/diagnosing-bugs/SKILL.md
   - .claude/skills/diagnosing-bugs/agents/openai.yaml
   - .claude/skills/diagnosing-bugs/scripts/hitl-loop.template.sh
   - .claude/skills/domain-modeling
   - .claude/skills/domain-modeling/ADR-FORMAT.md
   - .claude/skills/domain-modeling/GLOSSARY-FORMAT.md
+  - .claude/skills/domain-modeling/LICENSE
   - .claude/skills/domain-modeling/SKILL.md
   - .claude/skills/domain-modeling/agents/openai.yaml
   - .claude/skills/grill-me
+  - .claude/skills/grill-me/LICENSE
   - .claude/skills/grill-me/SKILL.md
   - .claude/skills/grill-me/agents/openai.yaml
   - .claude/skills/grill-with-docs
+  - .claude/skills/grill-with-docs/LICENSE
   - .claude/skills/grill-with-docs/SKILL.md
   - .claude/skills/grill-with-docs/agents/openai.yaml
   - .claude/skills/grilling
+  - .claude/skills/grilling/LICENSE
   - .claude/skills/grilling/SKILL.md
   - .claude/skills/grilling/agents/openai.yaml
   - .claude/skills/handoff
+  - .claude/skills/handoff/LICENSE
   - .claude/skills/handoff/SKILL.md
   - .claude/skills/handoff/agents/openai.yaml
   - .claude/skills/implement
   - .claude/skills/implement-spec
+  - .claude/skills/implement-spec/LICENSE
   - .claude/skills/implement-spec/SKILL.md
   - .claude/skills/implement-spec/agents/openai.yaml
+  - .claude/skills/implement/LICENSE
   - .claude/skills/implement/SKILL.md
   - .claude/skills/implement/agents/openai.yaml
   - .claude/skills/improve-codebase-architecture
   - .claude/skills/improve-codebase-architecture/HTML-REPORT.md
+  - .claude/skills/improve-codebase-architecture/LICENSE
   - .claude/skills/improve-codebase-architecture/SKILL.md
   - .claude/skills/improve-codebase-architecture/agents/openai.yaml
   - .claude/skills/pr
   - .claude/skills/pr/CREDITS.md
+  - .claude/skills/pr/LICENSE
   - .claude/skills/pr/SKILL.md
   - .claude/skills/pr/agents/openai.yaml
   - .claude/skills/prototype
+  - .claude/skills/prototype/LICENSE
   - .claude/skills/prototype/LOGIC.md
   - .claude/skills/prototype/SKILL.md
   - .claude/skills/prototype/UI.md
   - .claude/skills/prototype/agents/openai.yaml
   - .claude/skills/research
+  - .claude/skills/research/LICENSE
   - .claude/skills/research/SKILL.md
   - .claude/skills/research/agents/openai.yaml
   - .claude/skills/retro
+  - .claude/skills/retro/LICENSE
   - .claude/skills/retro/SKILL.md
   - .claude/skills/retro/agents/openai.yaml
   - .claude/skills/setup-matt-pocock-skills
+  - .claude/skills/setup-matt-pocock-skills/LICENSE
   - .claude/skills/setup-matt-pocock-skills/SKILL.md
   - .claude/skills/setup-matt-pocock-skills/agents/openai.yaml
   - .claude/skills/setup-matt-pocock-skills/domain.md
@@ -1586,87 +1657,114 @@ dependencies:
   - .claude/skills/setup-matt-pocock-skills/issue-tracker-local.md
   - .claude/skills/setup-matt-pocock-skills/triage-labels.md
   - .claude/skills/tdd
+  - .claude/skills/tdd/LICENSE
   - .claude/skills/tdd/SKILL.md
   - .claude/skills/tdd/agents/openai.yaml
   - .claude/skills/tdd/mocking.md
   - .claude/skills/tdd/tests.md
   - .claude/skills/teach
   - .claude/skills/teach/LEARNING-RECORD-FORMAT.md
+  - .claude/skills/teach/LICENSE
   - .claude/skills/teach/MISSION-FORMAT.md
   - .claude/skills/teach/RESOURCES-FORMAT.md
   - .claude/skills/teach/SKILL.md
   - .claude/skills/teach/agents/openai.yaml
   - .claude/skills/to-questionnaire
+  - .claude/skills/to-questionnaire/LICENSE
   - .claude/skills/to-questionnaire/SKILL.md
   - .claude/skills/to-questionnaire/agents/openai.yaml
   - .claude/skills/to-spec
+  - .claude/skills/to-spec/LICENSE
   - .claude/skills/to-spec/SKILL.md
   - .claude/skills/to-spec/agents/openai.yaml
   - .claude/skills/to-tickets
+  - .claude/skills/to-tickets/LICENSE
   - .claude/skills/to-tickets/SKILL.md
   - .claude/skills/to-tickets/agents/openai.yaml
   - .claude/skills/triage
   - .claude/skills/triage/AGENT-BRIEF.md
+  - .claude/skills/triage/LICENSE
   - .claude/skills/triage/OUT-OF-SCOPE.md
   - .claude/skills/triage/SKILL.md
   - .claude/skills/triage/agents/openai.yaml
   - .claude/skills/wait-what
+  - .claude/skills/wait-what/LICENSE
   - .claude/skills/wait-what/SKILL.md
   - .claude/skills/wait-what/agents/openai.yaml
   - .claude/skills/wayfinder
+  - .claude/skills/wayfinder/LICENSE
   - .claude/skills/wayfinder/SKILL.md
   - .claude/skills/wayfinder/agents/openai.yaml
   - .claude/skills/wizard
+  - .claude/skills/wizard/LICENSE
   - .claude/skills/wizard/SKILL.md
   - .claude/skills/wizard/agents/openai.yaml
   - .claude/skills/wizard/template.sh
   - .claude/skills/writing-for-agents
+  - .claude/skills/writing-for-agents/LICENSE
   - .claude/skills/writing-for-agents/SKILL-MECHANICS.md
   - .claude/skills/writing-for-agents/SKILL.md
   - .claude/skills/writing-for-agents/agents/openai.yaml
   deployed_file_hashes:
+    .agents/skills/ask-matt/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/ask-matt/PHASE-BOUNDARIES.md: sha256:a8aa20158609ef39e2b308b6ba0660c91066838d07a867202e63a7744a88a3ed
     .agents/skills/ask-matt/SKILL.md: sha256:e2256c5fe1e7a0e674eb7eb3fb5e0c70462d09cfd6ceb3dbe0afcaecc1cdbfbe
     .agents/skills/ask-matt/agents/openai.yaml: sha256:bdffbc5a0a99ed1b6ef3253d251d755fd18162b9845972e380007f844b09b05c
+    .agents/skills/code-review/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/code-review/SKILL.md: sha256:a3f74e069e9f8fc81fd11471dd16f4002f81bd7abb84c4879a4461b5f17bba81
     .agents/skills/code-review/agents/openai.yaml: sha256:8229ca854e11dc8e6aef2131ee03f31fb1561cf905fab9ccc325180cf3331352
     .agents/skills/codebase-design/DEEPENING.md: sha256:f3dd099ce99289bd213914d8ee3e2429b78309c3957ca4583f7659551b1d53c1
     .agents/skills/codebase-design/DESIGN-IT-TWICE.md: sha256:c222ab5a82e0405672eb9062d62496139a08828e45d07fc5f18e4952c10fac1a
+    .agents/skills/codebase-design/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/codebase-design/SKILL.md: sha256:2c20617f87ec8af6a434859f381b2f061a69b530444e74eb39e78bb016a6d1e2
     .agents/skills/codebase-design/agents/openai.yaml: sha256:edebc9e4fcfe102114012575eaa9600b9b5fd08c311664f389c36e7bc717740f
+    .agents/skills/diagnosing-bugs/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/diagnosing-bugs/SKILL.md: sha256:849198df88cdb65fd0d97236604c1fca7ff2f22d2f705f9724a800d0266b118d
     .agents/skills/diagnosing-bugs/agents/openai.yaml: sha256:3e430dbe4334a87597488c060cb3dc3786bb00c9182877d6f5ec41f62490e90b
     .agents/skills/diagnosing-bugs/scripts/hitl-loop.template.sh: sha256:35103539fc36873eea36074769ad454f9379d6fc8b2dc0e26ce987fd3bfe5503
     .agents/skills/domain-modeling/ADR-FORMAT.md: sha256:76f8be226ec34c6dbc298f6cdecade75f012b30001ff13cf0ca3a620761656b4
     .agents/skills/domain-modeling/GLOSSARY-FORMAT.md: sha256:479bb4d9cae0ef5cca8fa23ffb5ed5b1b93b41490878315551ceb0c727146cb6
+    .agents/skills/domain-modeling/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/domain-modeling/SKILL.md: sha256:d0ad21ef16c6d77ef309b24916c4a0fa38f54fed61b9ec07d31e6f26ac967092
     .agents/skills/domain-modeling/agents/openai.yaml: sha256:f6bf2aa996c6e6f53fdd0708e18a0d16a56aed8322cca59fedbe3c0d2c75f06b
+    .agents/skills/grill-me/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/grill-me/SKILL.md: sha256:caaf8b8de1684f96e26b28f3c29189db5c89cce4b73e1c93d86164f66ef88637
     .agents/skills/grill-me/agents/openai.yaml: sha256:c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b
+    .agents/skills/grill-with-docs/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/grill-with-docs/SKILL.md: sha256:7de372c13488f1ee96cc11cd8907b56b6809cc93eef776eeddd37de6b6cbe3fe
     .agents/skills/grill-with-docs/agents/openai.yaml: sha256:94cd0ab161fb468a836349f5ed482ba58ce8e709a05c57ce533d739dbd35cca9
+    .agents/skills/grilling/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/grilling/SKILL.md: sha256:f0596f6b01bf15857a2f237f1243cb70e38663d6bf44f13955c83fb0263ca5bb
     .agents/skills/grilling/agents/openai.yaml: sha256:1411d7df7d99b7e621a1ff8283c8133cc2464be63d064e52d8ce169c6800ee9b
+    .agents/skills/handoff/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/handoff/SKILL.md: sha256:b6976f8159ee2d55c4810f955bbf6e16183c80ffcaff6f9627c0d7b6fa96fb05
     .agents/skills/handoff/agents/openai.yaml: sha256:5c479fd562c691851690e8b18c8501045bef0943c10743d636b2fae26add1d28
+    .agents/skills/implement-spec/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/implement-spec/SKILL.md: sha256:345e208863ad4a5404e0a323b2db3b1d974993e1e9f1c49b3044e835a75d3db0
     .agents/skills/implement-spec/agents/openai.yaml: sha256:fd41efb42c60c96320d6531be7e4bf15cbf5518cd652d57dff27ccffa46988e9
+    .agents/skills/implement/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/implement/SKILL.md: sha256:8985000d99a4634448f5c82000ef67e65aee9502355a9b90d0b4bc45207b3edb
     .agents/skills/implement/agents/openai.yaml: sha256:8970a8596ade0c28ab427f41a4ea242d6bdf6186c59ebf55e1238dbecaab79dc
     .agents/skills/improve-codebase-architecture/HTML-REPORT.md: sha256:deb066baae18bfb513f42895e3a805e3937720cb7966b4f41923055f69abc6b4
+    .agents/skills/improve-codebase-architecture/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/improve-codebase-architecture/SKILL.md: sha256:8617e4fe3fcbf5d5bcdd21999165cf72573c25b61e545779c84acdd76c8309f2
     .agents/skills/improve-codebase-architecture/agents/openai.yaml: sha256:c8cb20f68ebf0edb4e497bc11ae5fcaa196004e661cd189015b04f4109ced7f1
     .agents/skills/pr/CREDITS.md: sha256:a7a087127665d7298a72280ef6e19c41ad8404523712a788c8dc3ab414bc2497
+    .agents/skills/pr/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/pr/SKILL.md: sha256:ab63f1cf78647389edcd386c9427c5dfca27ed2836930c24773ffee834c19bcd
     .agents/skills/pr/agents/openai.yaml: sha256:2295b586624db4ef546f3fd4695492f039d941a46d8a1593a702ce3ca511b8ad
+    .agents/skills/prototype/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/prototype/LOGIC.md: sha256:f61c7d249e786a79ef289018901c348271e1798dd0b0bc5607b5c6f4d4a01ab9
     .agents/skills/prototype/SKILL.md: sha256:04a5df3294f0af9d45607555c356cb80853ae13c6e93cfa5eb7eb8f8e22aff7a
     .agents/skills/prototype/UI.md: sha256:723211e878acbc7b6ff09755263f3295cde724ba902ff0064da41eed51d45ad3
     .agents/skills/prototype/agents/openai.yaml: sha256:5af65e43ab41a350436697b81e27b7f848d36782043b73c322bb2c9fa9cc55dc
+    .agents/skills/research/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/research/SKILL.md: sha256:1f629e18ab899412683bc6a1c4efb4339999e27c2fdac328f26ee10a8c031d33
     .agents/skills/research/agents/openai.yaml: sha256:9b4c470d63221c1f68f22df70b83e2f12401b317babe0d1b7b5f24a974474d0d
+    .agents/skills/retro/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/retro/SKILL.md: sha256:627dbb53d8d985bac9c0b13013e0f343ae975edd8ab0a213f6a18c649f2ff0e1
     .agents/skills/retro/agents/openai.yaml: sha256:cb6fb9d7e6b4be5975f41f6def1dd00a1255bad5d9b02696b124c924a8b8745c
+    .agents/skills/setup-matt-pocock-skills/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/setup-matt-pocock-skills/SKILL.md: sha256:f127d9014f637ee69c6544477c81835fa675da82490e06aff6d3e6028092cacd
     .agents/skills/setup-matt-pocock-skills/agents/openai.yaml: sha256:9527de0110541c45712319025155aeab8dc7d77c6ed6e5e83271bab1851ab939
     .agents/skills/setup-matt-pocock-skills/domain.md: sha256:593a7042218689f1d24df89df14eaf0a20e19e0d0a7d479a01947ac78f0784b9
@@ -1674,77 +1772,104 @@ dependencies:
     .agents/skills/setup-matt-pocock-skills/issue-tracker-gitlab.md: sha256:f18c649797b91d0d4e6848de74087c51c7cc332747ab1e4307ac4dcec26deedd
     .agents/skills/setup-matt-pocock-skills/issue-tracker-local.md: sha256:53615e49ad8a9d0bcfc2435274bff8c8e9802b769f2565f729324390b3d67f8d
     .agents/skills/setup-matt-pocock-skills/triage-labels.md: sha256:ae512af838c78b8750471c42cd2b20fa32319553e61d84c9a23d171b40ce14aa
+    .agents/skills/tdd/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/tdd/SKILL.md: sha256:b180fc844c93498d5b159496f6b6a8c70c91fcf758119b3a1d3137d67c3c55de
     .agents/skills/tdd/agents/openai.yaml: sha256:ea6f01cf1b8c06a4b0f5b649d74b1b8ce8685e72af1b38d70d877693e092af0b
     .agents/skills/tdd/mocking.md: sha256:3ceb807fdf4a47d6a93d4d9a891e5ba6d362a6247bd08adc451feebfc17361ef
     .agents/skills/tdd/tests.md: sha256:859f9e592c188fda4fc7277dd180e4ce9c7a2e13f6efe1f6f29eccc9d28c106a
     .agents/skills/teach/LEARNING-RECORD-FORMAT.md: sha256:30873a44cb8cb5475617b166b0c9dbdc0bdb146289c6f273d9b3338ed5bacddf
+    .agents/skills/teach/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/teach/MISSION-FORMAT.md: sha256:8cacbb3c0644d3ae0ea4965564797099401a6930a23f7cf462918576587f2418
     .agents/skills/teach/RESOURCES-FORMAT.md: sha256:e9cacf34026e11a8d1c8f9de88abe5bcbf654f4ebdb25cae8c0de0d5f48f44ec
     .agents/skills/teach/SKILL.md: sha256:daddaa2b6bfad40135e2b422be1b9a6e8b240552d39177264c56ead9b3284add
     .agents/skills/teach/agents/openai.yaml: sha256:5856f3ae8aec742f1499c640aecdd5f1d6af5fa210a7c6ec794de8263a6f733f
+    .agents/skills/to-questionnaire/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/to-questionnaire/SKILL.md: sha256:b5eb929842ee0e93d867c5e906d183d350f2f2d149eaeaa86967d94d8eda1d3b
     .agents/skills/to-questionnaire/agents/openai.yaml: sha256:9e8a06c38c8842eea8d4922cb9d1ead8e3ace647bab259b943c994a1b4742bc2
+    .agents/skills/to-spec/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/to-spec/SKILL.md: sha256:43ad9cf318e5e7d3d1fa360253a37021796dc87a0c2e595ad262661a10f85088
     .agents/skills/to-spec/agents/openai.yaml: sha256:1c5b4d1e3d8e52287ef19cc2742fdbbfae1914ac75d33af3e4c8174f08cc55bb
+    .agents/skills/to-tickets/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/to-tickets/SKILL.md: sha256:d952e2e773ace0bf72e06356d37e375f06e7e89c6071668699b3f6dffb3543c1
     .agents/skills/to-tickets/agents/openai.yaml: sha256:21bc6215fffcd7614e9f772bb1760e87cc5fc7dcc707e7d282bc9414267a6090
     .agents/skills/triage/AGENT-BRIEF.md: sha256:7f5f87fed3033df1b06e083c480f3e847b1fbb0647746b8a4c6a50f9f26ef44f
+    .agents/skills/triage/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/triage/OUT-OF-SCOPE.md: sha256:1fbf9b432130c6380aa65813b55553cfda150309b27c595e183f8e335b8a190d
     .agents/skills/triage/SKILL.md: sha256:917b0baf74be583e74f110857ed45df2766617f75c00baf61fd136d7af515edf
     .agents/skills/triage/agents/openai.yaml: sha256:2e683717720cf456d165d0bb1a68bb600d0b6a8ccb61841c172e50d26f95351c
+    .agents/skills/wait-what/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/wait-what/SKILL.md: sha256:d961bb37defd975c539427edb8f450cdbccdcdd552e213c1ece46676a7970905
     .agents/skills/wait-what/agents/openai.yaml: sha256:b41faadf741d51e4ea184148b2d1854d93f947aaf754c7844f70a00f04194999
+    .agents/skills/wayfinder/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/wayfinder/SKILL.md: sha256:b607096a028c2c22e51d332beca34f31ae03c51a52d2e4c6aed3a2e7561ac514
     .agents/skills/wayfinder/agents/openai.yaml: sha256:88bc81a11a6d52ac67aeaa76b8b619e387020d47c5133a4dd4927fd15c4ad073
+    .agents/skills/wizard/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/wizard/SKILL.md: sha256:bdf31d48211ea559878f95a4f344aeabf8d85897488ba564382bab0b000daac1
     .agents/skills/wizard/agents/openai.yaml: sha256:98f44d682d58e262f160dc59a8befc365e0aa65820dd0261864af26aa8e59d83
     .agents/skills/wizard/template.sh: sha256:50acbae873cab02ded55e61be817275b83fad4e7f562b2aea49719fe2920dd64
+    .agents/skills/writing-for-agents/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .agents/skills/writing-for-agents/SKILL-MECHANICS.md: sha256:c768e6307c7c10728c401c213f2c4ba71c542127eeb7ad2956aabd15a0fa0059
     .agents/skills/writing-for-agents/SKILL.md: sha256:551adca942227b44192edba88acd4e8db911f0121ce58ad16944ccf6a896a74a
     .agents/skills/writing-for-agents/agents/openai.yaml: sha256:eacb24b2a618cfb81dacb0416f4fdd75ddf3a8060f8ddb99aae1b1e301907e4b
+    .claude/skills/ask-matt/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/ask-matt/PHASE-BOUNDARIES.md: sha256:a8aa20158609ef39e2b308b6ba0660c91066838d07a867202e63a7744a88a3ed
     .claude/skills/ask-matt/SKILL.md: sha256:e2256c5fe1e7a0e674eb7eb3fb5e0c70462d09cfd6ceb3dbe0afcaecc1cdbfbe
     .claude/skills/ask-matt/agents/openai.yaml: sha256:bdffbc5a0a99ed1b6ef3253d251d755fd18162b9845972e380007f844b09b05c
+    .claude/skills/code-review/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/code-review/SKILL.md: sha256:a3f74e069e9f8fc81fd11471dd16f4002f81bd7abb84c4879a4461b5f17bba81
     .claude/skills/code-review/agents/openai.yaml: sha256:8229ca854e11dc8e6aef2131ee03f31fb1561cf905fab9ccc325180cf3331352
     .claude/skills/codebase-design/DEEPENING.md: sha256:f3dd099ce99289bd213914d8ee3e2429b78309c3957ca4583f7659551b1d53c1
     .claude/skills/codebase-design/DESIGN-IT-TWICE.md: sha256:c222ab5a82e0405672eb9062d62496139a08828e45d07fc5f18e4952c10fac1a
+    .claude/skills/codebase-design/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/codebase-design/SKILL.md: sha256:2c20617f87ec8af6a434859f381b2f061a69b530444e74eb39e78bb016a6d1e2
     .claude/skills/codebase-design/agents/openai.yaml: sha256:edebc9e4fcfe102114012575eaa9600b9b5fd08c311664f389c36e7bc717740f
+    .claude/skills/diagnosing-bugs/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/diagnosing-bugs/SKILL.md: sha256:849198df88cdb65fd0d97236604c1fca7ff2f22d2f705f9724a800d0266b118d
     .claude/skills/diagnosing-bugs/agents/openai.yaml: sha256:3e430dbe4334a87597488c060cb3dc3786bb00c9182877d6f5ec41f62490e90b
     .claude/skills/diagnosing-bugs/scripts/hitl-loop.template.sh: sha256:35103539fc36873eea36074769ad454f9379d6fc8b2dc0e26ce987fd3bfe5503
     .claude/skills/domain-modeling/ADR-FORMAT.md: sha256:76f8be226ec34c6dbc298f6cdecade75f012b30001ff13cf0ca3a620761656b4
     .claude/skills/domain-modeling/GLOSSARY-FORMAT.md: sha256:479bb4d9cae0ef5cca8fa23ffb5ed5b1b93b41490878315551ceb0c727146cb6
+    .claude/skills/domain-modeling/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/domain-modeling/SKILL.md: sha256:d0ad21ef16c6d77ef309b24916c4a0fa38f54fed61b9ec07d31e6f26ac967092
     .claude/skills/domain-modeling/agents/openai.yaml: sha256:f6bf2aa996c6e6f53fdd0708e18a0d16a56aed8322cca59fedbe3c0d2c75f06b
+    .claude/skills/grill-me/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/grill-me/SKILL.md: sha256:caaf8b8de1684f96e26b28f3c29189db5c89cce4b73e1c93d86164f66ef88637
     .claude/skills/grill-me/agents/openai.yaml: sha256:c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b
+    .claude/skills/grill-with-docs/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/grill-with-docs/SKILL.md: sha256:7de372c13488f1ee96cc11cd8907b56b6809cc93eef776eeddd37de6b6cbe3fe
     .claude/skills/grill-with-docs/agents/openai.yaml: sha256:94cd0ab161fb468a836349f5ed482ba58ce8e709a05c57ce533d739dbd35cca9
+    .claude/skills/grilling/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/grilling/SKILL.md: sha256:f0596f6b01bf15857a2f237f1243cb70e38663d6bf44f13955c83fb0263ca5bb
     .claude/skills/grilling/agents/openai.yaml: sha256:1411d7df7d99b7e621a1ff8283c8133cc2464be63d064e52d8ce169c6800ee9b
+    .claude/skills/handoff/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/handoff/SKILL.md: sha256:b6976f8159ee2d55c4810f955bbf6e16183c80ffcaff6f9627c0d7b6fa96fb05
     .claude/skills/handoff/agents/openai.yaml: sha256:5c479fd562c691851690e8b18c8501045bef0943c10743d636b2fae26add1d28
+    .claude/skills/implement-spec/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/implement-spec/SKILL.md: sha256:345e208863ad4a5404e0a323b2db3b1d974993e1e9f1c49b3044e835a75d3db0
     .claude/skills/implement-spec/agents/openai.yaml: sha256:fd41efb42c60c96320d6531be7e4bf15cbf5518cd652d57dff27ccffa46988e9
+    .claude/skills/implement/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/implement/SKILL.md: sha256:8985000d99a4634448f5c82000ef67e65aee9502355a9b90d0b4bc45207b3edb
     .claude/skills/implement/agents/openai.yaml: sha256:8970a8596ade0c28ab427f41a4ea242d6bdf6186c59ebf55e1238dbecaab79dc
     .claude/skills/improve-codebase-architecture/HTML-REPORT.md: sha256:deb066baae18bfb513f42895e3a805e3937720cb7966b4f41923055f69abc6b4
+    .claude/skills/improve-codebase-architecture/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/improve-codebase-architecture/SKILL.md: sha256:8617e4fe3fcbf5d5bcdd21999165cf72573c25b61e545779c84acdd76c8309f2
     .claude/skills/improve-codebase-architecture/agents/openai.yaml: sha256:c8cb20f68ebf0edb4e497bc11ae5fcaa196004e661cd189015b04f4109ced7f1
     .claude/skills/pr/CREDITS.md: sha256:a7a087127665d7298a72280ef6e19c41ad8404523712a788c8dc3ab414bc2497
+    .claude/skills/pr/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/pr/SKILL.md: sha256:ab63f1cf78647389edcd386c9427c5dfca27ed2836930c24773ffee834c19bcd
     .claude/skills/pr/agents/openai.yaml: sha256:2295b586624db4ef546f3fd4695492f039d941a46d8a1593a702ce3ca511b8ad
+    .claude/skills/prototype/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/prototype/LOGIC.md: sha256:f61c7d249e786a79ef289018901c348271e1798dd0b0bc5607b5c6f4d4a01ab9
     .claude/skills/prototype/SKILL.md: sha256:04a5df3294f0af9d45607555c356cb80853ae13c6e93cfa5eb7eb8f8e22aff7a
     .claude/skills/prototype/UI.md: sha256:723211e878acbc7b6ff09755263f3295cde724ba902ff0064da41eed51d45ad3
     .claude/skills/prototype/agents/openai.yaml: sha256:5af65e43ab41a350436697b81e27b7f848d36782043b73c322bb2c9fa9cc55dc
+    .claude/skills/research/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/research/SKILL.md: sha256:1f629e18ab899412683bc6a1c4efb4339999e27c2fdac328f26ee10a8c031d33
     .claude/skills/research/agents/openai.yaml: sha256:9b4c470d63221c1f68f22df70b83e2f12401b317babe0d1b7b5f24a974474d0d
+    .claude/skills/retro/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/retro/SKILL.md: sha256:627dbb53d8d985bac9c0b13013e0f343ae975edd8ab0a213f6a18c649f2ff0e1
     .claude/skills/retro/agents/openai.yaml: sha256:cb6fb9d7e6b4be5975f41f6def1dd00a1255bad5d9b02696b124c924a8b8745c
+    .claude/skills/setup-matt-pocock-skills/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/setup-matt-pocock-skills/SKILL.md: sha256:f127d9014f637ee69c6544477c81835fa675da82490e06aff6d3e6028092cacd
     .claude/skills/setup-matt-pocock-skills/agents/openai.yaml: sha256:9527de0110541c45712319025155aeab8dc7d77c6ed6e5e83271bab1851ab939
     .claude/skills/setup-matt-pocock-skills/domain.md: sha256:593a7042218689f1d24df89df14eaf0a20e19e0d0a7d479a01947ac78f0784b9
@@ -1752,37 +1877,248 @@ dependencies:
     .claude/skills/setup-matt-pocock-skills/issue-tracker-gitlab.md: sha256:f18c649797b91d0d4e6848de74087c51c7cc332747ab1e4307ac4dcec26deedd
     .claude/skills/setup-matt-pocock-skills/issue-tracker-local.md: sha256:53615e49ad8a9d0bcfc2435274bff8c8e9802b769f2565f729324390b3d67f8d
     .claude/skills/setup-matt-pocock-skills/triage-labels.md: sha256:ae512af838c78b8750471c42cd2b20fa32319553e61d84c9a23d171b40ce14aa
+    .claude/skills/tdd/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/tdd/SKILL.md: sha256:b180fc844c93498d5b159496f6b6a8c70c91fcf758119b3a1d3137d67c3c55de
     .claude/skills/tdd/agents/openai.yaml: sha256:ea6f01cf1b8c06a4b0f5b649d74b1b8ce8685e72af1b38d70d877693e092af0b
     .claude/skills/tdd/mocking.md: sha256:3ceb807fdf4a47d6a93d4d9a891e5ba6d362a6247bd08adc451feebfc17361ef
     .claude/skills/tdd/tests.md: sha256:859f9e592c188fda4fc7277dd180e4ce9c7a2e13f6efe1f6f29eccc9d28c106a
     .claude/skills/teach/LEARNING-RECORD-FORMAT.md: sha256:30873a44cb8cb5475617b166b0c9dbdc0bdb146289c6f273d9b3338ed5bacddf
+    .claude/skills/teach/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/teach/MISSION-FORMAT.md: sha256:8cacbb3c0644d3ae0ea4965564797099401a6930a23f7cf462918576587f2418
     .claude/skills/teach/RESOURCES-FORMAT.md: sha256:e9cacf34026e11a8d1c8f9de88abe5bcbf654f4ebdb25cae8c0de0d5f48f44ec
     .claude/skills/teach/SKILL.md: sha256:daddaa2b6bfad40135e2b422be1b9a6e8b240552d39177264c56ead9b3284add
     .claude/skills/teach/agents/openai.yaml: sha256:5856f3ae8aec742f1499c640aecdd5f1d6af5fa210a7c6ec794de8263a6f733f
+    .claude/skills/to-questionnaire/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/to-questionnaire/SKILL.md: sha256:b5eb929842ee0e93d867c5e906d183d350f2f2d149eaeaa86967d94d8eda1d3b
     .claude/skills/to-questionnaire/agents/openai.yaml: sha256:9e8a06c38c8842eea8d4922cb9d1ead8e3ace647bab259b943c994a1b4742bc2
+    .claude/skills/to-spec/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/to-spec/SKILL.md: sha256:43ad9cf318e5e7d3d1fa360253a37021796dc87a0c2e595ad262661a10f85088
     .claude/skills/to-spec/agents/openai.yaml: sha256:1c5b4d1e3d8e52287ef19cc2742fdbbfae1914ac75d33af3e4c8174f08cc55bb
+    .claude/skills/to-tickets/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/to-tickets/SKILL.md: sha256:d952e2e773ace0bf72e06356d37e375f06e7e89c6071668699b3f6dffb3543c1
     .claude/skills/to-tickets/agents/openai.yaml: sha256:21bc6215fffcd7614e9f772bb1760e87cc5fc7dcc707e7d282bc9414267a6090
     .claude/skills/triage/AGENT-BRIEF.md: sha256:7f5f87fed3033df1b06e083c480f3e847b1fbb0647746b8a4c6a50f9f26ef44f
+    .claude/skills/triage/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/triage/OUT-OF-SCOPE.md: sha256:1fbf9b432130c6380aa65813b55553cfda150309b27c595e183f8e335b8a190d
     .claude/skills/triage/SKILL.md: sha256:917b0baf74be583e74f110857ed45df2766617f75c00baf61fd136d7af515edf
     .claude/skills/triage/agents/openai.yaml: sha256:2e683717720cf456d165d0bb1a68bb600d0b6a8ccb61841c172e50d26f95351c
+    .claude/skills/wait-what/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/wait-what/SKILL.md: sha256:d961bb37defd975c539427edb8f450cdbccdcdd552e213c1ece46676a7970905
     .claude/skills/wait-what/agents/openai.yaml: sha256:b41faadf741d51e4ea184148b2d1854d93f947aaf754c7844f70a00f04194999
+    .claude/skills/wayfinder/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/wayfinder/SKILL.md: sha256:b607096a028c2c22e51d332beca34f31ae03c51a52d2e4c6aed3a2e7561ac514
     .claude/skills/wayfinder/agents/openai.yaml: sha256:88bc81a11a6d52ac67aeaa76b8b619e387020d47c5133a4dd4927fd15c4ad073
+    .claude/skills/wizard/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/wizard/SKILL.md: sha256:bdf31d48211ea559878f95a4f344aeabf8d85897488ba564382bab0b000daac1
     .claude/skills/wizard/agents/openai.yaml: sha256:98f44d682d58e262f160dc59a8befc365e0aa65820dd0261864af26aa8e59d83
     .claude/skills/wizard/template.sh: sha256:50acbae873cab02ded55e61be817275b83fad4e7f562b2aea49719fe2920dd64
+    .claude/skills/writing-for-agents/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
     .claude/skills/writing-for-agents/SKILL-MECHANICS.md: sha256:c768e6307c7c10728c401c213f2c4ba71c542127eeb7ad2956aabd15a0fa0059
     .claude/skills/writing-for-agents/SKILL.md: sha256:551adca942227b44192edba88acd4e8db911f0121ce58ad16944ccf6a896a74a
     .claude/skills/writing-for-agents/agents/openai.yaml: sha256:eacb24b2a618cfb81dacb0416f4fdd75ddf3a8060f8ddb99aae1b1e301907e4b
-  content_hash: sha256:be3e63f710088c2095e46b6f269a663a49261992a5437030e74797661a808c52
+  content_hash: sha256:3cbee261b46e86642023fcda0530cd26a51b138da1f771c9a7bfb09ee8ea299b
+  skill_subset:
+  - '*'
   declared_license: MIT
+  carried_licenses:
+  - path: .apm/skills/ask-matt/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/code-review/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/codebase-design/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/diagnosing-bugs/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/domain-modeling/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/grill-me/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/grill-with-docs/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/grilling/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/handoff/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/implement-spec/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/implement/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/improve-codebase-architecture/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/pr/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/prototype/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/research/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/retro/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/setup-matt-pocock-skills/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/tdd/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/teach/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/to-questionnaire/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/to-spec/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/to-tickets/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/triage/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/wait-what/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/wayfinder/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/wizard/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: .apm/skills/writing-for-agents/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/ask-matt/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/code-review/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/codebase-design/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/diagnosing-bugs/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/domain-modeling/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/grill-with-docs/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/implement-spec/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/implement/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/improve-codebase-architecture/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/pr/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/prototype/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/research/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/retro/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/setup-matt-pocock-skills/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/tdd/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/to-spec/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/to-tickets/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/triage/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/wayfinder/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/engineering/wizard/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/in-progress/claude-handoff/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/in-progress/ea/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/in-progress/loop-me/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/in-progress/perfect-docs/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/in-progress/setup-ts-deep-modules/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/in-progress/software-factory/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/in-progress/writing-beats/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/in-progress/writing-fragments/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/in-progress/writing-shape/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/misc/git-guardrails-claude-code/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/misc/migrate-to-shoehorn/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/misc/scaffold-exercises/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/productivity/grill-me/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/productivity/grilling/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/productivity/handoff/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/productivity/teach/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/productivity/to-questionnaire/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/productivity/wait-what/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+  - path: skills/productivity/writing-for-agents/LICENSE
+    source: LICENSE
+    hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - repo_url: mizchi/skills
   name: empirical-prompt-tuning
   host: github.com
@@ -1807,7 +2143,7 @@ dependencies:
     .claude/skills/empirical-prompt-tuning/README.md: sha256:0381b09cb59997829e8d2241585c2f9056c4cd9b0adc12bc09572d949d266bcd
     .claude/skills/empirical-prompt-tuning/SKILL-ja.md: sha256:d61f3d60f5e5e64d8112bbec609fc4552619fdeee9bb685d5a2786910c0e2a2e
     .claude/skills/empirical-prompt-tuning/SKILL.md: sha256:f8d50b699e5c3029152c362a2936cdedb6167c2d69bdfb68a77d959ce4d78fe2
-  content_hash: sha256:ad421dff3b18ff49d4f3558d2cef4839ea3ebe77b0d26a1b78d9727bc4005ac4
+  content_hash: sha256:99e533fa41a7c1e65552a1e66226fccd9e47f029858e6aa604933090fbd7eb3e
 - repo_url: musoukun/skills
   name: animated-arch-diagram
   host: github.com
@@ -1868,7 +2204,7 @@ dependencies:
     .claude/skills/animated-arch-diagram/assets/template/tools/render.mjs: sha256:07726377b63575eb200890fed056b5bfb3183f54bb1d6da7b62b7084b447e2f1
     .claude/skills/animated-arch-diagram/references/carry-spec.md: sha256:4881e7c3687f7a71cc85392a3018a8cc86b53374d52dffb04c720281e96d6e5c
     .claude/skills/animated-arch-diagram/references/spec.md: sha256:1988ef3fec9579f367bbb41c02472c6dc61c833f6b3bb006ff65ec9fe0fac16f
-  content_hash: sha256:b6bb1210f0378ca8d522ca65c8e917091360be4cf5b7cbf029e4065503996487
+  content_hash: sha256:dcce98de268fce22ae4cf3f2a0bfad5fe71a9297e2bc409ddb2322f144a9b314
 - repo_url: pbakaus/impeccable
   name: impeccable
   host: github.com
@@ -1880,6 +2216,7 @@ dependencies:
   package_type: claude_skill
   deployed_files:
   - .agents/skills/impeccable
+  - .agents/skills/impeccable/LICENSE
   - .agents/skills/impeccable/SKILL.md
   - .agents/skills/impeccable/agents/impeccable_asset_producer.toml
   - .agents/skills/impeccable/agents/impeccable_documenter.toml
@@ -1950,6 +2287,7 @@ dependencies:
   - .agents/skills/impeccable/scripts/live-browser.js
   - .agents/skills/impeccable/scripts/modern-screenshot.umd.js
   - .claude/skills/impeccable
+  - .claude/skills/impeccable/LICENSE
   - .claude/skills/impeccable/SKILL.md
   - .claude/skills/impeccable/agents/impeccable_asset_producer.toml
   - .claude/skills/impeccable/agents/impeccable_documenter.toml
@@ -2020,6 +2358,7 @@ dependencies:
   - .claude/skills/impeccable/scripts/live-browser.js
   - .claude/skills/impeccable/scripts/modern-screenshot.umd.js
   deployed_file_hashes:
+    .agents/skills/impeccable/LICENSE: sha256:02bb8c3b4e70190e3986c0404ad2fd8d639b4f534252d82379cc1b502b6d1812
     .agents/skills/impeccable/SKILL.md: sha256:7c9415f027291f028ad4fe4a6694698849314138457c7cb5e346f462f4fc7c2d
     .agents/skills/impeccable/agents/impeccable_asset_producer.toml: sha256:4dbdb0cfdc2466961da6b22d200f3ec7bf8bb47c27448a2e6e3c03cdbf589831
     .agents/skills/impeccable/agents/impeccable_documenter.toml: sha256:4df1e09feae14414edb13c7c49b19b11861dbacba16426e93a828f700dfbada5
@@ -2089,6 +2428,7 @@ dependencies:
     .agents/skills/impeccable/scripts/live-browser-session.js: sha256:e042339a54d4521fc47555b602013ed5b51410ec9d7d8878d99a526f5f237f68
     .agents/skills/impeccable/scripts/live-browser.js: sha256:a106fe7b4bb4e24667f9a7d1eabd78b54bf3ce90c9932be93f38078236bb0959
     .agents/skills/impeccable/scripts/modern-screenshot.umd.js: sha256:bb36665889124a0b6e15f16045265737449c3bdcf2712cdb08af3cfa01563e2b
+    .claude/skills/impeccable/LICENSE: sha256:02bb8c3b4e70190e3986c0404ad2fd8d639b4f534252d82379cc1b502b6d1812
     .claude/skills/impeccable/SKILL.md: sha256:7c9415f027291f028ad4fe4a6694698849314138457c7cb5e346f462f4fc7c2d
     .claude/skills/impeccable/agents/impeccable_asset_producer.toml: sha256:4dbdb0cfdc2466961da6b22d200f3ec7bf8bb47c27448a2e6e3c03cdbf589831
     .claude/skills/impeccable/agents/impeccable_documenter.toml: sha256:4df1e09feae14414edb13c7c49b19b11861dbacba16426e93a828f700dfbada5
@@ -2158,7 +2498,11 @@ dependencies:
     .claude/skills/impeccable/scripts/live-browser-session.js: sha256:e042339a54d4521fc47555b602013ed5b51410ec9d7d8878d99a526f5f237f68
     .claude/skills/impeccable/scripts/live-browser.js: sha256:a106fe7b4bb4e24667f9a7d1eabd78b54bf3ce90c9932be93f38078236bb0959
     .claude/skills/impeccable/scripts/modern-screenshot.umd.js: sha256:bb36665889124a0b6e15f16045265737449c3bdcf2712cdb08af3cfa01563e2b
-  content_hash: sha256:36c8dfaf6b061661b51f6cd4bc692156ba83e2261e672342aa6e19960c407b2a
+  content_hash: sha256:8ec5852cecd8259f904fd91a22e61345b0b13bfbf2909d7d49cfc82c51a23b77
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:02bb8c3b4e70190e3986c0404ad2fd8d639b4f534252d82379cc1b502b6d1812
 - repo_url: remotion-dev/skills
   name: remotion-best-practices
   host: github.com
@@ -2690,7 +3034,7 @@ dependencies:
     .claude/skills/remotion-best-practices/remotion-upgrade/REFERENCE.md: sha256:031a724089f917a786e1cf377cb2da08c9085a31e55f25c329b8539ae11cb975
     .claude/skills/remotion-best-practices/remotion-upgrade/agents/openai.yaml: sha256:3f3bc995d3531cfb5a714fd8f951954e118909b749217cc8418a235326d003cb
     .claude/skills/remotion-best-practices/remotion-upgrade/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-  content_hash: sha256:dd35d740e27953a419d70a931f6c8f5f33828d9551fde4c7bee27d08497d7969
+  content_hash: sha256:0fcc2125ff486093f80a5de42896348d88fa69b177b8082ca306b100910dc96c
 - repo_url: shadcn-ui/ui
   name: shadcn
   host: github.com
@@ -2701,6 +3045,7 @@ dependencies:
   package_type: claude_skill
   deployed_files:
   - .agents/skills/shadcn
+  - .agents/skills/shadcn/LICENSE.md
   - .agents/skills/shadcn/SKILL.md
   - .agents/skills/shadcn/agents/openai.yml
   - .agents/skills/shadcn/assets/shadcn-small.png
@@ -2724,6 +3069,7 @@ dependencies:
   - .agents/skills/shadcn/rules/ui-sdk.md
   - .agents/skills/shadcn/scripts/showcase-coverage.mjs
   - .claude/skills/shadcn
+  - .claude/skills/shadcn/LICENSE.md
   - .claude/skills/shadcn/SKILL.md
   - .claude/skills/shadcn/agents/openai.yml
   - .claude/skills/shadcn/assets/shadcn-small.png
@@ -2747,6 +3093,7 @@ dependencies:
   - .claude/skills/shadcn/rules/ui-sdk.md
   - .claude/skills/shadcn/scripts/showcase-coverage.mjs
   deployed_file_hashes:
+    .agents/skills/shadcn/LICENSE.md: sha256:1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f
     .agents/skills/shadcn/SKILL.md: sha256:d14f1e8deb946bce9f139aaca6554b63eb245faa71f86b2072c189ba35ab3944
     .agents/skills/shadcn/agents/openai.yml: sha256:35db91b1eef58b2abe01da9b88577de5a44e233b740cd93d692ddeeadd2afe4d
     .agents/skills/shadcn/assets/shadcn-small.png: sha256:0ecc62d682727f68fc4937eed19960c706714fa084d44f63028d611ae02bf3d7
@@ -2769,6 +3116,7 @@ dependencies:
     .agents/skills/shadcn/rules/styling.md: sha256:f88fbd72dff862805b786dc7d7e4c74c83030fc278c5b97c993e4e665001798c
     .agents/skills/shadcn/rules/ui-sdk.md: sha256:acc2bf0736365ae8fed880d1113efbd99ee40c0992124054405f3e29b17f51df
     .agents/skills/shadcn/scripts/showcase-coverage.mjs: sha256:fb593e0806414d23b51354a46881f0b2873afc226bda0926a22f83cbd60af2fa
+    .claude/skills/shadcn/LICENSE.md: sha256:1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f
     .claude/skills/shadcn/SKILL.md: sha256:d14f1e8deb946bce9f139aaca6554b63eb245faa71f86b2072c189ba35ab3944
     .claude/skills/shadcn/agents/openai.yml: sha256:35db91b1eef58b2abe01da9b88577de5a44e233b740cd93d692ddeeadd2afe4d
     .claude/skills/shadcn/assets/shadcn-small.png: sha256:0ecc62d682727f68fc4937eed19960c706714fa084d44f63028d611ae02bf3d7
@@ -2791,7 +3139,11 @@ dependencies:
     .claude/skills/shadcn/rules/styling.md: sha256:f88fbd72dff862805b786dc7d7e4c74c83030fc278c5b97c993e4e665001798c
     .claude/skills/shadcn/rules/ui-sdk.md: sha256:acc2bf0736365ae8fed880d1113efbd99ee40c0992124054405f3e29b17f51df
     .claude/skills/shadcn/scripts/showcase-coverage.mjs: sha256:fb593e0806414d23b51354a46881f0b2873afc226bda0926a22f83cbd60af2fa
-  content_hash: sha256:7443a15b89a833081ad6cbd8e2e694a8e264f6a9e2d2403b64da83dc7a522e30
+  content_hash: sha256:3eb454d58a381f67e11901ad2aa73b73db74bf7ba7e8f4e8f5af7183202a5ddd
+  carried_licenses:
+  - path: LICENSE.md
+    source: LICENSE.md
+    hash: sha256:1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f
 - repo_url: supabase/agent-skills
   name: supabase-postgres-best-practices
   host: github.com
@@ -2803,6 +3155,7 @@ dependencies:
   deployed_files:
   - .agents/skills/supabase-postgres-best-practices
   - .agents/skills/supabase-postgres-best-practices/CHANGELOG.md
+  - .agents/skills/supabase-postgres-best-practices/LICENSE
   - .agents/skills/supabase-postgres-best-practices/SKILL.md
   - .agents/skills/supabase-postgres-best-practices/references/_contributing.md
   - .agents/skills/supabase-postgres-best-practices/references/_sections.md
@@ -2840,6 +3193,7 @@ dependencies:
   - .agents/skills/supabase-postgres-best-practices/references/security-rls-performance.md
   - .claude/skills/supabase-postgres-best-practices
   - .claude/skills/supabase-postgres-best-practices/CHANGELOG.md
+  - .claude/skills/supabase-postgres-best-practices/LICENSE
   - .claude/skills/supabase-postgres-best-practices/SKILL.md
   - .claude/skills/supabase-postgres-best-practices/references/_contributing.md
   - .claude/skills/supabase-postgres-best-practices/references/_sections.md
@@ -2877,6 +3231,7 @@ dependencies:
   - .claude/skills/supabase-postgres-best-practices/references/security-rls-performance.md
   deployed_file_hashes:
     .agents/skills/supabase-postgres-best-practices/CHANGELOG.md: sha256:751ad110037c85d400018c9894716a04fa46357ff55c22b1169b280752e19e88
+    .agents/skills/supabase-postgres-best-practices/LICENSE: sha256:b65e575eb4f04a13c187d64e958321298e2ab84d67aa8428819f362056ba292c
     .agents/skills/supabase-postgres-best-practices/SKILL.md: sha256:ad65e776f45e761bafc609d3f506c77c1032225aa65e0c4c02f241b8071e5855
     .agents/skills/supabase-postgres-best-practices/references/_contributing.md: sha256:191e039e7d94764e6073410b513b559f9a594e0fdf0252a30c2a2986df2ab3bc
     .agents/skills/supabase-postgres-best-practices/references/_sections.md: sha256:c9e992612b422c7122de0b7542ebc2450db283edaab08cfe86c6d657fcccccd5
@@ -2913,6 +3268,7 @@ dependencies:
     .agents/skills/supabase-postgres-best-practices/references/security-rls-basics.md: sha256:e04dd1a3a382aafdaaa73fe9f7976352acdde6e90c2a2470d281b94d4f44b096
     .agents/skills/supabase-postgres-best-practices/references/security-rls-performance.md: sha256:2e1faeca7d5746e246b1c78f9492fe2a9cfa41c4d7fa1e23c402d58fa18ea014
     .claude/skills/supabase-postgres-best-practices/CHANGELOG.md: sha256:751ad110037c85d400018c9894716a04fa46357ff55c22b1169b280752e19e88
+    .claude/skills/supabase-postgres-best-practices/LICENSE: sha256:b65e575eb4f04a13c187d64e958321298e2ab84d67aa8428819f362056ba292c
     .claude/skills/supabase-postgres-best-practices/SKILL.md: sha256:ad65e776f45e761bafc609d3f506c77c1032225aa65e0c4c02f241b8071e5855
     .claude/skills/supabase-postgres-best-practices/references/_contributing.md: sha256:191e039e7d94764e6073410b513b559f9a594e0fdf0252a30c2a2986df2ab3bc
     .claude/skills/supabase-postgres-best-practices/references/_sections.md: sha256:c9e992612b422c7122de0b7542ebc2450db283edaab08cfe86c6d657fcccccd5
@@ -2948,7 +3304,11 @@ dependencies:
     .claude/skills/supabase-postgres-best-practices/references/security-privileges.md: sha256:095909274a4fb43df785d7144cf674eeb40284d2d45628f14af4108737b93663
     .claude/skills/supabase-postgres-best-practices/references/security-rls-basics.md: sha256:e04dd1a3a382aafdaaa73fe9f7976352acdde6e90c2a2470d281b94d4f44b096
     .claude/skills/supabase-postgres-best-practices/references/security-rls-performance.md: sha256:2e1faeca7d5746e246b1c78f9492fe2a9cfa41c4d7fa1e23c402d58fa18ea014
-  content_hash: sha256:5766a8e9524c3c2a81041409be237c3baf515aa04a135871a21dd351682d173f
+  content_hash: sha256:d91704aad316b865a244ff5f1c98d5cec9756eb53d80e2b6c71d8470575224a3
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:b65e575eb4f04a13c187d64e958321298e2ab84d67aa8428819f362056ba292c
 - repo_url: tt-a1i/archify
   name: archify
   host: github.com
@@ -5828,7 +6188,7 @@ dependencies:
     .claude/skills/archify/story/vendor/entities-LICENSE.txt: sha256:cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164
     .claude/skills/archify/story/vendor/html-parser.mjs: sha256:5f0c7878f0813d5100776844e662ebc5d9ab704210848f8d7ee2f7c8d638145f
     .claude/skills/archify/story/vendor/parse5-LICENSE.txt: sha256:8c535800331e1e4439835555b3f9edc7fe9dee2fab0d8bbbd5a982e8b8343d4d
-  content_hash: sha256:f6cbcb392d0f7d5b0ee0e009c39f263bae0bf713aa1ffc2437786707fa8130b8
+  content_hash: sha256:b170ee8a900978343ad68f5f82f1d6a154160e4906cbbc149cf56ac5877b0378
 - repo_url: tt-a1i/archify
   name: archify-pr
   host: github.com
@@ -5854,76 +6214,28 @@ dependencies:
     .claude/skills/archify-pr/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     .claude/skills/archify-pr/SKILL.md: sha256:b92809d462e06a3daa0ddb23aef431032ddd5597d150276b542a20ff0cd58335
     .claude/skills/archify-pr/references/pr-workflow.md: sha256:1f32612fb9cc6fea0cfc23eb2193703c78e4de3f1b7c7849b0d6f3c4ce14f55d
-  content_hash: sha256:1e8113789a3253473a1a49dcddc4b73c52e7b172effbd3096b466a63b7deb95d
+  content_hash: sha256:d0b94b7091aaea36e29ef0f7f53a24e8033f3c4f0e9ce5a60b3bb5490fe1ad0e
 - repo_url: vercel-labs/agent-skills
-  name: vercel-composition-patterns
+  name: web-design-guidelines
   host: github.com
   resolved_commit: 18e8440f8e9eebe072fe1617bf19af957e942a97
   version: unknown
-  virtual_path: skills/composition-patterns
+  virtual_path: skills/web-design-guidelines
   is_virtual: true
   package_type: claude_skill
   deployed_files:
-  - .agents/skills/composition-patterns
-  - .agents/skills/composition-patterns/README.md
-  - .agents/skills/composition-patterns/REFERENCE.md
-  - .agents/skills/composition-patterns/SKILL.md
-  - .agents/skills/composition-patterns/metadata.json
-  - .agents/skills/composition-patterns/rules/_sections.md
-  - .agents/skills/composition-patterns/rules/_template.md
-  - .agents/skills/composition-patterns/rules/architecture-avoid-boolean-props.md
-  - .agents/skills/composition-patterns/rules/architecture-compound-components.md
-  - .agents/skills/composition-patterns/rules/patterns-children-over-render-props.md
-  - .agents/skills/composition-patterns/rules/patterns-explicit-variants.md
-  - .agents/skills/composition-patterns/rules/react19-no-forwardref.md
-  - .agents/skills/composition-patterns/rules/state-context-interface.md
-  - .agents/skills/composition-patterns/rules/state-decouple-implementation.md
-  - .agents/skills/composition-patterns/rules/state-lift-state.md
-  - .claude/skills/composition-patterns
-  - .claude/skills/composition-patterns/README.md
-  - .claude/skills/composition-patterns/REFERENCE.md
-  - .claude/skills/composition-patterns/SKILL.md
-  - .claude/skills/composition-patterns/metadata.json
-  - .claude/skills/composition-patterns/rules/_sections.md
-  - .claude/skills/composition-patterns/rules/_template.md
-  - .claude/skills/composition-patterns/rules/architecture-avoid-boolean-props.md
-  - .claude/skills/composition-patterns/rules/architecture-compound-components.md
-  - .claude/skills/composition-patterns/rules/patterns-children-over-render-props.md
-  - .claude/skills/composition-patterns/rules/patterns-explicit-variants.md
-  - .claude/skills/composition-patterns/rules/react19-no-forwardref.md
-  - .claude/skills/composition-patterns/rules/state-context-interface.md
-  - .claude/skills/composition-patterns/rules/state-decouple-implementation.md
-  - .claude/skills/composition-patterns/rules/state-lift-state.md
+  - .agents/skills/web-design-guidelines
+  - .agents/skills/web-design-guidelines/SKILL.md
+  - .agents/skills/web-design-guidelines/references/command.md
+  - .claude/skills/web-design-guidelines
+  - .claude/skills/web-design-guidelines/SKILL.md
+  - .claude/skills/web-design-guidelines/references/command.md
   deployed_file_hashes:
-    .agents/skills/composition-patterns/README.md: sha256:d00dda237bae3180d6c92c8f98c50ed5b2b36e0ff7fadcafe1f1724a0ab07f59
-    .agents/skills/composition-patterns/REFERENCE.md: sha256:89e3ddd58fcf99a53a50e25dfd21b8cde1be5f10b7df6bacd3dfa6796932f516
-    .agents/skills/composition-patterns/SKILL.md: sha256:bb3fd3c7778f65e40abcdb4eebac909ea563e72ad30dd7fa28e655c45d64113b
-    .agents/skills/composition-patterns/metadata.json: sha256:49262ed5cb4186f31ee980cf8d990be0170c51efed4908d0464a1cff9905bd05
-    .agents/skills/composition-patterns/rules/_sections.md: sha256:a174213b87e6911e2b766995a2cbaf8d1534057076e82fb79fe3f0ecb38047df
-    .agents/skills/composition-patterns/rules/_template.md: sha256:587f7d16b0660eb61fee4a4d3d7df2b3077d6835de170602c7d6e60bee559131
-    .agents/skills/composition-patterns/rules/architecture-avoid-boolean-props.md: sha256:007555ebb020f4d552582a2c4db194db71a1fd33094012e5187bcfa4f8c392d5
-    .agents/skills/composition-patterns/rules/architecture-compound-components.md: sha256:f246af13dc269b521cf20eb8ad99a0cb645beac381c8c9b117262c34612c8457
-    .agents/skills/composition-patterns/rules/patterns-children-over-render-props.md: sha256:7c45a0d21b3c4126a32cba916ee31adeae195386ad1dbbe6634aedb7457aa0ad
-    .agents/skills/composition-patterns/rules/patterns-explicit-variants.md: sha256:8c19e596e61807549d01ce8c6954c6358199f97a8511c0c02c625ec0efda8c0e
-    .agents/skills/composition-patterns/rules/react19-no-forwardref.md: sha256:881830adb7534c4b2d70db426556646ad9837f5478f744f35641f635ada22227
-    .agents/skills/composition-patterns/rules/state-context-interface.md: sha256:09e73afbf9285fa416679cc864a287b9e8b821d0969272ab784295386d8c9bc3
-    .agents/skills/composition-patterns/rules/state-decouple-implementation.md: sha256:76a8c1eb29a70d8996ab3f71260345af2f7bc89deab815a421d6c87c6591a9c3
-    .agents/skills/composition-patterns/rules/state-lift-state.md: sha256:74c54038a6c554c748fe31cec673b80861b5d920b7553cf78cdf10d18b4b759b
-    .claude/skills/composition-patterns/README.md: sha256:d00dda237bae3180d6c92c8f98c50ed5b2b36e0ff7fadcafe1f1724a0ab07f59
-    .claude/skills/composition-patterns/REFERENCE.md: sha256:89e3ddd58fcf99a53a50e25dfd21b8cde1be5f10b7df6bacd3dfa6796932f516
-    .claude/skills/composition-patterns/SKILL.md: sha256:bb3fd3c7778f65e40abcdb4eebac909ea563e72ad30dd7fa28e655c45d64113b
-    .claude/skills/composition-patterns/metadata.json: sha256:49262ed5cb4186f31ee980cf8d990be0170c51efed4908d0464a1cff9905bd05
-    .claude/skills/composition-patterns/rules/_sections.md: sha256:a174213b87e6911e2b766995a2cbaf8d1534057076e82fb79fe3f0ecb38047df
-    .claude/skills/composition-patterns/rules/_template.md: sha256:587f7d16b0660eb61fee4a4d3d7df2b3077d6835de170602c7d6e60bee559131
-    .claude/skills/composition-patterns/rules/architecture-avoid-boolean-props.md: sha256:007555ebb020f4d552582a2c4db194db71a1fd33094012e5187bcfa4f8c392d5
-    .claude/skills/composition-patterns/rules/architecture-compound-components.md: sha256:f246af13dc269b521cf20eb8ad99a0cb645beac381c8c9b117262c34612c8457
-    .claude/skills/composition-patterns/rules/patterns-children-over-render-props.md: sha256:7c45a0d21b3c4126a32cba916ee31adeae195386ad1dbbe6634aedb7457aa0ad
-    .claude/skills/composition-patterns/rules/patterns-explicit-variants.md: sha256:8c19e596e61807549d01ce8c6954c6358199f97a8511c0c02c625ec0efda8c0e
-    .claude/skills/composition-patterns/rules/react19-no-forwardref.md: sha256:881830adb7534c4b2d70db426556646ad9837f5478f744f35641f635ada22227
-    .claude/skills/composition-patterns/rules/state-context-interface.md: sha256:09e73afbf9285fa416679cc864a287b9e8b821d0969272ab784295386d8c9bc3
-    .claude/skills/composition-patterns/rules/state-decouple-implementation.md: sha256:76a8c1eb29a70d8996ab3f71260345af2f7bc89deab815a421d6c87c6591a9c3
-    .claude/skills/composition-patterns/rules/state-lift-state.md: sha256:74c54038a6c554c748fe31cec673b80861b5d920b7553cf78cdf10d18b4b759b
-  content_hash: sha256:3b20884698945e0c59fbfdd6668f27602a66af2d3893d6504d660b27c94952b6
+    .agents/skills/web-design-guidelines/SKILL.md: sha256:360b1240acfffa95e76373db9f837a1f28aba8f6d4c361e3d588be0eaefaa070
+    .agents/skills/web-design-guidelines/references/command.md: sha256:d246b026f4f29b5823a9cc857f9edf3d2507002e055e32040cadeaf3b38e0234
+    .claude/skills/web-design-guidelines/SKILL.md: sha256:360b1240acfffa95e76373db9f837a1f28aba8f6d4c361e3d588be0eaefaa070
+    .claude/skills/web-design-guidelines/references/command.md: sha256:d246b026f4f29b5823a9cc857f9edf3d2507002e055e32040cadeaf3b38e0234
+  content_hash: sha256:31367f892daf8ff0601d34f5aa31c01b01a16a364591775e33d4c3342d30b999
 - repo_url: vercel-labs/agent-skills
   name: vercel-react-best-practices
   host: github.com
@@ -6240,7 +6552,76 @@ dependencies:
     .claude/skills/react-best-practices/rules/server-parallel-fetching.md: sha256:569a2e9fc04f9606686cd75c5894ef8781b502786a7fffe241396846c7733472
     .claude/skills/react-best-practices/rules/server-parallel-nested-fetching.md: sha256:ad5d9656984d4a959997a2367bf59cc6632297b4634a1dd13a087939d83f30b3
     .claude/skills/react-best-practices/rules/server-serialization.md: sha256:f4c7d68b29c82381baad059c4a7f09e868e71ec9c3115a26ad3ae7d24c0dfe1f
-  content_hash: sha256:4af3e95aa753e82f4415a716ca2c1cf920d38f788df4f0d9c01e62bf01dbc104
+  content_hash: sha256:f1483bb162655d230068500396ae564963ac2d78173cfed5b00dcd8141581fa2
+- repo_url: vercel-labs/agent-skills
+  name: vercel-composition-patterns
+  host: github.com
+  resolved_commit: 18e8440f8e9eebe072fe1617bf19af957e942a97
+  version: unknown
+  virtual_path: skills/composition-patterns
+  is_virtual: true
+  package_type: claude_skill
+  deployed_files:
+  - .agents/skills/composition-patterns
+  - .agents/skills/composition-patterns/README.md
+  - .agents/skills/composition-patterns/REFERENCE.md
+  - .agents/skills/composition-patterns/SKILL.md
+  - .agents/skills/composition-patterns/metadata.json
+  - .agents/skills/composition-patterns/rules/_sections.md
+  - .agents/skills/composition-patterns/rules/_template.md
+  - .agents/skills/composition-patterns/rules/architecture-avoid-boolean-props.md
+  - .agents/skills/composition-patterns/rules/architecture-compound-components.md
+  - .agents/skills/composition-patterns/rules/patterns-children-over-render-props.md
+  - .agents/skills/composition-patterns/rules/patterns-explicit-variants.md
+  - .agents/skills/composition-patterns/rules/react19-no-forwardref.md
+  - .agents/skills/composition-patterns/rules/state-context-interface.md
+  - .agents/skills/composition-patterns/rules/state-decouple-implementation.md
+  - .agents/skills/composition-patterns/rules/state-lift-state.md
+  - .claude/skills/composition-patterns
+  - .claude/skills/composition-patterns/README.md
+  - .claude/skills/composition-patterns/REFERENCE.md
+  - .claude/skills/composition-patterns/SKILL.md
+  - .claude/skills/composition-patterns/metadata.json
+  - .claude/skills/composition-patterns/rules/_sections.md
+  - .claude/skills/composition-patterns/rules/_template.md
+  - .claude/skills/composition-patterns/rules/architecture-avoid-boolean-props.md
+  - .claude/skills/composition-patterns/rules/architecture-compound-components.md
+  - .claude/skills/composition-patterns/rules/patterns-children-over-render-props.md
+  - .claude/skills/composition-patterns/rules/patterns-explicit-variants.md
+  - .claude/skills/composition-patterns/rules/react19-no-forwardref.md
+  - .claude/skills/composition-patterns/rules/state-context-interface.md
+  - .claude/skills/composition-patterns/rules/state-decouple-implementation.md
+  - .claude/skills/composition-patterns/rules/state-lift-state.md
+  deployed_file_hashes:
+    .agents/skills/composition-patterns/README.md: sha256:d00dda237bae3180d6c92c8f98c50ed5b2b36e0ff7fadcafe1f1724a0ab07f59
+    .agents/skills/composition-patterns/REFERENCE.md: sha256:89e3ddd58fcf99a53a50e25dfd21b8cde1be5f10b7df6bacd3dfa6796932f516
+    .agents/skills/composition-patterns/SKILL.md: sha256:bb3fd3c7778f65e40abcdb4eebac909ea563e72ad30dd7fa28e655c45d64113b
+    .agents/skills/composition-patterns/metadata.json: sha256:49262ed5cb4186f31ee980cf8d990be0170c51efed4908d0464a1cff9905bd05
+    .agents/skills/composition-patterns/rules/_sections.md: sha256:a174213b87e6911e2b766995a2cbaf8d1534057076e82fb79fe3f0ecb38047df
+    .agents/skills/composition-patterns/rules/_template.md: sha256:587f7d16b0660eb61fee4a4d3d7df2b3077d6835de170602c7d6e60bee559131
+    .agents/skills/composition-patterns/rules/architecture-avoid-boolean-props.md: sha256:007555ebb020f4d552582a2c4db194db71a1fd33094012e5187bcfa4f8c392d5
+    .agents/skills/composition-patterns/rules/architecture-compound-components.md: sha256:f246af13dc269b521cf20eb8ad99a0cb645beac381c8c9b117262c34612c8457
+    .agents/skills/composition-patterns/rules/patterns-children-over-render-props.md: sha256:7c45a0d21b3c4126a32cba916ee31adeae195386ad1dbbe6634aedb7457aa0ad
+    .agents/skills/composition-patterns/rules/patterns-explicit-variants.md: sha256:8c19e596e61807549d01ce8c6954c6358199f97a8511c0c02c625ec0efda8c0e
+    .agents/skills/composition-patterns/rules/react19-no-forwardref.md: sha256:881830adb7534c4b2d70db426556646ad9837f5478f744f35641f635ada22227
+    .agents/skills/composition-patterns/rules/state-context-interface.md: sha256:09e73afbf9285fa416679cc864a287b9e8b821d0969272ab784295386d8c9bc3
+    .agents/skills/composition-patterns/rules/state-decouple-implementation.md: sha256:76a8c1eb29a70d8996ab3f71260345af2f7bc89deab815a421d6c87c6591a9c3
+    .agents/skills/composition-patterns/rules/state-lift-state.md: sha256:74c54038a6c554c748fe31cec673b80861b5d920b7553cf78cdf10d18b4b759b
+    .claude/skills/composition-patterns/README.md: sha256:d00dda237bae3180d6c92c8f98c50ed5b2b36e0ff7fadcafe1f1724a0ab07f59
+    .claude/skills/composition-patterns/REFERENCE.md: sha256:89e3ddd58fcf99a53a50e25dfd21b8cde1be5f10b7df6bacd3dfa6796932f516
+    .claude/skills/composition-patterns/SKILL.md: sha256:bb3fd3c7778f65e40abcdb4eebac909ea563e72ad30dd7fa28e655c45d64113b
+    .claude/skills/composition-patterns/metadata.json: sha256:49262ed5cb4186f31ee980cf8d990be0170c51efed4908d0464a1cff9905bd05
+    .claude/skills/composition-patterns/rules/_sections.md: sha256:a174213b87e6911e2b766995a2cbaf8d1534057076e82fb79fe3f0ecb38047df
+    .claude/skills/composition-patterns/rules/_template.md: sha256:587f7d16b0660eb61fee4a4d3d7df2b3077d6835de170602c7d6e60bee559131
+    .claude/skills/composition-patterns/rules/architecture-avoid-boolean-props.md: sha256:007555ebb020f4d552582a2c4db194db71a1fd33094012e5187bcfa4f8c392d5
+    .claude/skills/composition-patterns/rules/architecture-compound-components.md: sha256:f246af13dc269b521cf20eb8ad99a0cb645beac381c8c9b117262c34612c8457
+    .claude/skills/composition-patterns/rules/patterns-children-over-render-props.md: sha256:7c45a0d21b3c4126a32cba916ee31adeae195386ad1dbbe6634aedb7457aa0ad
+    .claude/skills/composition-patterns/rules/patterns-explicit-variants.md: sha256:8c19e596e61807549d01ce8c6954c6358199f97a8511c0c02c625ec0efda8c0e
+    .claude/skills/composition-patterns/rules/react19-no-forwardref.md: sha256:881830adb7534c4b2d70db426556646ad9837f5478f744f35641f635ada22227
+    .claude/skills/composition-patterns/rules/state-context-interface.md: sha256:09e73afbf9285fa416679cc864a287b9e8b821d0969272ab784295386d8c9bc3
+    .claude/skills/composition-patterns/rules/state-decouple-implementation.md: sha256:76a8c1eb29a70d8996ab3f71260345af2f7bc89deab815a421d6c87c6591a9c3
+    .claude/skills/composition-patterns/rules/state-lift-state.md: sha256:74c54038a6c554c748fe31cec673b80861b5d920b7553cf78cdf10d18b4b759b
+  content_hash: sha256:696ccf2041f1086de5f0f3d0549e05260f2893dcc9edbdc0a9dacdd13607b2f4
 - repo_url: vercel-labs/agent-skills
   name: vercel-react-view-transitions
   host: github.com
@@ -6289,28 +6670,7 @@ dependencies:
     .claude/skills/react-view-transitions/references/nextjs.md: sha256:f926a645d5e4c62fcc2d5832be0f3ad048f2ee1d17f8476324e2bc407e4b3a07
     .claude/skills/react-view-transitions/references/patterns.md: sha256:da24d7f37c7e6b8ecbcf05525ef613d8f5be94655c233d6fa62833c8a746604f
     .claude/skills/react-view-transitions/references/troubleshooting.md: sha256:aa6811d276dcf06dcc9aba90d1e11e1d0a29146604bf7c89a9e93a6fa8883c7a
-  content_hash: sha256:5e2a5e6c6572a5ec2f69904575d2c1c9b7c0274b834475650d2ecea3446ba728
-- repo_url: vercel-labs/agent-skills
-  name: web-design-guidelines
-  host: github.com
-  resolved_commit: 18e8440f8e9eebe072fe1617bf19af957e942a97
-  version: unknown
-  virtual_path: skills/web-design-guidelines
-  is_virtual: true
-  package_type: claude_skill
-  deployed_files:
-  - .agents/skills/web-design-guidelines
-  - .agents/skills/web-design-guidelines/SKILL.md
-  - .agents/skills/web-design-guidelines/references/command.md
-  - .claude/skills/web-design-guidelines
-  - .claude/skills/web-design-guidelines/SKILL.md
-  - .claude/skills/web-design-guidelines/references/command.md
-  deployed_file_hashes:
-    .agents/skills/web-design-guidelines/SKILL.md: sha256:360b1240acfffa95e76373db9f837a1f28aba8f6d4c361e3d588be0eaefaa070
-    .agents/skills/web-design-guidelines/references/command.md: sha256:d246b026f4f29b5823a9cc857f9edf3d2507002e055e32040cadeaf3b38e0234
-    .claude/skills/web-design-guidelines/SKILL.md: sha256:360b1240acfffa95e76373db9f837a1f28aba8f6d4c361e3d588be0eaefaa070
-    .claude/skills/web-design-guidelines/references/command.md: sha256:d246b026f4f29b5823a9cc857f9edf3d2507002e055e32040cadeaf3b38e0234
-  content_hash: sha256:e00cb826cd805a59a39694dc005b3b1264dae306d62e1ddb9df37047e98dda78
+  content_hash: sha256:ed1292fb024b2ecb534e5f7e842e7299f43770c9189f116bdfe2c48bed489136
 - repo_url: vercel-labs/skills
   name: find-skills
   host: github.com
@@ -6321,13 +6681,21 @@ dependencies:
   package_type: claude_skill
   deployed_files:
   - .agents/skills/find-skills
+  - .agents/skills/find-skills/LICENSE
   - .agents/skills/find-skills/SKILL.md
   - .claude/skills/find-skills
+  - .claude/skills/find-skills/LICENSE
   - .claude/skills/find-skills/SKILL.md
   deployed_file_hashes:
+    .agents/skills/find-skills/LICENSE: sha256:661142e53c313d2bb5e1b055f5c0a39001450ff1b5e27b89dc4bc7de9a6352ca
     .agents/skills/find-skills/SKILL.md: sha256:c00eeea0e13e74fe4a9d84ba0a8542205a1b736d65f13134fe1a6647eb14976f
+    .claude/skills/find-skills/LICENSE: sha256:661142e53c313d2bb5e1b055f5c0a39001450ff1b5e27b89dc4bc7de9a6352ca
     .claude/skills/find-skills/SKILL.md: sha256:c00eeea0e13e74fe4a9d84ba0a8542205a1b736d65f13134fe1a6647eb14976f
-  content_hash: sha256:913b9d37d0d54047dd65222bb8c67b2bf04e3cb87dcad1729068d7a8b2c8c396
+  content_hash: sha256:aeacfcbfeb7855c5b15790e996fb6b62dc72d4c920947f6b46764e25eb6bd855
+  carried_licenses:
+  - path: LICENSE
+    source: LICENSE
+    hash: sha256:661142e53c313d2bb5e1b055f5c0a39001450ff1b5e27b89dc4bc7de9a6352ca
 deployments:
 - kind: project-relative
   target: claude
@@ -12946,6 +13314,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/ask-matt/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/ask-matt/PHASE-BOUNDARIES.md
   runtime: null
   scope: project
@@ -12980,6 +13357,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/code-review/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: claude
   value: .claude/skills/code-review/SKILL.md
@@ -13025,6 +13411,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: sha256:c222ab5a82e0405672eb9062d62496139a08828e45d07fc5f18e4952c10fac1a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/codebase-design/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: claude
   value: .claude/skills/codebase-design/SKILL.md
@@ -13189,6 +13584,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/diagnosing-bugs/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/diagnosing-bugs/SKILL.md
   runtime: null
   scope: project
@@ -13243,6 +13647,15 @@ deployments:
   content_hash: sha256:479bb4d9cae0ef5cca8fa23ffb5ed5b1b93b41490878315551ceb0c727146cb6
 - kind: project-relative
   target: claude
+  value: .claude/skills/domain-modeling/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/domain-modeling/SKILL.md
   runtime: null
   scope: project
@@ -13268,6 +13681,15 @@ deployments:
   - effect-ts/skills/skills/effect-ts
   active_owner: effect-ts/skills/skills/effect-ts
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/effect-ts/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - effect-ts/skills/skills/effect-ts
+  active_owner: effect-ts/skills/skills/effect-ts
+  content_hash: sha256:774c3bc5924ad8ae6c5a75f1c53db13feb238ade15989625c513d07b60dedf30
 - kind: project-relative
   target: claude
   value: .claude/skills/effect-ts/SKILL.md
@@ -13324,6 +13746,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/find-skills/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - vercel-labs/skills/skills/find-skills
+  active_owner: vercel-labs/skills/skills/find-skills
+  content_hash: sha256:661142e53c313d2bb5e1b055f5c0a39001450ff1b5e27b89dc4bc7de9a6352ca
+- kind: project-relative
+  target: claude
   value: .claude/skills/find-skills/SKILL.md
   runtime: null
   scope: project
@@ -13340,6 +13771,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/grill-me/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: claude
   value: .claude/skills/grill-me/SKILL.md
@@ -13369,6 +13809,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/grill-with-docs/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/grill-with-docs/SKILL.md
   runtime: null
   scope: project
@@ -13394,6 +13843,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/grilling/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: claude
   value: .claude/skills/grilling/SKILL.md
@@ -13423,6 +13881,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/handoff/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/handoff/SKILL.md
   runtime: null
   scope: project
@@ -13448,6 +13915,15 @@ deployments:
   - pbakaus/impeccable/.agents/skills/impeccable
   active_owner: pbakaus/impeccable/.agents/skills/impeccable
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/impeccable/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:02bb8c3b4e70190e3986c0404ad2fd8d639b4f534252d82379cc1b502b6d1812
 - kind: project-relative
   target: claude
   value: .claude/skills/impeccable/SKILL.md
@@ -14089,6 +14565,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/implement-spec/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/implement-spec/SKILL.md
   runtime: null
   scope: project
@@ -14105,6 +14590,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: sha256:fd41efb42c60c96320d6531be7e4bf15cbf5518cd652d57dff27ccffa46988e9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/implement/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: claude
   value: .claude/skills/implement/SKILL.md
@@ -14143,6 +14637,15 @@ deployments:
   content_hash: sha256:deb066baae18bfb513f42895e3a805e3937720cb7966b4f41923055f69abc6b4
 - kind: project-relative
   target: claude
+  value: .claude/skills/improve-codebase-architecture/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/improve-codebase-architecture/SKILL.md
   runtime: null
   scope: project
@@ -14168,6 +14671,15 @@ deployments:
   - googlechrome/modern-web-guidance/skills/modern-web-guidance
   active_owner: googlechrome/modern-web-guidance/skills/modern-web-guidance
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/modern-web-guidance/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - googlechrome/modern-web-guidance/skills/modern-web-guidance
+  active_owner: googlechrome/modern-web-guidance/skills/modern-web-guidance
+  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 - kind: project-relative
   target: claude
   value: .claude/skills/modern-web-guidance/SKILL.md
@@ -16267,6 +16779,15 @@ deployments:
   content_hash: sha256:a7a087127665d7298a72280ef6e19c41ad8404523712a788c8dc3ab414bc2497
 - kind: project-relative
   target: claude
+  value: .claude/skills/pr/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/pr/SKILL.md
   runtime: null
   scope: project
@@ -16292,6 +16813,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/prototype/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: claude
   value: .claude/skills/prototype/LOGIC.md
@@ -18292,6 +18822,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/research/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/research/SKILL.md
   runtime: null
   scope: project
@@ -18317,6 +18856,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/retro/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: claude
   value: .claude/skills/retro/SKILL.md
@@ -18434,6 +18982,15 @@ deployments:
   - cloudflare/security-audit-skill/skills/security-audit
   active_owner: cloudflare/security-audit-skill/skills/security-audit
   content_hash: sha256:bdb224331a0a28e5679b1b6f7452e86cb6858a5b66b6125dd4a03e95b2a5097d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/security-audit/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - cloudflare/security-audit-skill/skills/security-audit
+  active_owner: cloudflare/security-audit-skill/skills/security-audit
+  content_hash: sha256:e598e694aa506650c7192d5ea3be0e50aca0d356ea00551c53429f0b01eb6391
 - kind: project-relative
   target: claude
   value: .claude/skills/security-audit/MEMORY-SAFETY-AND-BINARY.md
@@ -19120,6 +19677,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/setup-matt-pocock-skills/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/setup-matt-pocock-skills/SKILL.md
   runtime: null
   scope: project
@@ -19190,6 +19756,15 @@ deployments:
   - shadcn-ui/ui/skills/shadcn
   active_owner: shadcn-ui/ui/skills/shadcn
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/shadcn/LICENSE.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f
 - kind: project-relative
   target: claude
   value: .claude/skills/shadcn/SKILL.md
@@ -19579,6 +20154,15 @@ deployments:
   content_hash: sha256:751ad110037c85d400018c9894716a04fa46357ff55c22b1169b280752e19e88
 - kind: project-relative
   target: claude
+  value: .claude/skills/supabase-postgres-best-practices/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - supabase/agent-skills/skills/supabase-postgres-best-practices
+  active_owner: supabase/agent-skills/skills/supabase-postgres-best-practices
+  content_hash: sha256:b65e575eb4f04a13c187d64e958321298e2ab84d67aa8428819f362056ba292c
+- kind: project-relative
+  target: claude
   value: .claude/skills/supabase-postgres-best-practices/SKILL.md
   runtime: null
   scope: project
@@ -19903,6 +20487,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/tdd/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/tdd/SKILL.md
   runtime: null
   scope: project
@@ -19957,6 +20550,15 @@ deployments:
   content_hash: sha256:30873a44cb8cb5475617b166b0c9dbdc0bdb146289c6f273d9b3338ed5bacddf
 - kind: project-relative
   target: claude
+  value: .claude/skills/teach/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/teach/MISSION-FORMAT.md
   runtime: null
   scope: project
@@ -20002,6 +20604,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/to-questionnaire/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/to-questionnaire/SKILL.md
   runtime: null
   scope: project
@@ -20029,6 +20640,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/to-spec/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/to-spec/SKILL.md
   runtime: null
   scope: project
@@ -20054,6 +20674,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/to-tickets/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: claude
   value: .claude/skills/to-tickets/SKILL.md
@@ -20092,6 +20721,15 @@ deployments:
   content_hash: sha256:7f5f87fed3033df1b06e083c480f3e847b1fbb0647746b8a4c6a50f9f26ef44f
 - kind: project-relative
   target: claude
+  value: .claude/skills/triage/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/triage/OUT-OF-SCOPE.md
   runtime: null
   scope: project
@@ -20128,6 +20766,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/wait-what/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/wait-what/SKILL.md
   runtime: null
   scope: project
@@ -20153,6 +20800,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/wayfinder/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: claude
   value: .claude/skills/wayfinder/SKILL.md
@@ -20209,6 +20865,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: claude
+  value: .claude/skills/wizard/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: claude
   value: .claude/skills/wizard/SKILL.md
   runtime: null
   scope: project
@@ -20243,6 +20908,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/writing-for-agents/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: claude
   value: .claude/skills/writing-for-agents/SKILL-MECHANICS.md
@@ -26887,6 +27561,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
+  value: .agents/skills/ask-matt/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/ask-matt/PHASE-BOUNDARIES.md
   runtime: null
   scope: project
@@ -26921,6 +27604,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/code-review/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: codex
   value: .agents/skills/code-review/SKILL.md
@@ -26966,6 +27658,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: sha256:c222ab5a82e0405672eb9062d62496139a08828e45d07fc5f18e4952c10fac1a
+- kind: project-relative
+  target: codex
+  value: .agents/skills/codebase-design/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: codex
   value: .agents/skills/codebase-design/SKILL.md
@@ -27130,6 +27831,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
+  value: .agents/skills/diagnosing-bugs/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/diagnosing-bugs/SKILL.md
   runtime: null
   scope: project
@@ -27184,6 +27894,15 @@ deployments:
   content_hash: sha256:479bb4d9cae0ef5cca8fa23ffb5ed5b1b93b41490878315551ceb0c727146cb6
 - kind: project-relative
   target: codex
+  value: .agents/skills/domain-modeling/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/domain-modeling/SKILL.md
   runtime: null
   scope: project
@@ -27209,6 +27928,15 @@ deployments:
   - effect-ts/skills/skills/effect-ts
   active_owner: effect-ts/skills/skills/effect-ts
   content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/effect-ts/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - effect-ts/skills/skills/effect-ts
+  active_owner: effect-ts/skills/skills/effect-ts
+  content_hash: sha256:774c3bc5924ad8ae6c5a75f1c53db13feb238ade15989625c513d07b60dedf30
 - kind: project-relative
   target: codex
   value: .agents/skills/effect-ts/SKILL.md
@@ -27265,6 +27993,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
+  value: .agents/skills/find-skills/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - vercel-labs/skills/skills/find-skills
+  active_owner: vercel-labs/skills/skills/find-skills
+  content_hash: sha256:661142e53c313d2bb5e1b055f5c0a39001450ff1b5e27b89dc4bc7de9a6352ca
+- kind: project-relative
+  target: codex
   value: .agents/skills/find-skills/SKILL.md
   runtime: null
   scope: project
@@ -27281,6 +28018,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/grill-me/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: codex
   value: .agents/skills/grill-me/SKILL.md
@@ -27310,6 +28056,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
+  value: .agents/skills/grill-with-docs/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/grill-with-docs/SKILL.md
   runtime: null
   scope: project
@@ -27335,6 +28090,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/grilling/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: codex
   value: .agents/skills/grilling/SKILL.md
@@ -27364,6 +28128,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
+  value: .agents/skills/handoff/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/handoff/SKILL.md
   runtime: null
   scope: project
@@ -27389,6 +28162,15 @@ deployments:
   - pbakaus/impeccable/.agents/skills/impeccable
   active_owner: pbakaus/impeccable/.agents/skills/impeccable
   content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/impeccable/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - pbakaus/impeccable/.agents/skills/impeccable
+  active_owner: pbakaus/impeccable/.agents/skills/impeccable
+  content_hash: sha256:02bb8c3b4e70190e3986c0404ad2fd8d639b4f534252d82379cc1b502b6d1812
 - kind: project-relative
   target: codex
   value: .agents/skills/impeccable/SKILL.md
@@ -28030,6 +28812,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
+  value: .agents/skills/implement-spec/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/implement-spec/SKILL.md
   runtime: null
   scope: project
@@ -28046,6 +28837,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: sha256:fd41efb42c60c96320d6531be7e4bf15cbf5518cd652d57dff27ccffa46988e9
+- kind: project-relative
+  target: codex
+  value: .agents/skills/implement/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: codex
   value: .agents/skills/implement/SKILL.md
@@ -28084,6 +28884,15 @@ deployments:
   content_hash: sha256:deb066baae18bfb513f42895e3a805e3937720cb7966b4f41923055f69abc6b4
 - kind: project-relative
   target: codex
+  value: .agents/skills/improve-codebase-architecture/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/improve-codebase-architecture/SKILL.md
   runtime: null
   scope: project
@@ -28109,6 +28918,15 @@ deployments:
   - googlechrome/modern-web-guidance/skills/modern-web-guidance
   active_owner: googlechrome/modern-web-guidance/skills/modern-web-guidance
   content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/modern-web-guidance/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - googlechrome/modern-web-guidance/skills/modern-web-guidance
+  active_owner: googlechrome/modern-web-guidance/skills/modern-web-guidance
+  content_hash: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 - kind: project-relative
   target: codex
   value: .agents/skills/modern-web-guidance/SKILL.md
@@ -30208,6 +31026,15 @@ deployments:
   content_hash: sha256:a7a087127665d7298a72280ef6e19c41ad8404523712a788c8dc3ab414bc2497
 - kind: project-relative
   target: codex
+  value: .agents/skills/pr/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/pr/SKILL.md
   runtime: null
   scope: project
@@ -30233,6 +31060,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/prototype/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: codex
   value: .agents/skills/prototype/LOGIC.md
@@ -32233,6 +33069,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
+  value: .agents/skills/research/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/research/SKILL.md
   runtime: null
   scope: project
@@ -32258,6 +33103,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/retro/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: codex
   value: .agents/skills/retro/SKILL.md
@@ -32375,6 +33229,15 @@ deployments:
   - cloudflare/security-audit-skill/skills/security-audit
   active_owner: cloudflare/security-audit-skill/skills/security-audit
   content_hash: sha256:bdb224331a0a28e5679b1b6f7452e86cb6858a5b66b6125dd4a03e95b2a5097d
+- kind: project-relative
+  target: codex
+  value: .agents/skills/security-audit/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - cloudflare/security-audit-skill/skills/security-audit
+  active_owner: cloudflare/security-audit-skill/skills/security-audit
+  content_hash: sha256:e598e694aa506650c7192d5ea3be0e50aca0d356ea00551c53429f0b01eb6391
 - kind: project-relative
   target: codex
   value: .agents/skills/security-audit/MEMORY-SAFETY-AND-BINARY.md
@@ -33061,6 +33924,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
+  value: .agents/skills/setup-matt-pocock-skills/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/setup-matt-pocock-skills/SKILL.md
   runtime: null
   scope: project
@@ -33131,6 +34003,15 @@ deployments:
   - shadcn-ui/ui/skills/shadcn
   active_owner: shadcn-ui/ui/skills/shadcn
   content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/shadcn/LICENSE.md
+  runtime: null
+  scope: project
+  owners:
+  - shadcn-ui/ui/skills/shadcn
+  active_owner: shadcn-ui/ui/skills/shadcn
+  content_hash: sha256:1564074e13439397221ffd522e2e504d56561994a23d371aa5e3ad43e4f5423f
 - kind: project-relative
   target: codex
   value: .agents/skills/shadcn/SKILL.md
@@ -33520,6 +34401,15 @@ deployments:
   content_hash: sha256:751ad110037c85d400018c9894716a04fa46357ff55c22b1169b280752e19e88
 - kind: project-relative
   target: codex
+  value: .agents/skills/supabase-postgres-best-practices/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - supabase/agent-skills/skills/supabase-postgres-best-practices
+  active_owner: supabase/agent-skills/skills/supabase-postgres-best-practices
+  content_hash: sha256:b65e575eb4f04a13c187d64e958321298e2ab84d67aa8428819f362056ba292c
+- kind: project-relative
+  target: codex
   value: .agents/skills/supabase-postgres-best-practices/SKILL.md
   runtime: null
   scope: project
@@ -33844,6 +34734,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
+  value: .agents/skills/tdd/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/tdd/SKILL.md
   runtime: null
   scope: project
@@ -33898,6 +34797,15 @@ deployments:
   content_hash: sha256:30873a44cb8cb5475617b166b0c9dbdc0bdb146289c6f273d9b3338ed5bacddf
 - kind: project-relative
   target: codex
+  value: .agents/skills/teach/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/teach/MISSION-FORMAT.md
   runtime: null
   scope: project
@@ -33943,6 +34851,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
+  value: .agents/skills/to-questionnaire/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/to-questionnaire/SKILL.md
   runtime: null
   scope: project
@@ -33970,6 +34887,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
+  value: .agents/skills/to-spec/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/to-spec/SKILL.md
   runtime: null
   scope: project
@@ -33995,6 +34921,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/to-tickets/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: codex
   value: .agents/skills/to-tickets/SKILL.md
@@ -34033,6 +34968,15 @@ deployments:
   content_hash: sha256:7f5f87fed3033df1b06e083c480f3e847b1fbb0647746b8a4c6a50f9f26ef44f
 - kind: project-relative
   target: codex
+  value: .agents/skills/triage/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/triage/OUT-OF-SCOPE.md
   runtime: null
   scope: project
@@ -34069,6 +35013,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
+  value: .agents/skills/wait-what/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/wait-what/SKILL.md
   runtime: null
   scope: project
@@ -34094,6 +35047,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/wayfinder/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: codex
   value: .agents/skills/wayfinder/SKILL.md
@@ -34150,6 +35112,15 @@ deployments:
   content_hash: null
 - kind: project-relative
   target: codex
+  value: .agents/skills/wizard/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
+- kind: project-relative
+  target: codex
   value: .agents/skills/wizard/SKILL.md
   runtime: null
   scope: project
@@ -34184,6 +35155,15 @@ deployments:
   - mattpocock/skills
   active_owner: mattpocock/skills
   content_hash: null
+- kind: project-relative
+  target: codex
+  value: .agents/skills/writing-for-agents/LICENSE
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills
+  active_owner: mattpocock/skills
+  content_hash: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
 - kind: project-relative
   target: codex
   value: .agents/skills/writing-for-agents/SKILL-MECHANICS.md

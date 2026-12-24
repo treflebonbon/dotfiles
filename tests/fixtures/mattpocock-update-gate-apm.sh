@@ -6,7 +6,7 @@ mkdir -p "$(dirname "$command_log")"
 printf 'apm %s\n' "$*" >>"$command_log"
 
 if [[ "$*" == --version ]]; then
-  printf 'Agent Package Manager (APM) CLI version %s\n' "${MATT_GATE_CLI_VERSION:-0.35.0}"
+  printf 'Agent Package Manager (APM) CLI version %s\n' "${MATT_GATE_CLI_VERSION:-1.0.0}"
   exit 0
 fi
 
@@ -14,7 +14,7 @@ fi
 [[ "$HOME" != "$MATTPOCOCK_GATE_SOURCE_DIR" ]] || exit 21
 
 if [[ " $* " == *" --update "* ]]; then
-  candidate_revision=$(sed -nE 's/^[[:space:]]*-[[:space:]]*mattpocock\/skills#([0-9a-f]{40})$/\1/p' apm.yml)
+  candidate_revision=$(sed -nE 's/^[[:space:]]*-[[:space:]]*git:[[:space:]]+mattpocock\/skills#([0-9a-f]{40})$/\1/p' apm.yml)
   [[ "$candidate_revision" =~ ^[0-9a-f]{40}$ ]] || exit 22
   awk -v candidate_revision="$candidate_revision" '
     /^- repo_url: mattpocock\/skills$/ { active = 1 }

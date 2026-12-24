@@ -5,11 +5,6 @@
     # Keep the shared package set fixed while AI tools advance through pinned sources.
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
 
-    nixpkgs-brotli-sources = {
-      url = "github:NixOS/nixpkgs/04b65f5f819c8f0d0592a4b34fb3ee57ac92b1ad";
-      flake = false;
-    };
-
     # 共有チャンネルに未収録の安定版言語パッケージの取得元。
     nixpkgs-language-sources = {
       url = "github:NixOS/nixpkgs/5845f98838c97f955775009bea141c8e442b692c";
@@ -28,8 +23,8 @@
       url = "github:numtide/llm-agents.nix/7d5bc99b10c70416faeb2003124c8c4defaee5f2";
     };
 
-    # APM は更新対象から外し、修正済みの既存 output を維持する（ADR-0045）。
-    llm-agents-apm.url = "github:numtide/llm-agents.nix/959a6e37234ae40e3ae6d4c9a564ec1a8803ccf9";
+    # APM は配備用 lock と一緒に独立して更新する（ADR-0045）。
+    llm-agents-apm.url = "github:numtide/llm-agents.nix/7d5bc99b10c70416faeb2003124c8c4defaee5f2";
   };
 
   outputs =

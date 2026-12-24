@@ -16,7 +16,7 @@ setup() {
   ln -s "$PROJECT_ROOT/tests/fixtures/mattpocock-update-gate-chezmoi.sh" "$FAKE_BIN/chezmoi"
   cat >"$FAKE_BIN/nix" <<'EOF'
 #!/usr/bin/env bash
-printf '%s' "${MATT_GATE_SNAPSHOT_VERSION:-0.35.0}"
+printf '%s' "${MATT_GATE_SNAPSHOT_VERSION:-1.0.0}"
 EOF
   chmod +x "$FAKE_BIN/nix"
 }
@@ -95,13 +95,13 @@ EOF
 @test "Matt managed set remains an exact commit pin with one APM owner" {
   local pin_line revision
 
-  pin_line="$(grep -E '^[[:space:]]*-[[:space:]]mattpocock/skills#[0-9a-f]{40}$' "$MANIFEST")"
+  pin_line="$(grep -E '^[[:space:]]*-[[:space:]]git:[[:space:]]+mattpocock/skills#[0-9a-f]{40}$' "$MANIFEST")"
   revision="${pin_line##*#}"
 
   [ -n "$pin_line" ]
   ! grep -Eq 'mattpocock/skills#(@latest|main|v[0-9])' "$MANIFEST"
   [ "$(grep -Fc "resolved_commit: $revision" "$LOCK")" -eq 1 ]
-  grep -Fq 'content_hash: sha256:be3e63f710088c2095e46b6f269a663a49261992a5437030e74797661a808c52' "$LOCK"
+  grep -Fq 'content_hash: sha256:3cbee261b46e86642023fcda0530cd26a51b138da1f771c9a7bfb09ee8ea299b' "$LOCK"
   grep -Fq 'active_owner: mattpocock/skills' "$LOCK"
   ! grep -R -Eiq 'npx[[:space:]]+skills|enabledPlugins.*mattpocock|mattpocock.*enabledPlugins' \
     "$PROJECT_ROOT/private_dot_claude" "$PROJECT_ROOT/private_dot_config" 2>/dev/null
