@@ -30,7 +30,7 @@ tags: [skills, apm, mattpocock, playwright, claude-code, antigravity]
 
 ## apm 管理の外部 skill
 
-`apm.yml` / `apm.lock.yaml` が外部 skill を `~/.claude/skills/` へ展開する。lockfile の再生成は下記「APM lock の生成」の手順に従う（`apm lock` 単体では不十分）。配備は `apm install --frozen` が `run_onchange_after_apm-install.sh.tmpl` から冪等に走る。
+`apm.yml` / `apm.lock.yaml` が外部 skill を `~/.claude/skills/` へ展開する。lockfile の再生成は下記「APM lock の生成」の手順に従う（`apm lock` 単体では不十分）。配備は `apm install --frozen --trust-bin` が `run_onchange_after_apm-install.sh.tmpl` から冪等に走る。
 
 **mattpocock 設計→実装ワークフロー** (`mattpocock/skills/skills/engineering/`)。公式27 skillを exact revision `6634aff3416b6cd9cc6ac825ab68349096ff35eb`（上流 plugin manifest version `1.3.2`）から APM で配備する。公式セットと標準workflowは [ADR-0071](../docs/adr/0071-adopt-mattpocock-standard-workflow.md) に従い、`ask-matt` の案内更新は [検証記録](../docs/research/update-mattpocock-20261005.md)、wizard更新の採用は [検証記録](../docs/research/mattpocock-pr-20261013.md)、1.3.2のfresh context案内などの採用は [2026-10-31の更新記録](../docs/research/update-tools-skills-20261031.md) を参照する。APM 1.0.0 では `git:` と `skills: ["*"]` を指定して、Claude にも plugin 登録を介さず全 skill をファイルとして配備する。Matt の `package_type` は APM の native 出力に従い、lock の更新経路によって `apm_package` と `marketplace_plugin` の間で変わる（2026-10-09 の native lock は `marketplace_plugin`）。どちらも pin・selected payload・配備 ledger は同じで、手で書き換えない。
 
@@ -217,25 +217,21 @@ Antigravity の公式 global skills location は `~/.gemini/config/skills/`、wo
 
 ### APM lock の生成
 
-apm の target 解決はカレントディレクトリ基準なので、validated task worktreeのsource外にcwd／HOME／XDG directoryを隔離し、候補の`apm.yml`をコピーする。通常APM・Impeccableの候補生成とMatt gate後のnative lock採用は、そのcwdで`"$SOURCE_DIR/scripts/generate-apm-lock.sh" "$SOURCE_DIR"`を実行する。共通コマンドはsourceのNix snapshotが選ぶAPM版と実CLI版を生成前に照合し、live onchangeと同じ`apm install --target claude,codex --https`で生成したlockの`apm_version`を生成後に照合する。既存lockの生成版を期待値に使わない。不一致・欠落・判定失敗はそこで中止し、候補runtimeとログを証拠として保持する。失敗したlockをsourceへコピーせず、後続のfrozen／auditにも進まない。この照合は候補生成時だけに適用し、snapshot先行merge後のHOME配備にCLI版と既存lock版の一致を要求しない。
+apm の target 解決はカレントディレクトリ基準なので、validated task worktreeのsource外にcwd／HOME／XDG directoryを隔離し、候補の`apm.yml`をコピーする。通常APM・Impeccableの候補生成とMatt gate後のnative lock採用は、そのcwdで`"$SOURCE_DIR/scripts/generate-apm-lock.sh" "$SOURCE_DIR"`を実行する。共通コマンドはsourceのNix snapshotが選ぶAPM版と実CLI版を生成前に照合し、live onchangeと同じ`apm install --target claude,codex --https --trust-bin`で生成したlockの`apm_version`を生成後に照合する。既存lockの生成版を期待値に使わない。不一致・欠落・判定失敗はそこで中止し、候補runtimeとログを証拠として保持する。失敗したlockをsourceへコピーせず、後続のfrozen／auditにも進まない。この照合は候補生成時だけに適用し、snapshot先行merge後のHOME配備にCLI版と既存lock版の一致を要求しない。
 
-installが新規配備時にdeployed_files / deployed_file_hashesをlockへ追記するため、`apm lock`だけのlockを採用するとmaterialization情報が欠落する。共通コマンドが成功したら同じ隔離環境で`apm install --frozen --target claude,codex --https`前後のlock SHA-256不変と`apm audit --ci`を確認し、対象payloadの検証も終えてからlockをsourceへ戻す。
+installが新規配備時にdeployed_files / deployed_file_hashesをlockへ追記するため、`apm lock`だけのlockを採用するとmaterialization情報が欠落する。共通コマンドが成功したら同じ隔離環境で`apm install --frozen --target claude,codex --https --trust-bin`前後のlock SHA-256不変と`apm audit --ci`を確認し、対象payloadの検証も終えてからlockをsourceへ戻す。
 
-最終的な `apm.lock.yaml` は、検証用の一時 pin を外した `apm.yml` から生成し、APM の出力形式を保つ。APM 1.0.0 では、この manifest でコミットを固定した依存だけに `resolved_ref` が付き、SHA は引用符なしで出力される。`~/.agents/skills` / `~/.claude/skills` は直接変更しない。lock を oxfmt で再整形すると、APM が配備時に書き戻して chezmoi との差分が残るため、`lefthook.yml` で整形対象から除外している。
+最終的な `apm.lock.yaml` は、検証用の一時 pin を外した `apm.yml` から生成し、APM の出力形式を保つ。APM 1.0.1 では、この manifest でコミットを固定した依存だけに `resolved_ref` が付き、SHA は引用符なしで出力される。`~/.agents/skills` / `~/.claude/skills` は直接変更しない。lock を oxfmt で再整形すると、APM が配備時に書き戻して chezmoi との差分が残るため、`lefthook.yml` で整形対象から除外している。
 
-### `bin/` を持つ外部 skill の制約
+### `bin/` を持つ外部 skill と `--trust-bin`
 
-`tt-a1i/archify` の `archify` と `archify-pr` は `bin/` に CLI 本体を持つが、`apm install --frozen --target claude,codex --https` は `bin/` を `~/.claude/skills/` と `~/.agents/skills/` へ展開しない。APM 0.35.0 と 1.0.0 は、非対話の install では `--trust-bin` なしで native skill の `bin/` を除外する（`install/exec_gate.py` の `resolve_bin_skip`）。`allowExecutables` や `executables.allow` の承認では回避できない。このため SKILL.md が案内する `node bin/archify.mjs` は配備先では動かない。
+APM は、非対話の install では `--trust-bin` なしで native skill の `bin/` を除外する（`install/exec_gate.py` の `resolve_bin_skip`）。`allowExecutables` や `executables.allow` の承認では回避できない。このため install を実行する経路（live の onchange、lock の生成、frozen 確認、Matt の更新ゲート、Orca の Sprites）はすべて `--trust-bin` を付ける。APM 1.0.0 以前は `apm audit --ci` が展開済みの `bin/` を orphaned と判定したが、[microsoft/apm#7286](https://github.com/microsoft/apm/issues/7286) の修正を含む 1.0.1 で解消した。
 
-`--trust-bin` を付けると展開されるが、`apm audit --ci` の drift check が展開済みの `bin/` を orphaned と判定して失敗する。`apm audit` に同等のオプションは無く、回避できるのは drift 全体を止める `--no-drift` だけである。採用条件の audit を保つため、hook・lock 生成・検証手順へ `--trust-bin` は入れない。上流の報告は [microsoft/apm#7286](https://github.com/microsoft/apm/issues/7286)。
+lock に `bin/` の記録がある状態で flag を省くと、まっさらな配備先の frozen install は exit 1 になり、何も配備しない（[1.0.1 の採用記録](../docs/research/apm-1.0.1-20261224.md)）。
 
-CLI が必要なときは、APM が取得した実体を直接呼ぶ。
+`--trust-bin` は特定の skill ではなく、その install の全依存に効く。2026-12-24 の lock で `bin/` を持つのは `tt-a1i/archify` の `archify` と `archify-pr` だけで、配備先ごとに 74 件ある。floating の依存もあるため、lock を更新するときは **新しい `bin/` の項目をレビューしてから採用する**。レビューでは、追加・変更されたファイルを取得元の固定 commit と照合し、内容を確認する。`tests/apm-runtime.bats` は `archify` 系以外の `bin/` が lock に入ると失敗する。
 
-```bash
-node ~/apm_modules/tt-a1i/archify/archify/bin/archify.mjs <command>
-```
-
-browser 検証には Chrome / Chromium が必要で、無ければ `ARCHIFY_CHROME` に実行ファイルを指定する。上流が audit の drift を直すか `bin/` の扱いを変えたら、この制約と手順を見直す。`bin/` を持つ依存が `archify` 系だけであることは、2026-12-20 の lock 比較（追加は2 dependency の ledger のみ）で確認した。
+archify の browser 検証には Chrome / Chromium が必要で、無ければ `ARCHIFY_CHROME` に実行ファイルを指定する。
 
 ### APM の配備比較
 
@@ -274,14 +270,14 @@ helper は既存 dependency の更新と計画済みの dependency 削除を扱�
 
 dependency を削除する配備では、新 lock の反映前に配備済みの旧 `apm.lock.yaml` を `/tmp/codex/<task>.XXXXXX/` の private な作業記録へ保存する。旧台帳と受入済み lock の差分、撤去対象の実体・hash・所有範囲を照合し、対象と退避先を示して必要な撤去承認を得る。未知・変更済み・読取不能・symlink は保持して報告する。
 
-新 lock を先に反映すると、APM 1.0.0 はローカルの配備記録にある旧 skill を新 lock で確認できず、`apm install --frozen` が `orphaned` で停止することがある。配備記録がなければ frozen と `apm prune` が成功しても旧 skill が残りうる。live verifier は残った skill を管理外として報告する。PASS だけで撤去完了としない。
+新 lock を先に反映すると、APM 1.0.1 はローカルの配備記録にある旧 skill を新 lock で確認できず、`apm install --frozen` が `orphaned` で停止することがある。配備記録がなければ frozen と `apm prune` が成功しても旧 skill が残りうる。live verifier は残った skill を管理外として報告する。PASS だけで撤去完了としない。
 
 承認済みの撤去には既存 APM の native prune を使う。
 
 1. live source の新 `apm.yml` だけを対象限定で反映し、旧 lock を残す。新 lock まで反映済みの場合は、保存済み旧 lock と受入済み lock の差分が予定した dependency・配備 record の削除だけで、その他の metadata が一致することを確認した上で旧 lock を一時的に戻す。不一致なら戻さず、撤去を保留する。
 2. 通常 HOME を cwd にして `apm prune --dry-run` を実行する。dependency・owner・配備先が承認済みの撤去対象だけであることを確認する。dry-run は package 名を表示するが、内部の file は列挙しない。撤去対象として表示された各 `apm_modules` package directory の内容も実行前に確認する。package directory は内容ごと削除されるため、手動追加・変更済み file など保持が必要な内容があれば prune を保留する。全対象の確認と承認がそろってから `apm prune` を実行する。失敗した場合は変更された実体と lock を保存して報告し、再 install や追加削除へ進まない。
 3. 撤去対象の通常ファイル・directory・dangling symlink が無いことと、保持対象が変わらないことを確認する。prune が成功しても残存があれば未完了とする。受入済み lock を live source から対象限定で反映する。上書き確認が必要な場合は、[編集・配備ルール](../docs/architecture.md)に従う。
-4. `apm install --frozen --target claude,codex --https` を実行し、受入済み lock との一致・下記の live 検証・対象限定の `chezmoi verify` を確認する。旧 lock と実行記録は完了まで保持する。
+4. `apm install --frozen --target claude,codex --https --trust-bin` を実行し、受入済み lock との一致・下記の live 検証・対象限定の `chezmoi verify` を確認する。旧 lock と実行記録は完了まで保持する。
 
 新 lock の反映から始めた場合の残存と、旧台帳を使う native prune の撤去・変更済み file の保持は、`tests/apm-retirement.bats` が一時 HOME の実 CLI で検証する。通常 HOME の配備や撤去をテストから実行しない。
 
@@ -303,7 +299,7 @@ manifestの一致と対象ファイルの反映は `chezmoi verify`、公開plug
 lock の `package_type` が変わる更新（例: Matt の `apm_package` → `marketplace_plugin`）では、`apm install --frozen` が台帳の基準を失い、既存ファイルを `Skipped …: no trustworthy local deployment baseline` と報告して上書きしない。新規ファイルだけが配備され、新旧が混在する。`--live` の照合は `ENOENT`（新ファイルの欠落）または hash 不一致で止まる。
 
 1. 手順を進める前に、lock の**全 dependency**の配備済みファイルを、旧 lock（`git show HEAD~1:apm.lock.yaml` など）と新 lock の `deployed_file_hashes` に突き合わせる。`--force` は manifest 全体の install に効き（APM 0.35.0 では「Overwrite locally-authored files on collision」）、復旧対象の dependency に限定できないため、対象外の dependency の手変更も上書きしうる。どちらにも一致しないファイルが 1 件でもあれば（dependency を問わず）手で変更されたものなので、`--force` を使わず内容をユーザーへ示す。LF 正規化した hash も候補にする。
-2. 全件が旧 lock か新 lock に一致するときだけ、`run_onchange_after_apm-install.sh.tmpl` を render した script の `apm install --frozen --target claude,codex --https` に `--force` を足して一度実行する。lock が書き戻されていないことを SHA-256 で確認する。
+2. 全件が旧 lock か新 lock に一致するときだけ、`run_onchange_after_apm-install.sh.tmpl` を render した script の `apm install --frozen --target claude,codex --https --trust-bin` に `--force` を足して一度実行する。lock が書き戻されていないことを SHA-256 で確認する。
 3. 新 lock から消えたファイル（上流の削除・リネーム）は APM が撤去しないため、`--live` が「台帳外の配備file」で止まる。各ファイルが旧 lock の hash と一致し、新 lock にも上流 tree にも存在しないことを確認し、ユーザーの承認を得てから削除する。同名でも別 skill の file（例: `domain-modeling/GLOSSARY-FORMAT.md`）は対象にしない。
 4. `--live` の照合を再実行して `PASS` を確認する。
 

@@ -16,7 +16,7 @@ setup() {
   ln -s "$PROJECT_ROOT/tests/fixtures/mattpocock-update-gate-chezmoi.sh" "$FAKE_BIN/chezmoi"
   cat >"$FAKE_BIN/nix" <<'EOF'
 #!/usr/bin/env bash
-printf '%s' "${MATT_GATE_SNAPSHOT_VERSION:-1.0.0}"
+printf '%s' "${MATT_GATE_SNAPSHOT_VERSION:-1.0.1}"
 EOF
   chmod +x "$FAKE_BIN/nix"
 }
@@ -124,8 +124,8 @@ EOF
   [ "$status" -eq 0 ]
   [[ "$output" == *"PASS: Matt Pocock managed-set update gate completed for $candidate_revision"* ]]
   [ "$(cat "$phase_log")" = "$(printf '%s\n' lock-generation frozen-install audit skill-discovery workflow-contract-tests chezmoi-dry-run)" ]
-  grep -Fq 'apm install --update --target claude,codex --https' "$COMMAND_LOG"
-  grep -Fq 'apm install --frozen --target claude,codex --https' "$COMMAND_LOG"
+  grep -Fq 'apm install --update --target claude,codex --https --trust-bin' "$COMMAND_LOG"
+  grep -Fq 'apm install --frozen --target claude,codex --https --trust-bin' "$COMMAND_LOG"
   grep -Fq 'apm audit --ci' "$COMMAND_LOG"
   grep -Fq 'bats ' "$COMMAND_LOG"
   grep -Fq 'bats '"$PROJECT_ROOT/tests" "$COMMAND_LOG"

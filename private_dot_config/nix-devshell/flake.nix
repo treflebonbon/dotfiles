@@ -24,7 +24,7 @@
     };
 
     # APM は配備用 lock と一緒に独立して更新する（ADR-0045）。
-    llm-agents-apm.url = "github:numtide/llm-agents.nix/7d5bc99b10c70416faeb2003124c8c4defaee5f2";
+    llm-agents-apm.url = "github:numtide/llm-agents.nix/c2d436d42fc1f2011062a1182355b44ffe889463";
   };
 
   outputs =

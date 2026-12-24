@@ -1,5 +1,5 @@
 lockfile_version: '4'
-apm_version: 1.0.0
+apm_version: 1.0.1
 manifest_targets:
 - claude
 - codex
@@ -3327,6 +3327,70 @@ dependencies:
   - .agents/skills/archify/THIRD_PARTY_NOTICES.md
   - .agents/skills/archify/assets/JetBrainsMono-OFL.txt
   - .agents/skills/archify/assets/template.html
+  - .agents/skills/archify/bin/archify.mjs
+  - .agents/skills/archify/bin/cli/artifact-commands.mjs
+  - .agents/skills/archify/bin/cli/browser-evidence.mjs
+  - .agents/skills/archify/bin/cli/compare-command.mjs
+  - .agents/skills/archify/bin/cli/delivery-command.mjs
+  - .agents/skills/archify/bin/cli/delivery-journal.mjs
+  - .agents/skills/archify/bin/cli/delivery-ownership.mjs
+  - .agents/skills/archify/bin/cli/delivery-paths.mjs
+  - .agents/skills/archify/bin/cli/delivery-provenance.mjs
+  - .agents/skills/archify/bin/cli/delivery-target-state.mjs
+  - .agents/skills/archify/bin/cli/delivery-transaction.mjs
+  - .agents/skills/archify/bin/cli/dispatch.mjs
+  - .agents/skills/archify/bin/cli/draft-guide.mjs
+  - .agents/skills/archify/bin/cli/finalize-command.mjs
+  - .agents/skills/archify/bin/cli/investigation-command.mjs
+  - .agents/skills/archify/bin/cli/maintenance-commands.mjs
+  - .agents/skills/archify/bin/cli/runtime.mjs
+  - .agents/skills/archify/bin/cli/staging.mjs
+  - .agents/skills/archify/bin/cli/text-budgets.mjs
+  - .agents/skills/archify/bin/delivery-update.mjs
+  - .agents/skills/archify/bin/export-svg.mjs
+  - .agents/skills/archify/bin/finalize.mjs
+  - .agents/skills/archify/bin/investigation/anchors.mjs
+  - .agents/skills/archify/bin/investigation/answers.mjs
+  - .agents/skills/archify/bin/investigation/architecture-query.mjs
+  - .agents/skills/archify/bin/investigation/assembly.mjs
+  - .agents/skills/archify/bin/investigation/bindings.mjs
+  - .agents/skills/archify/bin/investigation/boundaries.mjs
+  - .agents/skills/archify/bin/investigation/breadth.mjs
+  - .agents/skills/archify/bin/investigation/compact.mjs
+  - .agents/skills/archify/bin/investigation/dispatch.mjs
+  - .agents/skills/archify/bin/investigation/draft.mjs
+  - .agents/skills/archify/bin/investigation/evidence-book.mjs
+  - .agents/skills/archify/bin/investigation/expand.mjs
+  - .agents/skills/archify/bin/investigation/followups.mjs
+  - .agents/skills/archify/bin/investigation/graph-defaults.mjs
+  - .agents/skills/archify/bin/investigation/graph-draft.mjs
+  - .agents/skills/archify/bin/investigation/inspect.mjs
+  - .agents/skills/archify/bin/investigation/inventory.mjs
+  - .agents/skills/archify/bin/investigation/locality.mjs
+  - .agents/skills/archify/bin/investigation/models.mjs
+  - .agents/skills/archify/bin/investigation/patch.mjs
+  - .agents/skills/archify/bin/investigation/preview.mjs
+  - .agents/skills/archify/bin/investigation/repository-index.mjs
+  - .agents/skills/archify/bin/investigation/search.mjs
+  - .agents/skills/archify/bin/investigation/snapshot.mjs
+  - .agents/skills/archify/bin/investigation/tables.mjs
+  - .agents/skills/archify/bin/investigation/traces.mjs
+  - .agents/skills/archify/bin/investigation/tree-pack.mjs
+  - .agents/skills/archify/bin/open-artifact.mjs
+  - .agents/skills/archify/bin/preview.mjs
+  - .agents/skills/archify/bin/recover-output.mjs
+  - .agents/skills/archify/bin/update-notice.mjs
+  - .agents/skills/archify/bin/visual-check-browser.mjs
+  - .agents/skills/archify/bin/visual-check-constants.mjs
+  - .agents/skills/archify/bin/visual-check-diagnostics.mjs
+  - .agents/skills/archify/bin/visual-check-failure.mjs
+  - .agents/skills/archify/bin/visual-check-metrics.mjs
+  - .agents/skills/archify/bin/visual-check-observation.mjs
+  - .agents/skills/archify/bin/visual-check-paths.mjs
+  - .agents/skills/archify/bin/visual-check-run.mjs
+  - .agents/skills/archify/bin/visual-check-state.mjs
+  - .agents/skills/archify/bin/visual-check-transaction.mjs
+  - .agents/skills/archify/bin/visual-check.mjs
   - .agents/skills/archify/brand-marks/README.md
   - .agents/skills/archify/brand-marks/catalog.json
   - .agents/skills/archify/delta/architecture-delta.mjs
@@ -3435,6 +3499,15 @@ dependencies:
   - .agents/skills/archify/modules/code-analysis/LICENSE
   - .agents/skills/archify/modules/code-analysis/NOTICE
   - .agents/skills/archify/modules/code-analysis/README.md
+  - .agents/skills/archify/modules/code-analysis/bin/analyze-run.mjs
+  - .agents/skills/archify/modules/code-analysis/bin/check.mjs
+  - .agents/skills/archify/modules/code-analysis/bin/drift.mjs
+  - .agents/skills/archify/modules/code-analysis/bin/import-review.mjs
+  - .agents/skills/archify/modules/code-analysis/bin/prepare.mjs
+  - .agents/skills/archify/modules/code-analysis/bin/serve.mjs
+  - .agents/skills/archify/modules/code-analysis/bin/task.mjs
+  - .agents/skills/archify/modules/code-analysis/bin/verify-change.mjs
+  - .agents/skills/archify/modules/code-analysis/bin/verify-drift.mjs
   - .agents/skills/archify/modules/code-analysis/config/defaults.json
   - .agents/skills/archify/modules/code-analysis/core/diagnostics.mjs
   - .agents/skills/archify/modules/code-analysis/core/glob.mjs
@@ -4044,6 +4117,70 @@ dependencies:
   - .claude/skills/archify/THIRD_PARTY_NOTICES.md
   - .claude/skills/archify/assets/JetBrainsMono-OFL.txt
   - .claude/skills/archify/assets/template.html
+  - .claude/skills/archify/bin/archify.mjs
+  - .claude/skills/archify/bin/cli/artifact-commands.mjs
+  - .claude/skills/archify/bin/cli/browser-evidence.mjs
+  - .claude/skills/archify/bin/cli/compare-command.mjs
+  - .claude/skills/archify/bin/cli/delivery-command.mjs
+  - .claude/skills/archify/bin/cli/delivery-journal.mjs
+  - .claude/skills/archify/bin/cli/delivery-ownership.mjs
+  - .claude/skills/archify/bin/cli/delivery-paths.mjs
+  - .claude/skills/archify/bin/cli/delivery-provenance.mjs
+  - .claude/skills/archify/bin/cli/delivery-target-state.mjs
+  - .claude/skills/archify/bin/cli/delivery-transaction.mjs
+  - .claude/skills/archify/bin/cli/dispatch.mjs
+  - .claude/skills/archify/bin/cli/draft-guide.mjs
+  - .claude/skills/archify/bin/cli/finalize-command.mjs
+  - .claude/skills/archify/bin/cli/investigation-command.mjs
+  - .claude/skills/archify/bin/cli/maintenance-commands.mjs
+  - .claude/skills/archify/bin/cli/runtime.mjs
+  - .claude/skills/archify/bin/cli/staging.mjs
+  - .claude/skills/archify/bin/cli/text-budgets.mjs
+  - .claude/skills/archify/bin/delivery-update.mjs
+  - .claude/skills/archify/bin/export-svg.mjs
+  - .claude/skills/archify/bin/finalize.mjs
+  - .claude/skills/archify/bin/investigation/anchors.mjs
+  - .claude/skills/archify/bin/investigation/answers.mjs
+  - .claude/skills/archify/bin/investigation/architecture-query.mjs
+  - .claude/skills/archify/bin/investigation/assembly.mjs
+  - .claude/skills/archify/bin/investigation/bindings.mjs
+  - .claude/skills/archify/bin/investigation/boundaries.mjs
+  - .claude/skills/archify/bin/investigation/breadth.mjs
+  - .claude/skills/archify/bin/investigation/compact.mjs
+  - .claude/skills/archify/bin/investigation/dispatch.mjs
+  - .claude/skills/archify/bin/investigation/draft.mjs
+  - .claude/skills/archify/bin/investigation/evidence-book.mjs
+  - .claude/skills/archify/bin/investigation/expand.mjs
+  - .claude/skills/archify/bin/investigation/followups.mjs
+  - .claude/skills/archify/bin/investigation/graph-defaults.mjs
+  - .claude/skills/archify/bin/investigation/graph-draft.mjs
+  - .claude/skills/archify/bin/investigation/inspect.mjs
+  - .claude/skills/archify/bin/investigation/inventory.mjs
+  - .claude/skills/archify/bin/investigation/locality.mjs
+  - .claude/skills/archify/bin/investigation/models.mjs
+  - .claude/skills/archify/bin/investigation/patch.mjs
+  - .claude/skills/archify/bin/investigation/preview.mjs
+  - .claude/skills/archify/bin/investigation/repository-index.mjs
+  - .claude/skills/archify/bin/investigation/search.mjs
+  - .claude/skills/archify/bin/investigation/snapshot.mjs
+  - .claude/skills/archify/bin/investigation/tables.mjs
+  - .claude/skills/archify/bin/investigation/traces.mjs
+  - .claude/skills/archify/bin/investigation/tree-pack.mjs
+  - .claude/skills/archify/bin/open-artifact.mjs
+  - .claude/skills/archify/bin/preview.mjs
+  - .claude/skills/archify/bin/recover-output.mjs
+  - .claude/skills/archify/bin/update-notice.mjs
+  - .claude/skills/archify/bin/visual-check-browser.mjs
+  - .claude/skills/archify/bin/visual-check-constants.mjs
+  - .claude/skills/archify/bin/visual-check-diagnostics.mjs
+  - .claude/skills/archify/bin/visual-check-failure.mjs
+  - .claude/skills/archify/bin/visual-check-metrics.mjs
+  - .claude/skills/archify/bin/visual-check-observation.mjs
+  - .claude/skills/archify/bin/visual-check-paths.mjs
+  - .claude/skills/archify/bin/visual-check-run.mjs
+  - .claude/skills/archify/bin/visual-check-state.mjs
+  - .claude/skills/archify/bin/visual-check-transaction.mjs
+  - .claude/skills/archify/bin/visual-check.mjs
   - .claude/skills/archify/brand-marks/README.md
   - .claude/skills/archify/brand-marks/catalog.json
   - .claude/skills/archify/delta/architecture-delta.mjs
@@ -4152,6 +4289,15 @@ dependencies:
   - .claude/skills/archify/modules/code-analysis/LICENSE
   - .claude/skills/archify/modules/code-analysis/NOTICE
   - .claude/skills/archify/modules/code-analysis/README.md
+  - .claude/skills/archify/modules/code-analysis/bin/analyze-run.mjs
+  - .claude/skills/archify/modules/code-analysis/bin/check.mjs
+  - .claude/skills/archify/modules/code-analysis/bin/drift.mjs
+  - .claude/skills/archify/modules/code-analysis/bin/import-review.mjs
+  - .claude/skills/archify/modules/code-analysis/bin/prepare.mjs
+  - .claude/skills/archify/modules/code-analysis/bin/serve.mjs
+  - .claude/skills/archify/modules/code-analysis/bin/task.mjs
+  - .claude/skills/archify/modules/code-analysis/bin/verify-change.mjs
+  - .claude/skills/archify/modules/code-analysis/bin/verify-drift.mjs
   - .claude/skills/archify/modules/code-analysis/config/defaults.json
   - .claude/skills/archify/modules/code-analysis/core/diagnostics.mjs
   - .claude/skills/archify/modules/code-analysis/core/glob.mjs
@@ -4761,6 +4907,70 @@ dependencies:
     .agents/skills/archify/THIRD_PARTY_NOTICES.md: sha256:2be344cb9f6bb0d406eab5b8a10776208261cd604871026be85ee86e8bd6980d
     .agents/skills/archify/assets/JetBrainsMono-OFL.txt: sha256:c1ab7c666206842a02b35b30770dac0d7a10156ed401c9defc3f02a754d89e90
     .agents/skills/archify/assets/template.html: sha256:a3afd59258bb3845c66f446fb8a8af6fa57ac741a88137b34bba2fbd2d10e8e9
+    .agents/skills/archify/bin/archify.mjs: sha256:df3b4c9dab69805ed80b0b5c92ca45e01084a5e494df2b2a9c40a79cd75adbd0
+    .agents/skills/archify/bin/cli/artifact-commands.mjs: sha256:b77e4b26d76daf89bcd4f90f443b96af2ddfabc0e478c5cc6e9b827ce7719f7f
+    .agents/skills/archify/bin/cli/browser-evidence.mjs: sha256:34574d874e60a19a0ec5e335f8b162205383613a9aebad939278f981a387216d
+    .agents/skills/archify/bin/cli/compare-command.mjs: sha256:cd87f9c5a9b193a329d1c7f84ac3de1febb6254cca7f33333e39fd388ae29c6d
+    .agents/skills/archify/bin/cli/delivery-command.mjs: sha256:a7a0305b03b530fe3cf155ad3b2e18293db8371b62c7fd40501286288ecdfdfa
+    .agents/skills/archify/bin/cli/delivery-journal.mjs: sha256:bf2d077068215d658b21b16376d44c72f4fa62ff881111c0917cbf233de0f3e5
+    .agents/skills/archify/bin/cli/delivery-ownership.mjs: sha256:2fef21e62b49f6f4dc0111c69ec3acf45e77d84958b7c5cf3ea940aef3fb5eff
+    .agents/skills/archify/bin/cli/delivery-paths.mjs: sha256:cc5d627b58d1222b06337c60652c9fb052002c82cecbbcf2f833c3c384b49392
+    .agents/skills/archify/bin/cli/delivery-provenance.mjs: sha256:401015308e4c0bb5c781a5fdf45b5c9943b55d827168291e1c81448683bf0e6e
+    .agents/skills/archify/bin/cli/delivery-target-state.mjs: sha256:a039b425d4ab99c684a35a104c055de0aa20cb1bcbd35382a2eef7b163634c1b
+    .agents/skills/archify/bin/cli/delivery-transaction.mjs: sha256:d2944210dc5f91b3a764117411a6811cd737dc28ee9b036703e818e9a78f941d
+    .agents/skills/archify/bin/cli/dispatch.mjs: sha256:7341d88436ca93578a9ac8fce2f341fd7b8218b1d4774bce2f7e70c92e554acf
+    .agents/skills/archify/bin/cli/draft-guide.mjs: sha256:b5e4da90d2335f71a443fe58c994bb7da3b655d04987901779b0131cf883a930
+    .agents/skills/archify/bin/cli/finalize-command.mjs: sha256:7cd0744431efb2252eaac287a59ecb2bf1bb567f19dd1f057ab50af53b0fa13d
+    .agents/skills/archify/bin/cli/investigation-command.mjs: sha256:9b1de32e7dbe01227224ed3c58ad667bbd3c711d36066ca548b101cf6523ed31
+    .agents/skills/archify/bin/cli/maintenance-commands.mjs: sha256:01f402aa88287cfecdd884e824759523cc4e9491b7687aad670931224844dca6
+    .agents/skills/archify/bin/cli/runtime.mjs: sha256:8185c0757b0612b3a1b781a5b131846e7804377560bfa418e3bee46aa66046b8
+    .agents/skills/archify/bin/cli/staging.mjs: sha256:37e644c866c0ad68eedf48702f07c5da704a16c47ca9dcadaca806dba96c4ddd
+    .agents/skills/archify/bin/cli/text-budgets.mjs: sha256:dec913835a7ba8e77ce454f32e1bcffa269770ffd853baa57eca53101694755c
+    .agents/skills/archify/bin/delivery-update.mjs: sha256:64068e8c8bc2d242a0e44ae8249552adc961d6858dd0067c39b0b9b1445842d8
+    .agents/skills/archify/bin/export-svg.mjs: sha256:002c8f6cf361646cc2e1d781ee00e6d5e50e2f27f668a0d0227ade717975da71
+    .agents/skills/archify/bin/finalize.mjs: sha256:8c420ff572a3727eb8595795ed0af104f92b9d5a3ff5a6f27f44ab541bc5fc12
+    .agents/skills/archify/bin/investigation/anchors.mjs: sha256:e06bebc980763b5cd46091f06874d35c41c71b34ab6aa58e17a59018098477c4
+    .agents/skills/archify/bin/investigation/answers.mjs: sha256:61b0c739ae3a0648b40404f4d6a50329142ef799582689713d322e36ce55d33b
+    .agents/skills/archify/bin/investigation/architecture-query.mjs: sha256:b98efc91e8e7cade3ba0d0fbfedce214400b5e0bb8a1f36ba3e8ffefb8ab26df
+    .agents/skills/archify/bin/investigation/assembly.mjs: sha256:1889d0c66d2ffe0d3cf1e073b630cd768baa5c41bb9cd5edcd87f675fb34ba9a
+    .agents/skills/archify/bin/investigation/bindings.mjs: sha256:df89df6386902936be69f8d529824bff0436dde7af9855bb83351915acf64803
+    .agents/skills/archify/bin/investigation/boundaries.mjs: sha256:8dfe3cf7d644e6d941739cac671af7e2bc0e69bc2b0bbe21a0b17b822e270638
+    .agents/skills/archify/bin/investigation/breadth.mjs: sha256:191e3175e30b351cb79b81f5822b897bf02010cd19839fef3948241c866e3025
+    .agents/skills/archify/bin/investigation/compact.mjs: sha256:96acdbb6943614d22fde77d60d6bc44d752cd2d1bf7b5751e8b40e3db79cfa69
+    .agents/skills/archify/bin/investigation/dispatch.mjs: sha256:aa4f0df98d141c23ad11cff201e8db63fad8e81f42d2eecee71424da515e736b
+    .agents/skills/archify/bin/investigation/draft.mjs: sha256:8b6a3dd1757289836ef9f82b425a6f9f839be1b49f635f8b494b575b48aaf012
+    .agents/skills/archify/bin/investigation/evidence-book.mjs: sha256:f198227b29ec91f38920eed5a7d64b6d069b8e83e6a0d13277387097d961dc3c
+    .agents/skills/archify/bin/investigation/expand.mjs: sha256:3d93b50e26928b17955147c4d1fc6f6d2268ee0cd1edd03234ccb31018913ea6
+    .agents/skills/archify/bin/investigation/followups.mjs: sha256:42b568573faaf5d0b433f262b3ac8f7c9113b9618551eacd397312afe599cd19
+    .agents/skills/archify/bin/investigation/graph-defaults.mjs: sha256:bdd89e21668f853a1c1713b1c9d286a229dba6d210774b3740da0210e7d4fcf6
+    .agents/skills/archify/bin/investigation/graph-draft.mjs: sha256:6e72feff0d13811a615c9bcd3f31bb4b6dce82203c71995be8fe7d585e8b6a32
+    .agents/skills/archify/bin/investigation/inspect.mjs: sha256:3a7e0f4b7c520ba9baa07ae7dab307f65fd45a07c9fc1616e7686addc09fccfd
+    .agents/skills/archify/bin/investigation/inventory.mjs: sha256:2c7780709ea9183f57f67a6d8bb9195bbba926f7b0811d0f9ff1a3fd0565f1dc
+    .agents/skills/archify/bin/investigation/locality.mjs: sha256:f93c5536381296b553dd2cff003d3140b77999564680198686c49917497a75da
+    .agents/skills/archify/bin/investigation/models.mjs: sha256:c4ecac5b3f41c2fe82c49cef96830910eed17f4273787322b5a7e885125d7411
+    .agents/skills/archify/bin/investigation/patch.mjs: sha256:0dd1b8dfc4f7da16ceb00160aa18963a6415f65620e9205dd73967cd1afdaccb
+    .agents/skills/archify/bin/investigation/preview.mjs: sha256:3a0db221b94dcd9f0edc7af5de1d9034cf9b238739f629a9d75322621fbc704e
+    .agents/skills/archify/bin/investigation/repository-index.mjs: sha256:7c9b6ec18c92924656ac20d104a6cf0aac491212d6f9488517c776385e6f9061
+    .agents/skills/archify/bin/investigation/search.mjs: sha256:39291874212363882ed1c974367ccea79e4d11d5478f932d2a349e483b1e08ef
+    .agents/skills/archify/bin/investigation/snapshot.mjs: sha256:cfdf0d5d90989f3545d52be765e569871e382c9a49c5f3b22879b7be71772b5c
+    .agents/skills/archify/bin/investigation/tables.mjs: sha256:6bf89069703c74a29773c2330e032551650e5944767c4166c246534756c48737
+    .agents/skills/archify/bin/investigation/traces.mjs: sha256:2718d2fb31b6dba4ec79f4ecc3e1d16d1a74944a8f3f634205009cf2813d0612
+    .agents/skills/archify/bin/investigation/tree-pack.mjs: sha256:cceed135c969498c05e34e2ff01c46a2fa02fdd0a0c8c1ff84bdbfdae53e9c1f
+    .agents/skills/archify/bin/open-artifact.mjs: sha256:b0ab5f37c4f4556f76040dc862744afe9d4b65f319f35e1f9b505e0344b9c409
+    .agents/skills/archify/bin/preview.mjs: sha256:1a4dbffc2a3611ed360b8fe0d33f510e20c3c62933aaf345379abe5bd5645f51
+    .agents/skills/archify/bin/recover-output.mjs: sha256:b3f7db21b3fc5341326207c1259aa787730120f42179eff50e481b0c6ad1e2d4
+    .agents/skills/archify/bin/update-notice.mjs: sha256:23bcdd6f68d69c76814edd69026df5ec142ed9fab12967ad35c70bc886179e66
+    .agents/skills/archify/bin/visual-check-browser.mjs: sha256:d06747575ee92633e18c2d5064df485a6c47efa8e31c0438671d69337f5fc585
+    .agents/skills/archify/bin/visual-check-constants.mjs: sha256:f420ae2b18ad3ad158b7589b96ad97a0218d232a6658e9a7fb045bd02825f2c0
+    .agents/skills/archify/bin/visual-check-diagnostics.mjs: sha256:3f87e1b6780c085dac88d4fafb7c699a6cacc817efcb3a4896f6ee2064d3fa57
+    .agents/skills/archify/bin/visual-check-failure.mjs: sha256:8d0ca7c507325caaa9f933869b40d45758ce8c1b04c32f3b1c9353c1d77591e8
+    .agents/skills/archify/bin/visual-check-metrics.mjs: sha256:38eab875bf0d3384ca37fc6f59b29e39294872f9b7f4fc016fcbd7cb23586850
+    .agents/skills/archify/bin/visual-check-observation.mjs: sha256:bf8011e68499c017332dc63869fa7847250258847db57b3035a42c767e8b3177
+    .agents/skills/archify/bin/visual-check-paths.mjs: sha256:f7a8342bf98714cf4c3e567d3972394caadd73b4553a7253b5e5c64f5044a5b8
+    .agents/skills/archify/bin/visual-check-run.mjs: sha256:4ac55d53ac80ab62f52b56965debfa3695b5a20692adf118bd4d0109adc20aa0
+    .agents/skills/archify/bin/visual-check-state.mjs: sha256:2843949ba7bc794885433dead4e1bc54f2d7dfeb524e293657ace229fc9592f6
+    .agents/skills/archify/bin/visual-check-transaction.mjs: sha256:5eff9e2f51dc16901924c71b996b111e7eafad3188c1620a72c244ea3c61ef8e
+    .agents/skills/archify/bin/visual-check.mjs: sha256:aab2cac0790687c4301c1e541930c4ad4ab4017f62acdcb9740b8a2a7dce5958
     .agents/skills/archify/brand-marks/README.md: sha256:8b771a16322ce9ea47fdc00b9935e33adf0f3af608f2d735235443e15ef622e2
     .agents/skills/archify/brand-marks/catalog.json: sha256:e1a6c555cbf8ea36fb8100a4a25824e7ab87bebe9871e450ba05b6dea3b036d6
     .agents/skills/archify/delta/architecture-delta.mjs: sha256:40c4ed0dc31ee84eeeb8d53e93e954dfe1d9f1e393c3b17176f91a023d12ce6e
@@ -4869,6 +5079,15 @@ dependencies:
     .agents/skills/archify/modules/code-analysis/LICENSE: sha256:d082b45b4224cdeb6f4fc7200cfed8506c80044dd8ac7da8a301e2b9c27e82b4
     .agents/skills/archify/modules/code-analysis/NOTICE: sha256:42af7f9c29359a60d3e9e94a21ab66391c0012f2d2f548ff927d9368ea6a48af
     .agents/skills/archify/modules/code-analysis/README.md: sha256:764af24bd731dde7a3a386fcacefd9582b26d3e92f9313e7d4b4d4fdbe88c2da
+    .agents/skills/archify/modules/code-analysis/bin/analyze-run.mjs: sha256:bbe5962d8d21b94acfa9566fe58afc8181a03ba50aeb2c3a8c8165fc235ae852
+    .agents/skills/archify/modules/code-analysis/bin/check.mjs: sha256:6de8406191a6284a635930adc02b9e4df05c28ac2c45831d6177964441f7aee7
+    .agents/skills/archify/modules/code-analysis/bin/drift.mjs: sha256:a2806cbc26bd0375673557a32c6d3df92f27d6deb6ea725995844705231fd30a
+    .agents/skills/archify/modules/code-analysis/bin/import-review.mjs: sha256:ff934a4b49fd9ef7e2d6221c42bf95ecaac3a93532667450845af40cf20b275e
+    .agents/skills/archify/modules/code-analysis/bin/prepare.mjs: sha256:4918cd90a058ed304923b92ec658687fbc4dba7b4ae9ea323820e1031fa1fb7b
+    .agents/skills/archify/modules/code-analysis/bin/serve.mjs: sha256:d73c0805c004338fb3bb1ee63e13252a328f7be226df87ce82c912ecf0b6f30b
+    .agents/skills/archify/modules/code-analysis/bin/task.mjs: sha256:ba1730259f8f3722c232e9d754dbe9c201f86fff6663278b885a0c59abd1a1f5
+    .agents/skills/archify/modules/code-analysis/bin/verify-change.mjs: sha256:4be49e441fb4864f5fe56bddaacc03f0ca6b3e3116c8f3b46293298ce0dbabad
+    .agents/skills/archify/modules/code-analysis/bin/verify-drift.mjs: sha256:d3cc3a13166f6a13c4571cbc87704b404fbd8fac931f48ee0742c0149186cce1
     .agents/skills/archify/modules/code-analysis/config/defaults.json: sha256:f00899c436807776d7d5cd095fa3f1e13ab06bf9a6fbe9dad03f59d12e6f8a9b
     .agents/skills/archify/modules/code-analysis/core/diagnostics.mjs: sha256:4aa11347a45650546ec7157298e22b75becc53ae9249033003c8ea3871373712
     .agents/skills/archify/modules/code-analysis/core/glob.mjs: sha256:98b5caaf437f067bab6da322195c513b6732695bf6e96eade9f628b5d48c7ab3
@@ -5478,6 +5697,70 @@ dependencies:
     .claude/skills/archify/THIRD_PARTY_NOTICES.md: sha256:2be344cb9f6bb0d406eab5b8a10776208261cd604871026be85ee86e8bd6980d
     .claude/skills/archify/assets/JetBrainsMono-OFL.txt: sha256:c1ab7c666206842a02b35b30770dac0d7a10156ed401c9defc3f02a754d89e90
     .claude/skills/archify/assets/template.html: sha256:a3afd59258bb3845c66f446fb8a8af6fa57ac741a88137b34bba2fbd2d10e8e9
+    .claude/skills/archify/bin/archify.mjs: sha256:df3b4c9dab69805ed80b0b5c92ca45e01084a5e494df2b2a9c40a79cd75adbd0
+    .claude/skills/archify/bin/cli/artifact-commands.mjs: sha256:b77e4b26d76daf89bcd4f90f443b96af2ddfabc0e478c5cc6e9b827ce7719f7f
+    .claude/skills/archify/bin/cli/browser-evidence.mjs: sha256:34574d874e60a19a0ec5e335f8b162205383613a9aebad939278f981a387216d
+    .claude/skills/archify/bin/cli/compare-command.mjs: sha256:cd87f9c5a9b193a329d1c7f84ac3de1febb6254cca7f33333e39fd388ae29c6d
+    .claude/skills/archify/bin/cli/delivery-command.mjs: sha256:a7a0305b03b530fe3cf155ad3b2e18293db8371b62c7fd40501286288ecdfdfa
+    .claude/skills/archify/bin/cli/delivery-journal.mjs: sha256:bf2d077068215d658b21b16376d44c72f4fa62ff881111c0917cbf233de0f3e5
+    .claude/skills/archify/bin/cli/delivery-ownership.mjs: sha256:2fef21e62b49f6f4dc0111c69ec3acf45e77d84958b7c5cf3ea940aef3fb5eff
+    .claude/skills/archify/bin/cli/delivery-paths.mjs: sha256:cc5d627b58d1222b06337c60652c9fb052002c82cecbbcf2f833c3c384b49392
+    .claude/skills/archify/bin/cli/delivery-provenance.mjs: sha256:401015308e4c0bb5c781a5fdf45b5c9943b55d827168291e1c81448683bf0e6e
+    .claude/skills/archify/bin/cli/delivery-target-state.mjs: sha256:a039b425d4ab99c684a35a104c055de0aa20cb1bcbd35382a2eef7b163634c1b
+    .claude/skills/archify/bin/cli/delivery-transaction.mjs: sha256:d2944210dc5f91b3a764117411a6811cd737dc28ee9b036703e818e9a78f941d
+    .claude/skills/archify/bin/cli/dispatch.mjs: sha256:7341d88436ca93578a9ac8fce2f341fd7b8218b1d4774bce2f7e70c92e554acf
+    .claude/skills/archify/bin/cli/draft-guide.mjs: sha256:b5e4da90d2335f71a443fe58c994bb7da3b655d04987901779b0131cf883a930
+    .claude/skills/archify/bin/cli/finalize-command.mjs: sha256:7cd0744431efb2252eaac287a59ecb2bf1bb567f19dd1f057ab50af53b0fa13d
+    .claude/skills/archify/bin/cli/investigation-command.mjs: sha256:9b1de32e7dbe01227224ed3c58ad667bbd3c711d36066ca548b101cf6523ed31
+    .claude/skills/archify/bin/cli/maintenance-commands.mjs: sha256:01f402aa88287cfecdd884e824759523cc4e9491b7687aad670931224844dca6
+    .claude/skills/archify/bin/cli/runtime.mjs: sha256:8185c0757b0612b3a1b781a5b131846e7804377560bfa418e3bee46aa66046b8
+    .claude/skills/archify/bin/cli/staging.mjs: sha256:37e644c866c0ad68eedf48702f07c5da704a16c47ca9dcadaca806dba96c4ddd
+    .claude/skills/archify/bin/cli/text-budgets.mjs: sha256:dec913835a7ba8e77ce454f32e1bcffa269770ffd853baa57eca53101694755c
+    .claude/skills/archify/bin/delivery-update.mjs: sha256:64068e8c8bc2d242a0e44ae8249552adc961d6858dd0067c39b0b9b1445842d8
+    .claude/skills/archify/bin/export-svg.mjs: sha256:002c8f6cf361646cc2e1d781ee00e6d5e50e2f27f668a0d0227ade717975da71
+    .claude/skills/archify/bin/finalize.mjs: sha256:8c420ff572a3727eb8595795ed0af104f92b9d5a3ff5a6f27f44ab541bc5fc12
+    .claude/skills/archify/bin/investigation/anchors.mjs: sha256:e06bebc980763b5cd46091f06874d35c41c71b34ab6aa58e17a59018098477c4
+    .claude/skills/archify/bin/investigation/answers.mjs: sha256:61b0c739ae3a0648b40404f4d6a50329142ef799582689713d322e36ce55d33b
+    .claude/skills/archify/bin/investigation/architecture-query.mjs: sha256:b98efc91e8e7cade3ba0d0fbfedce214400b5e0bb8a1f36ba3e8ffefb8ab26df
+    .claude/skills/archify/bin/investigation/assembly.mjs: sha256:1889d0c66d2ffe0d3cf1e073b630cd768baa5c41bb9cd5edcd87f675fb34ba9a
+    .claude/skills/archify/bin/investigation/bindings.mjs: sha256:df89df6386902936be69f8d529824bff0436dde7af9855bb83351915acf64803
+    .claude/skills/archify/bin/investigation/boundaries.mjs: sha256:8dfe3cf7d644e6d941739cac671af7e2bc0e69bc2b0bbe21a0b17b822e270638
+    .claude/skills/archify/bin/investigation/breadth.mjs: sha256:191e3175e30b351cb79b81f5822b897bf02010cd19839fef3948241c866e3025
+    .claude/skills/archify/bin/investigation/compact.mjs: sha256:96acdbb6943614d22fde77d60d6bc44d752cd2d1bf7b5751e8b40e3db79cfa69
+    .claude/skills/archify/bin/investigation/dispatch.mjs: sha256:aa4f0df98d141c23ad11cff201e8db63fad8e81f42d2eecee71424da515e736b
+    .claude/skills/archify/bin/investigation/draft.mjs: sha256:8b6a3dd1757289836ef9f82b425a6f9f839be1b49f635f8b494b575b48aaf012
+    .claude/skills/archify/bin/investigation/evidence-book.mjs: sha256:f198227b29ec91f38920eed5a7d64b6d069b8e83e6a0d13277387097d961dc3c
+    .claude/skills/archify/bin/investigation/expand.mjs: sha256:3d93b50e26928b17955147c4d1fc6f6d2268ee0cd1edd03234ccb31018913ea6
+    .claude/skills/archify/bin/investigation/followups.mjs: sha256:42b568573faaf5d0b433f262b3ac8f7c9113b9618551eacd397312afe599cd19
+    .claude/skills/archify/bin/investigation/graph-defaults.mjs: sha256:bdd89e21668f853a1c1713b1c9d286a229dba6d210774b3740da0210e7d4fcf6
+    .claude/skills/archify/bin/investigation/graph-draft.mjs: sha256:6e72feff0d13811a615c9bcd3f31bb4b6dce82203c71995be8fe7d585e8b6a32
+    .claude/skills/archify/bin/investigation/inspect.mjs: sha256:3a7e0f4b7c520ba9baa07ae7dab307f65fd45a07c9fc1616e7686addc09fccfd
+    .claude/skills/archify/bin/investigation/inventory.mjs: sha256:2c7780709ea9183f57f67a6d8bb9195bbba926f7b0811d0f9ff1a3fd0565f1dc
+    .claude/skills/archify/bin/investigation/locality.mjs: sha256:f93c5536381296b553dd2cff003d3140b77999564680198686c49917497a75da
+    .claude/skills/archify/bin/investigation/models.mjs: sha256:c4ecac5b3f41c2fe82c49cef96830910eed17f4273787322b5a7e885125d7411
+    .claude/skills/archify/bin/investigation/patch.mjs: sha256:0dd1b8dfc4f7da16ceb00160aa18963a6415f65620e9205dd73967cd1afdaccb
+    .claude/skills/archify/bin/investigation/preview.mjs: sha256:3a0db221b94dcd9f0edc7af5de1d9034cf9b238739f629a9d75322621fbc704e
+    .claude/skills/archify/bin/investigation/repository-index.mjs: sha256:7c9b6ec18c92924656ac20d104a6cf0aac491212d6f9488517c776385e6f9061
+    .claude/skills/archify/bin/investigation/search.mjs: sha256:39291874212363882ed1c974367ccea79e4d11d5478f932d2a349e483b1e08ef
+    .claude/skills/archify/bin/investigation/snapshot.mjs: sha256:cfdf0d5d90989f3545d52be765e569871e382c9a49c5f3b22879b7be71772b5c
+    .claude/skills/archify/bin/investigation/tables.mjs: sha256:6bf89069703c74a29773c2330e032551650e5944767c4166c246534756c48737
+    .claude/skills/archify/bin/investigation/traces.mjs: sha256:2718d2fb31b6dba4ec79f4ecc3e1d16d1a74944a8f3f634205009cf2813d0612
+    .claude/skills/archify/bin/investigation/tree-pack.mjs: sha256:cceed135c969498c05e34e2ff01c46a2fa02fdd0a0c8c1ff84bdbfdae53e9c1f
+    .claude/skills/archify/bin/open-artifact.mjs: sha256:b0ab5f37c4f4556f76040dc862744afe9d4b65f319f35e1f9b505e0344b9c409
+    .claude/skills/archify/bin/preview.mjs: sha256:1a4dbffc2a3611ed360b8fe0d33f510e20c3c62933aaf345379abe5bd5645f51
+    .claude/skills/archify/bin/recover-output.mjs: sha256:b3f7db21b3fc5341326207c1259aa787730120f42179eff50e481b0c6ad1e2d4
+    .claude/skills/archify/bin/update-notice.mjs: sha256:23bcdd6f68d69c76814edd69026df5ec142ed9fab12967ad35c70bc886179e66
+    .claude/skills/archify/bin/visual-check-browser.mjs: sha256:d06747575ee92633e18c2d5064df485a6c47efa8e31c0438671d69337f5fc585
+    .claude/skills/archify/bin/visual-check-constants.mjs: sha256:f420ae2b18ad3ad158b7589b96ad97a0218d232a6658e9a7fb045bd02825f2c0
+    .claude/skills/archify/bin/visual-check-diagnostics.mjs: sha256:3f87e1b6780c085dac88d4fafb7c699a6cacc817efcb3a4896f6ee2064d3fa57
+    .claude/skills/archify/bin/visual-check-failure.mjs: sha256:8d0ca7c507325caaa9f933869b40d45758ce8c1b04c32f3b1c9353c1d77591e8
+    .claude/skills/archify/bin/visual-check-metrics.mjs: sha256:38eab875bf0d3384ca37fc6f59b29e39294872f9b7f4fc016fcbd7cb23586850
+    .claude/skills/archify/bin/visual-check-observation.mjs: sha256:bf8011e68499c017332dc63869fa7847250258847db57b3035a42c767e8b3177
+    .claude/skills/archify/bin/visual-check-paths.mjs: sha256:f7a8342bf98714cf4c3e567d3972394caadd73b4553a7253b5e5c64f5044a5b8
+    .claude/skills/archify/bin/visual-check-run.mjs: sha256:4ac55d53ac80ab62f52b56965debfa3695b5a20692adf118bd4d0109adc20aa0
+    .claude/skills/archify/bin/visual-check-state.mjs: sha256:2843949ba7bc794885433dead4e1bc54f2d7dfeb524e293657ace229fc9592f6
+    .claude/skills/archify/bin/visual-check-transaction.mjs: sha256:5eff9e2f51dc16901924c71b996b111e7eafad3188c1620a72c244ea3c61ef8e
+    .claude/skills/archify/bin/visual-check.mjs: sha256:aab2cac0790687c4301c1e541930c4ad4ab4017f62acdcb9740b8a2a7dce5958
     .claude/skills/archify/brand-marks/README.md: sha256:8b771a16322ce9ea47fdc00b9935e33adf0f3af608f2d735235443e15ef622e2
     .claude/skills/archify/brand-marks/catalog.json: sha256:e1a6c555cbf8ea36fb8100a4a25824e7ab87bebe9871e450ba05b6dea3b036d6
     .claude/skills/archify/delta/architecture-delta.mjs: sha256:40c4ed0dc31ee84eeeb8d53e93e954dfe1d9f1e393c3b17176f91a023d12ce6e
@@ -5586,6 +5869,15 @@ dependencies:
     .claude/skills/archify/modules/code-analysis/LICENSE: sha256:d082b45b4224cdeb6f4fc7200cfed8506c80044dd8ac7da8a301e2b9c27e82b4
     .claude/skills/archify/modules/code-analysis/NOTICE: sha256:42af7f9c29359a60d3e9e94a21ab66391c0012f2d2f548ff927d9368ea6a48af
     .claude/skills/archify/modules/code-analysis/README.md: sha256:764af24bd731dde7a3a386fcacefd9582b26d3e92f9313e7d4b4d4fdbe88c2da
+    .claude/skills/archify/modules/code-analysis/bin/analyze-run.mjs: sha256:bbe5962d8d21b94acfa9566fe58afc8181a03ba50aeb2c3a8c8165fc235ae852
+    .claude/skills/archify/modules/code-analysis/bin/check.mjs: sha256:6de8406191a6284a635930adc02b9e4df05c28ac2c45831d6177964441f7aee7
+    .claude/skills/archify/modules/code-analysis/bin/drift.mjs: sha256:a2806cbc26bd0375673557a32c6d3df92f27d6deb6ea725995844705231fd30a
+    .claude/skills/archify/modules/code-analysis/bin/import-review.mjs: sha256:ff934a4b49fd9ef7e2d6221c42bf95ecaac3a93532667450845af40cf20b275e
+    .claude/skills/archify/modules/code-analysis/bin/prepare.mjs: sha256:4918cd90a058ed304923b92ec658687fbc4dba7b4ae9ea323820e1031fa1fb7b
+    .claude/skills/archify/modules/code-analysis/bin/serve.mjs: sha256:d73c0805c004338fb3bb1ee63e13252a328f7be226df87ce82c912ecf0b6f30b
+    .claude/skills/archify/modules/code-analysis/bin/task.mjs: sha256:ba1730259f8f3722c232e9d754dbe9c201f86fff6663278b885a0c59abd1a1f5
+    .claude/skills/archify/modules/code-analysis/bin/verify-change.mjs: sha256:4be49e441fb4864f5fe56bddaacc03f0ca6b3e3116c8f3b46293298ce0dbabad
+    .claude/skills/archify/modules/code-analysis/bin/verify-drift.mjs: sha256:d3cc3a13166f6a13c4571cbc87704b404fbd8fac931f48ee0742c0149186cce1
     .claude/skills/archify/modules/code-analysis/config/defaults.json: sha256:f00899c436807776d7d5cd095fa3f1e13ab06bf9a6fbe9dad03f59d12e6f8a9b
     .claude/skills/archify/modules/code-analysis/core/diagnostics.mjs: sha256:4aa11347a45650546ec7157298e22b75becc53ae9249033003c8ea3871373712
     .claude/skills/archify/modules/code-analysis/core/glob.mjs: sha256:98b5caaf437f067bab6da322195c513b6732695bf6e96eade9f628b5d48c7ab3
@@ -6202,17 +6494,21 @@ dependencies:
   - .agents/skills/archify-pr
   - .agents/skills/archify-pr/LICENSE
   - .agents/skills/archify-pr/SKILL.md
+  - .agents/skills/archify-pr/bin/archify-pr.mjs
   - .agents/skills/archify-pr/references/pr-workflow.md
   - .claude/skills/archify-pr
   - .claude/skills/archify-pr/LICENSE
   - .claude/skills/archify-pr/SKILL.md
+  - .claude/skills/archify-pr/bin/archify-pr.mjs
   - .claude/skills/archify-pr/references/pr-workflow.md
   deployed_file_hashes:
     .agents/skills/archify-pr/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     .agents/skills/archify-pr/SKILL.md: sha256:b92809d462e06a3daa0ddb23aef431032ddd5597d150276b542a20ff0cd58335
+    .agents/skills/archify-pr/bin/archify-pr.mjs: sha256:b2d5f6549373fa59a3ca4da98ef10d9a37c8761dd0f330dd4c20a6a573d88546
     .agents/skills/archify-pr/references/pr-workflow.md: sha256:1f32612fb9cc6fea0cfc23eb2193703c78e4de3f1b7c7849b0d6f3c4ce14f55d
     .claude/skills/archify-pr/LICENSE: sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     .claude/skills/archify-pr/SKILL.md: sha256:b92809d462e06a3daa0ddb23aef431032ddd5597d150276b542a20ff0cd58335
+    .claude/skills/archify-pr/bin/archify-pr.mjs: sha256:b2d5f6549373fa59a3ca4da98ef10d9a37c8761dd0f330dd4c20a6a573d88546
     .claude/skills/archify-pr/references/pr-workflow.md: sha256:1f32612fb9cc6fea0cfc23eb2193703c78e4de3f1b7c7849b0d6f3c4ce14f55d
   content_hash: sha256:d0b94b7091aaea36e29ef0f7f53a24e8033f3c4f0e9ce5a60b3bb5490fe1ad0e
 - repo_url: vercel-labs/agent-skills
@@ -6852,6 +7148,15 @@ deployments:
   content_hash: sha256:b92809d462e06a3daa0ddb23aef431032ddd5597d150276b542a20ff0cd58335
 - kind: project-relative
   target: claude
+  value: .claude/skills/archify-pr/bin/archify-pr.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify-pr
+  active_owner: tt-a1i/archify/archify-pr
+  content_hash: sha256:b2d5f6549373fa59a3ca4da98ef10d9a37c8761dd0f330dd4c20a6a573d88546
+- kind: project-relative
+  target: claude
   value: .claude/skills/archify-pr/references/pr-workflow.md
   runtime: null
   scope: project
@@ -6922,6 +7227,582 @@ deployments:
   - tt-a1i/archify/archify
   active_owner: tt-a1i/archify/archify
   content_hash: sha256:a3afd59258bb3845c66f446fb8a8af6fa57ac741a88137b34bba2fbd2d10e8e9
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/archify.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:df3b4c9dab69805ed80b0b5c92ca45e01084a5e494df2b2a9c40a79cd75adbd0
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/artifact-commands.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:b77e4b26d76daf89bcd4f90f443b96af2ddfabc0e478c5cc6e9b827ce7719f7f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/browser-evidence.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:34574d874e60a19a0ec5e335f8b162205383613a9aebad939278f981a387216d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/compare-command.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:cd87f9c5a9b193a329d1c7f84ac3de1febb6254cca7f33333e39fd388ae29c6d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/delivery-command.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:a7a0305b03b530fe3cf155ad3b2e18293db8371b62c7fd40501286288ecdfdfa
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/delivery-journal.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:bf2d077068215d658b21b16376d44c72f4fa62ff881111c0917cbf233de0f3e5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/delivery-ownership.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:2fef21e62b49f6f4dc0111c69ec3acf45e77d84958b7c5cf3ea940aef3fb5eff
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/delivery-paths.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:cc5d627b58d1222b06337c60652c9fb052002c82cecbbcf2f833c3c384b49392
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/delivery-provenance.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:401015308e4c0bb5c781a5fdf45b5c9943b55d827168291e1c81448683bf0e6e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/delivery-target-state.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:a039b425d4ab99c684a35a104c055de0aa20cb1bcbd35382a2eef7b163634c1b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/delivery-transaction.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:d2944210dc5f91b3a764117411a6811cd737dc28ee9b036703e818e9a78f941d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/dispatch.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:7341d88436ca93578a9ac8fce2f341fd7b8218b1d4774bce2f7e70c92e554acf
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/draft-guide.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:b5e4da90d2335f71a443fe58c994bb7da3b655d04987901779b0131cf883a930
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/finalize-command.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:7cd0744431efb2252eaac287a59ecb2bf1bb567f19dd1f057ab50af53b0fa13d
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/investigation-command.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:9b1de32e7dbe01227224ed3c58ad667bbd3c711d36066ca548b101cf6523ed31
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/maintenance-commands.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:01f402aa88287cfecdd884e824759523cc4e9491b7687aad670931224844dca6
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/runtime.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:8185c0757b0612b3a1b781a5b131846e7804377560bfa418e3bee46aa66046b8
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/staging.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:37e644c866c0ad68eedf48702f07c5da704a16c47ca9dcadaca806dba96c4ddd
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/cli/text-budgets.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:dec913835a7ba8e77ce454f32e1bcffa269770ffd853baa57eca53101694755c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/delivery-update.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:64068e8c8bc2d242a0e44ae8249552adc961d6858dd0067c39b0b9b1445842d8
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/export-svg.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:002c8f6cf361646cc2e1d781ee00e6d5e50e2f27f668a0d0227ade717975da71
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/finalize.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:8c420ff572a3727eb8595795ed0af104f92b9d5a3ff5a6f27f44ab541bc5fc12
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/anchors.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:e06bebc980763b5cd46091f06874d35c41c71b34ab6aa58e17a59018098477c4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/answers.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:61b0c739ae3a0648b40404f4d6a50329142ef799582689713d322e36ce55d33b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/architecture-query.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:b98efc91e8e7cade3ba0d0fbfedce214400b5e0bb8a1f36ba3e8ffefb8ab26df
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/assembly.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:1889d0c66d2ffe0d3cf1e073b630cd768baa5c41bb9cd5edcd87f675fb34ba9a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/bindings.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:df89df6386902936be69f8d529824bff0436dde7af9855bb83351915acf64803
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/boundaries.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:8dfe3cf7d644e6d941739cac671af7e2bc0e69bc2b0bbe21a0b17b822e270638
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/breadth.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:191e3175e30b351cb79b81f5822b897bf02010cd19839fef3948241c866e3025
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/compact.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:96acdbb6943614d22fde77d60d6bc44d752cd2d1bf7b5751e8b40e3db79cfa69
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/dispatch.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:aa4f0df98d141c23ad11cff201e8db63fad8e81f42d2eecee71424da515e736b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/draft.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:8b6a3dd1757289836ef9f82b425a6f9f839be1b49f635f8b494b575b48aaf012
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/evidence-book.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:f198227b29ec91f38920eed5a7d64b6d069b8e83e6a0d13277387097d961dc3c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/expand.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:3d93b50e26928b17955147c4d1fc6f6d2268ee0cd1edd03234ccb31018913ea6
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/followups.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:42b568573faaf5d0b433f262b3ac8f7c9113b9618551eacd397312afe599cd19
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/graph-defaults.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:bdd89e21668f853a1c1713b1c9d286a229dba6d210774b3740da0210e7d4fcf6
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/graph-draft.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:6e72feff0d13811a615c9bcd3f31bb4b6dce82203c71995be8fe7d585e8b6a32
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/inspect.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:3a7e0f4b7c520ba9baa07ae7dab307f65fd45a07c9fc1616e7686addc09fccfd
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/inventory.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:2c7780709ea9183f57f67a6d8bb9195bbba926f7b0811d0f9ff1a3fd0565f1dc
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/locality.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:f93c5536381296b553dd2cff003d3140b77999564680198686c49917497a75da
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/models.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:c4ecac5b3f41c2fe82c49cef96830910eed17f4273787322b5a7e885125d7411
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/patch.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:0dd1b8dfc4f7da16ceb00160aa18963a6415f65620e9205dd73967cd1afdaccb
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/preview.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:3a0db221b94dcd9f0edc7af5de1d9034cf9b238739f629a9d75322621fbc704e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/repository-index.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:7c9b6ec18c92924656ac20d104a6cf0aac491212d6f9488517c776385e6f9061
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/search.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:39291874212363882ed1c974367ccea79e4d11d5478f932d2a349e483b1e08ef
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/snapshot.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:cfdf0d5d90989f3545d52be765e569871e382c9a49c5f3b22879b7be71772b5c
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/tables.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:6bf89069703c74a29773c2330e032551650e5944767c4166c246534756c48737
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/traces.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:2718d2fb31b6dba4ec79f4ecc3e1d16d1a74944a8f3f634205009cf2813d0612
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/investigation/tree-pack.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:cceed135c969498c05e34e2ff01c46a2fa02fdd0a0c8c1ff84bdbfdae53e9c1f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/open-artifact.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:b0ab5f37c4f4556f76040dc862744afe9d4b65f319f35e1f9b505e0344b9c409
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/preview.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:1a4dbffc2a3611ed360b8fe0d33f510e20c3c62933aaf345379abe5bd5645f51
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/recover-output.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:b3f7db21b3fc5341326207c1259aa787730120f42179eff50e481b0c6ad1e2d4
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/update-notice.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:23bcdd6f68d69c76814edd69026df5ec142ed9fab12967ad35c70bc886179e66
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/visual-check-browser.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:d06747575ee92633e18c2d5064df485a6c47efa8e31c0438671d69337f5fc585
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/visual-check-constants.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:f420ae2b18ad3ad158b7589b96ad97a0218d232a6658e9a7fb045bd02825f2c0
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/visual-check-diagnostics.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:3f87e1b6780c085dac88d4fafb7c699a6cacc817efcb3a4896f6ee2064d3fa57
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/visual-check-failure.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:8d0ca7c507325caaa9f933869b40d45758ce8c1b04c32f3b1c9353c1d77591e8
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/visual-check-metrics.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:38eab875bf0d3384ca37fc6f59b29e39294872f9b7f4fc016fcbd7cb23586850
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/visual-check-observation.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:bf8011e68499c017332dc63869fa7847250258847db57b3035a42c767e8b3177
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/visual-check-paths.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:f7a8342bf98714cf4c3e567d3972394caadd73b4553a7253b5e5c64f5044a5b8
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/visual-check-run.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:4ac55d53ac80ab62f52b56965debfa3695b5a20692adf118bd4d0109adc20aa0
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/visual-check-state.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:2843949ba7bc794885433dead4e1bc54f2d7dfeb524e293657ace229fc9592f6
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/visual-check-transaction.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:5eff9e2f51dc16901924c71b996b111e7eafad3188c1620a72c244ea3c61ef8e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/bin/visual-check.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:aab2cac0790687c4301c1e541930c4ad4ab4017f62acdcb9740b8a2a7dce5958
 - kind: project-relative
   target: claude
   value: .claude/skills/archify/brand-marks/README.md
@@ -7894,6 +8775,87 @@ deployments:
   - tt-a1i/archify/archify
   active_owner: tt-a1i/archify/archify
   content_hash: sha256:764af24bd731dde7a3a386fcacefd9582b26d3e92f9313e7d4b4d4fdbe88c2da
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/modules/code-analysis/bin/analyze-run.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:bbe5962d8d21b94acfa9566fe58afc8181a03ba50aeb2c3a8c8165fc235ae852
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/modules/code-analysis/bin/check.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:6de8406191a6284a635930adc02b9e4df05c28ac2c45831d6177964441f7aee7
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/modules/code-analysis/bin/drift.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:a2806cbc26bd0375673557a32c6d3df92f27d6deb6ea725995844705231fd30a
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/modules/code-analysis/bin/import-review.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:ff934a4b49fd9ef7e2d6221c42bf95ecaac3a93532667450845af40cf20b275e
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/modules/code-analysis/bin/prepare.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:4918cd90a058ed304923b92ec658687fbc4dba7b4ae9ea323820e1031fa1fb7b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/modules/code-analysis/bin/serve.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:d73c0805c004338fb3bb1ee63e13252a328f7be226df87ce82c912ecf0b6f30b
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/modules/code-analysis/bin/task.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:ba1730259f8f3722c232e9d754dbe9c201f86fff6663278b885a0c59abd1a1f5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/modules/code-analysis/bin/verify-change.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:4be49e441fb4864f5fe56bddaacc03f0ca6b3e3116c8f3b46293298ce0dbabad
+- kind: project-relative
+  target: claude
+  value: .claude/skills/archify/modules/code-analysis/bin/verify-drift.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:d3cc3a13166f6a13c4571cbc87704b404fbd8fac931f48ee0742c0149186cce1
 - kind: project-relative
   target: claude
   value: .claude/skills/archify/modules/code-analysis/config/defaults.json
@@ -21099,6 +22061,15 @@ deployments:
   content_hash: sha256:b92809d462e06a3daa0ddb23aef431032ddd5597d150276b542a20ff0cd58335
 - kind: project-relative
   target: codex
+  value: .agents/skills/archify-pr/bin/archify-pr.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify-pr
+  active_owner: tt-a1i/archify/archify-pr
+  content_hash: sha256:b2d5f6549373fa59a3ca4da98ef10d9a37c8761dd0f330dd4c20a6a573d88546
+- kind: project-relative
+  target: codex
   value: .agents/skills/archify-pr/references/pr-workflow.md
   runtime: null
   scope: project
@@ -21169,6 +22140,582 @@ deployments:
   - tt-a1i/archify/archify
   active_owner: tt-a1i/archify/archify
   content_hash: sha256:a3afd59258bb3845c66f446fb8a8af6fa57ac741a88137b34bba2fbd2d10e8e9
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/archify.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:df3b4c9dab69805ed80b0b5c92ca45e01084a5e494df2b2a9c40a79cd75adbd0
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/artifact-commands.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:b77e4b26d76daf89bcd4f90f443b96af2ddfabc0e478c5cc6e9b827ce7719f7f
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/browser-evidence.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:34574d874e60a19a0ec5e335f8b162205383613a9aebad939278f981a387216d
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/compare-command.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:cd87f9c5a9b193a329d1c7f84ac3de1febb6254cca7f33333e39fd388ae29c6d
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/delivery-command.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:a7a0305b03b530fe3cf155ad3b2e18293db8371b62c7fd40501286288ecdfdfa
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/delivery-journal.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:bf2d077068215d658b21b16376d44c72f4fa62ff881111c0917cbf233de0f3e5
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/delivery-ownership.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:2fef21e62b49f6f4dc0111c69ec3acf45e77d84958b7c5cf3ea940aef3fb5eff
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/delivery-paths.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:cc5d627b58d1222b06337c60652c9fb052002c82cecbbcf2f833c3c384b49392
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/delivery-provenance.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:401015308e4c0bb5c781a5fdf45b5c9943b55d827168291e1c81448683bf0e6e
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/delivery-target-state.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:a039b425d4ab99c684a35a104c055de0aa20cb1bcbd35382a2eef7b163634c1b
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/delivery-transaction.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:d2944210dc5f91b3a764117411a6811cd737dc28ee9b036703e818e9a78f941d
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/dispatch.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:7341d88436ca93578a9ac8fce2f341fd7b8218b1d4774bce2f7e70c92e554acf
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/draft-guide.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:b5e4da90d2335f71a443fe58c994bb7da3b655d04987901779b0131cf883a930
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/finalize-command.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:7cd0744431efb2252eaac287a59ecb2bf1bb567f19dd1f057ab50af53b0fa13d
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/investigation-command.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:9b1de32e7dbe01227224ed3c58ad667bbd3c711d36066ca548b101cf6523ed31
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/maintenance-commands.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:01f402aa88287cfecdd884e824759523cc4e9491b7687aad670931224844dca6
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/runtime.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:8185c0757b0612b3a1b781a5b131846e7804377560bfa418e3bee46aa66046b8
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/staging.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:37e644c866c0ad68eedf48702f07c5da704a16c47ca9dcadaca806dba96c4ddd
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/cli/text-budgets.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:dec913835a7ba8e77ce454f32e1bcffa269770ffd853baa57eca53101694755c
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/delivery-update.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:64068e8c8bc2d242a0e44ae8249552adc961d6858dd0067c39b0b9b1445842d8
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/export-svg.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:002c8f6cf361646cc2e1d781ee00e6d5e50e2f27f668a0d0227ade717975da71
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/finalize.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:8c420ff572a3727eb8595795ed0af104f92b9d5a3ff5a6f27f44ab541bc5fc12
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/anchors.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:e06bebc980763b5cd46091f06874d35c41c71b34ab6aa58e17a59018098477c4
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/answers.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:61b0c739ae3a0648b40404f4d6a50329142ef799582689713d322e36ce55d33b
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/architecture-query.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:b98efc91e8e7cade3ba0d0fbfedce214400b5e0bb8a1f36ba3e8ffefb8ab26df
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/assembly.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:1889d0c66d2ffe0d3cf1e073b630cd768baa5c41bb9cd5edcd87f675fb34ba9a
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/bindings.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:df89df6386902936be69f8d529824bff0436dde7af9855bb83351915acf64803
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/boundaries.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:8dfe3cf7d644e6d941739cac671af7e2bc0e69bc2b0bbe21a0b17b822e270638
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/breadth.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:191e3175e30b351cb79b81f5822b897bf02010cd19839fef3948241c866e3025
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/compact.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:96acdbb6943614d22fde77d60d6bc44d752cd2d1bf7b5751e8b40e3db79cfa69
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/dispatch.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:aa4f0df98d141c23ad11cff201e8db63fad8e81f42d2eecee71424da515e736b
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/draft.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:8b6a3dd1757289836ef9f82b425a6f9f839be1b49f635f8b494b575b48aaf012
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/evidence-book.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:f198227b29ec91f38920eed5a7d64b6d069b8e83e6a0d13277387097d961dc3c
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/expand.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:3d93b50e26928b17955147c4d1fc6f6d2268ee0cd1edd03234ccb31018913ea6
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/followups.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:42b568573faaf5d0b433f262b3ac8f7c9113b9618551eacd397312afe599cd19
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/graph-defaults.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:bdd89e21668f853a1c1713b1c9d286a229dba6d210774b3740da0210e7d4fcf6
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/graph-draft.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:6e72feff0d13811a615c9bcd3f31bb4b6dce82203c71995be8fe7d585e8b6a32
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/inspect.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:3a7e0f4b7c520ba9baa07ae7dab307f65fd45a07c9fc1616e7686addc09fccfd
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/inventory.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:2c7780709ea9183f57f67a6d8bb9195bbba926f7b0811d0f9ff1a3fd0565f1dc
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/locality.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:f93c5536381296b553dd2cff003d3140b77999564680198686c49917497a75da
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/models.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:c4ecac5b3f41c2fe82c49cef96830910eed17f4273787322b5a7e885125d7411
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/patch.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:0dd1b8dfc4f7da16ceb00160aa18963a6415f65620e9205dd73967cd1afdaccb
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/preview.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:3a0db221b94dcd9f0edc7af5de1d9034cf9b238739f629a9d75322621fbc704e
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/repository-index.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:7c9b6ec18c92924656ac20d104a6cf0aac491212d6f9488517c776385e6f9061
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/search.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:39291874212363882ed1c974367ccea79e4d11d5478f932d2a349e483b1e08ef
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/snapshot.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:cfdf0d5d90989f3545d52be765e569871e382c9a49c5f3b22879b7be71772b5c
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/tables.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:6bf89069703c74a29773c2330e032551650e5944767c4166c246534756c48737
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/traces.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:2718d2fb31b6dba4ec79f4ecc3e1d16d1a74944a8f3f634205009cf2813d0612
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/investigation/tree-pack.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:cceed135c969498c05e34e2ff01c46a2fa02fdd0a0c8c1ff84bdbfdae53e9c1f
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/open-artifact.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:b0ab5f37c4f4556f76040dc862744afe9d4b65f319f35e1f9b505e0344b9c409
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/preview.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:1a4dbffc2a3611ed360b8fe0d33f510e20c3c62933aaf345379abe5bd5645f51
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/recover-output.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:b3f7db21b3fc5341326207c1259aa787730120f42179eff50e481b0c6ad1e2d4
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/update-notice.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:23bcdd6f68d69c76814edd69026df5ec142ed9fab12967ad35c70bc886179e66
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/visual-check-browser.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:d06747575ee92633e18c2d5064df485a6c47efa8e31c0438671d69337f5fc585
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/visual-check-constants.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:f420ae2b18ad3ad158b7589b96ad97a0218d232a6658e9a7fb045bd02825f2c0
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/visual-check-diagnostics.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:3f87e1b6780c085dac88d4fafb7c699a6cacc817efcb3a4896f6ee2064d3fa57
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/visual-check-failure.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:8d0ca7c507325caaa9f933869b40d45758ce8c1b04c32f3b1c9353c1d77591e8
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/visual-check-metrics.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:38eab875bf0d3384ca37fc6f59b29e39294872f9b7f4fc016fcbd7cb23586850
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/visual-check-observation.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:bf8011e68499c017332dc63869fa7847250258847db57b3035a42c767e8b3177
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/visual-check-paths.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:f7a8342bf98714cf4c3e567d3972394caadd73b4553a7253b5e5c64f5044a5b8
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/visual-check-run.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:4ac55d53ac80ab62f52b56965debfa3695b5a20692adf118bd4d0109adc20aa0
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/visual-check-state.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:2843949ba7bc794885433dead4e1bc54f2d7dfeb524e293657ace229fc9592f6
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/visual-check-transaction.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:5eff9e2f51dc16901924c71b996b111e7eafad3188c1620a72c244ea3c61ef8e
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/bin/visual-check.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:aab2cac0790687c4301c1e541930c4ad4ab4017f62acdcb9740b8a2a7dce5958
 - kind: project-relative
   target: codex
   value: .agents/skills/archify/brand-marks/README.md
@@ -22141,6 +23688,87 @@ deployments:
   - tt-a1i/archify/archify
   active_owner: tt-a1i/archify/archify
   content_hash: sha256:764af24bd731dde7a3a386fcacefd9582b26d3e92f9313e7d4b4d4fdbe88c2da
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/modules/code-analysis/bin/analyze-run.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:bbe5962d8d21b94acfa9566fe58afc8181a03ba50aeb2c3a8c8165fc235ae852
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/modules/code-analysis/bin/check.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:6de8406191a6284a635930adc02b9e4df05c28ac2c45831d6177964441f7aee7
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/modules/code-analysis/bin/drift.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:a2806cbc26bd0375673557a32c6d3df92f27d6deb6ea725995844705231fd30a
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/modules/code-analysis/bin/import-review.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:ff934a4b49fd9ef7e2d6221c42bf95ecaac3a93532667450845af40cf20b275e
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/modules/code-analysis/bin/prepare.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:4918cd90a058ed304923b92ec658687fbc4dba7b4ae9ea323820e1031fa1fb7b
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/modules/code-analysis/bin/serve.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:d73c0805c004338fb3bb1ee63e13252a328f7be226df87ce82c912ecf0b6f30b
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/modules/code-analysis/bin/task.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:ba1730259f8f3722c232e9d754dbe9c201f86fff6663278b885a0c59abd1a1f5
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/modules/code-analysis/bin/verify-change.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:4be49e441fb4864f5fe56bddaacc03f0ca6b3e3116c8f3b46293298ce0dbabad
+- kind: project-relative
+  target: codex
+  value: .agents/skills/archify/modules/code-analysis/bin/verify-drift.mjs
+  runtime: null
+  scope: project
+  owners:
+  - tt-a1i/archify/archify
+  active_owner: tt-a1i/archify/archify
+  content_hash: sha256:d3cc3a13166f6a13c4571cbc87704b404fbd8fac931f48ee0742c0149186cce1
 - kind: project-relative
   target: codex
   value: .agents/skills/archify/modules/code-analysis/config/defaults.json
