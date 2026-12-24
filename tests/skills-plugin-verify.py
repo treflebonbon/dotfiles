@@ -11,7 +11,7 @@ import tempfile
 import textwrap
 import tomllib
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from importlib.machinery import SourceFileLoader
 from unittest.mock import patch
@@ -1020,15 +1020,24 @@ class VerifyCheckoutTests(unittest.TestCase):
                     installed.write_text(json.dumps({"version": version, "source": str(source), "install_path": str(install)}))
                     print(json.dumps({"installed": True}))
                 elif args[:3] == ["plugin", "list", "--json"]:
-                    if not installed.exists():
+                    mode = os.environ.get("MOCK_CODEX_LIST")
+                    if mode == "failure":
+                        sys.exit(74)
+                    if mode == "slow":
+                        import time
+                        (home / "list.pid").write_text(str(os.getpid()))
+                        time.sleep(5)
+                    if mode == "missing" or not installed.exists():
                         print(json.dumps({"installed": [], "available": []}))
                     else:
                         state = json.loads(installed.read_text())
+                        if mode == "wrong-version":
+                            state["version"] = "0.0.1"
                         source = Path(state["source"])
                         print(json.dumps({"installed": [{
                             "pluginId": "treflebonbon-skills@treflebonbon", "name": "treflebonbon-skills",
                             "marketplaceName": "treflebonbon", "version": state["version"], "installed": True,
-                            "enabled": True, "source": {"source": "local", "path": str(source)},
+                            "enabled": mode != "disabled", "source": {"source": "local", "path": str(source)},
                             "marketplaceSource": {"sourceType": "local", "source": str(source)}
                         }]}))
                 else:
@@ -1064,7 +1073,7 @@ class VerifyCheckoutTests(unittest.TestCase):
             first_sync = [
                 ["plugin", "marketplace", "add", str(self.source), "--json"],
                 ["plugin", "add", "treflebonbon-skills@treflebonbon", "--json"],
-                ["plugin", "list", "--json"],
+                ["plugin", "list", "--json", "--marketplace", "treflebonbon"],
             ]
             self.assertEqual(calls, first_sync)
             self.assertEqual(
@@ -1082,6 +1091,14 @@ class VerifyCheckoutTests(unittest.TestCase):
                 config["marketplaces"]["treflebonbon"]["source"], str(self.source)
             )
             self.assertEqual(legacy.read_text(), "legacy\n")
+
+            with (
+                patch.dict(os.environ, {"MOCK_CODEX_LIST": "failure"}),
+                self.assertRaisesRegex(
+                    sync_skills_plugin.PluginCliError, "inventory .* failed"
+                ),
+            ):
+                sync_skills_plugin.sync_codex(self.root, self.source, self.pin, home)
 
             cache = home / "plugins/cache/treflebonbon/treflebonbon-skills/0.2.1"
             (cache / "README.md").write_text("tampered\n")
@@ -1189,7 +1206,7 @@ class VerifyCheckoutTests(unittest.TestCase):
             ]
             self.assertEqual(
                 commands[command_counts[codex_home] :],
-                [["plugin", "list", "--json"]],
+                [["plugin", "list", "--json", "--marketplace", "treflebonbon"]],
             )
         self.assertEqual(
             [json.loads(line) for line in claude_log.read_text().splitlines()][
@@ -1367,6 +1384,64 @@ class VerifyCheckoutTests(unittest.TestCase):
                     source_root=self.source,
                     receipt_file=receipt_file,
                 )
+
+    def test_verify_only_rejects_codex_inventory_errors(self) -> None:
+        home = self.temporary / "home"
+        codex_home = home / ".codex"
+        (home / ".claude").mkdir(parents=True)
+        clis = [self.make_mock_claude(), self.make_mock_codex(), self.make_mock_agy()]
+        pin_file = home / ".config/nix-devshell/skills-plugin.json"
+        pin_file.parent.mkdir(parents=True)
+        pin_file.write_text(json.dumps(self.pin))
+        checkout = home / ".cache/treflebonbon-skills/checkouts" / self.pin["rev"]
+        shutil.copytree(self.root, checkout)
+        environment = {
+            "HOME": str(home),
+            "CODEX_HOME": str(codex_home),
+            "CLAUDE_CONFIG_DIR": str(home / ".claude"),
+            "XDG_STATE_HOME": str(home / ".local/state"),
+            "PATH": os.pathsep.join(
+                [*(str(cli.parent) for cli in clis), os.environ["PATH"]]
+            ),
+        }
+        with (
+            patch.dict(os.environ, environment),
+            patch.object(
+                sync_skills_plugin,
+                "__file__",
+                str(home / ".local/bin/sync-skills-plugin"),
+            ),
+            patch.object(sys, "argv", [str(SCRIPT), "--verify-only"]),
+        ):
+            sync_skills_plugin.sync_all([codex_home])
+            for mode, message in (
+                ("failure", "Codex plugin inventory for"),
+                ("missing", "does not contain one pinned plugin"),
+                ("wrong-version", "does not match pinned checkout"),
+                ("disabled", "does not match pinned checkout"),
+                (
+                    "slow",
+                    "timed out after 2s: codex plugin list --json --marketplace treflebonbon",
+                ),
+            ):
+                os.environ["MOCK_CODEX_LIST"] = mode
+                timeout = (
+                    2 if mode == "slow" else sync_skills_plugin.CODEX_INVENTORY_TIMEOUT
+                )
+                with (
+                    self.subTest(mode=mode),
+                    patch.object(
+                        sync_skills_plugin, "CODEX_INVENTORY_TIMEOUT", timeout
+                    ),
+                    redirect_stderr(io.StringIO()) as errors,
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    self.assertEqual(sync_skills_plugin.main(), 1)
+                    self.assertEqual(output.getvalue(), "")
+                    self.assertIn(message, errors.getvalue())
+            pid = int((codex_home / "list.pid").read_text())
+            with self.assertRaises(ProcessLookupError):
+                os.kill(pid, 0)
 
     def test_verify_only_command_reports_the_read_only_result(self) -> None:
         result = {
@@ -1892,9 +1967,22 @@ class VerifyCheckoutTests(unittest.TestCase):
                     ["plugin", "marketplace", "remove", "treflebonbon", "--json"],
                     ["plugin", "marketplace", "add", str(new_source), "--json"],
                     ["plugin", "marketplace", "add", str(old_source), "--json"],
-                    ["plugin", "list", "--json"],
+                    ["plugin", "list", "--json", "--marketplace", "treflebonbon"],
                 ],
             )
+
+            (codex_home / "mock-fail-marketplace-source").write_text(str(new_source))
+            with (
+                patch.dict(os.environ, {"MOCK_CODEX_LIST": "slow"}),
+                patch.object(sync_skills_plugin, "CODEX_INVENTORY_TIMEOUT", 2),
+                self.assertRaisesRegex(
+                    sync_skills_plugin.CodexMarketplaceUpdateError,
+                    "timed out after 2s: codex plugin list",
+                ),
+            ):
+                sync_skills_plugin.sync_codex(
+                    self.root, new_source, self.pin, codex_home, previous
+                )
 
             with (
                 patch.object(

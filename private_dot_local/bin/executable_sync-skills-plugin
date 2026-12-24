@@ -23,6 +23,10 @@ class PluginSyncError(RuntimeError):
     pass
 
 
+class PluginCliTimeout(PluginSyncError):
+    pass
+
+
 class PluginCliError(PluginSyncError):
     def __init__(self, label: str, returncode: int, stderr: bytes | None):
         super().__init__(f"{label} failed")
@@ -36,11 +40,15 @@ class ClaudeRegistrationError(PluginSyncError):
 
 class CodexMarketplaceUpdateError(PluginSyncError):
     def __init__(self, recovery: dict[str, Any]):
-        super().__init__("Codex marketplace update failed")
+        message = "Codex marketplace update failed"
+        if "recovery_timeout" in recovery:
+            message += f": {recovery['recovery_timeout']}"
+        super().__init__(message)
         self.recovery = recovery
 
 
 PIN_FIELDS = ("owner", "repo", "rev", "tree", "version", "nar_hash", "file_count")
+CODEX_INVENTORY_TIMEOUT = 30
 GLOBAL_CLI_NAMES = {
     "git-push-topic",
     "git-push-reviewed",
@@ -330,6 +338,7 @@ def run_cli(
     *,
     env: dict[str, str] | None = None,
     executable: Path | None = None,
+    timeout: int | None = None,
 ) -> bytes:
     executable = executable or resolve_cli(name)
     try:
@@ -339,7 +348,12 @@ def run_cli(
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=cli_environment(env),
+            timeout=timeout,
         )
+    except subprocess.TimeoutExpired as error:
+        raise PluginCliTimeout(
+            f"{failure_label} timed out after {timeout}s: {name} {' '.join(args)}"
+        ) from error
     except OSError as error:
         raise PluginSyncError(f"{failure_label} could not start") from error
     except subprocess.CalledProcessError as error:
@@ -422,6 +436,17 @@ def validated_previous_codex_install(
         "install_path": install_path,
         "expected": expected,
     }
+
+
+def codex_inventory(cli: Path, env: dict[str, str], label: str) -> bytes:
+    return run_cli(
+        "codex",
+        ["plugin", "list", "--json", "--marketplace", "treflebonbon"],
+        label,
+        env=env,
+        executable=cli,
+        timeout=CODEX_INVENTORY_TIMEOUT,
+    )
 
 
 def codex_inventory_item(
@@ -786,12 +811,8 @@ def restore_previous_codex_registration(
         )
     if codex_marketplace_source(codex_home) != str(previous["source"]):
         raise PluginSyncError("Codex previous marketplace source was not restored")
-    output = run_cli(
-        "codex",
-        ["plugin", "list", "--json"],
-        f"Codex previous plugin inventory for {codex_home}",
-        env=env,
-        executable=cli,
+    output = codex_inventory(
+        cli, env, f"Codex previous plugin inventory for {codex_home}"
     )
     try:
         codex_inventory_item(output, plugin_id, previous["pin"], previous["source"])
@@ -805,12 +826,8 @@ def restore_previous_codex_registration(
             env=env,
             executable=cli,
         )
-    output = run_cli(
-        "codex",
-        ["plugin", "list", "--json"],
-        f"Codex restored plugin inventory for {codex_home}",
-        env=env,
-        executable=cli,
+    output = codex_inventory(
+        cli, env, f"Codex restored plugin inventory for {codex_home}"
     )
     codex_inventory_item(output, plugin_id, previous["pin"], previous["source"])
     verify_payload(previous["install_path"], previous["expected"], previous["pin"])
@@ -1289,6 +1306,8 @@ def sync_codex(
                     recovery["previous_plugin_usable"] = True
                 except Exception as restore_error:
                     recovery["recovery_error_type"] = type(restore_error).__name__
+                    if isinstance(restore_error, PluginCliTimeout):
+                        recovery["recovery_timeout"] = str(restore_error)
                 raise CodexMarketplaceUpdateError(recovery) from add_error
     run_cli(
         "codex",
@@ -1297,19 +1316,9 @@ def sync_codex(
         env=env,
         executable=cli,
     )
+    output = codex_inventory(cli, env, f"Codex plugin inventory for {codex_home}")
     try:
-        codex_inventory_item(
-            run_cli(
-                "codex",
-                ["plugin", "list", "--json"],
-                f"Codex plugin inventory for {codex_home}",
-                env=env,
-                executable=cli,
-            ),
-            plugin_id,
-            pin,
-            source_root,
-        )
+        codex_inventory_item(output, plugin_id, pin, source_root)
     except PluginSyncError as error:
         raise PluginSyncError(
             f"Codex plugin inventory does not match pinned checkout for {codex_home}"
@@ -1939,19 +1948,12 @@ def verify_codex_home(
     env["CODEX_HOME"] = str(home)
     cli = resolve_cli("codex")
     version = cli_version("codex", cli, env)
-    item = codex_inventory_item(
-        run_cli(
-            "codex",
-            ["plugin", "list", "--json"],
-            f"Codex plugin inventory for {home}",
-            env=env,
-            executable=cli,
-        ),
+    codex_inventory_item(
+        codex_inventory(cli, env, f"Codex plugin inventory for {home}"),
         plugin_id,
         pin,
         source_root,
     )
-    del item
 
     config_path = home / "config.toml"
     try:
