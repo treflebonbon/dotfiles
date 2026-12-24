@@ -1,0 +1,28 @@
+%PDF-1.5
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 50 >>
+stream
+BT /F1 16 Tf 20 120 Td (DOTFILES PDF PROBE) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /XRef /Size 7 /Root 1 0 R /W [1 2 2] /Filter /ASCIIHexDecode /Length 71 >>
+stream
+000000FFFF010009000001003A000001007300000100F10000010137000001019A0000>
+endstream
+endobj
+startxref
+410
+%%EOF

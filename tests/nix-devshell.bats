@@ -325,6 +325,20 @@ setup() {
   grep -Fq '"$out/bin/designmd"' "$pkg"
 }
 
+@test "MarkItDown in the user devShell converts a PDF to text" {
+  local package
+  export PROJECT_ROOT
+  package="$(nix build --impure --no-link --print-out-paths --no-write-lock-file --expr '
+    let user = builtins.getFlake (builtins.getEnv "PROJECT_ROOT" + "/private_dot_config/nix-devshell");
+    in builtins.head (builtins.filter (package: (package.pname or "") == "markitdown")
+      user.devShells.${builtins.currentSystem}.wsl.nativeBuildInputs)
+  ')"
+
+  run "$package/bin/markitdown" "$BATS_TEST_DIRNAME/fixtures/markitdown.pdf"
+  [ "$status" -eq 0 ]
+  grep -Fxq 'DOTFILES PDF PROBE' <<<"$output"
+}
+
 @test "community gws is no longer packaged (official gwscli is installed manually)" {
   [ ! -e "$PROJECT_ROOT/private_dot_config/nix-devshell/packages/gws.nix" ]
   ! grep -Eq '(^|[^a-z-])gws([^a-z-]|$)' "$PROJECT_ROOT/private_dot_config/nix-devshell/flake.nix"

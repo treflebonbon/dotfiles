@@ -45,3 +45,9 @@
 - x86_64-linux、aarch64-linux、aarch64-darwin の両 devShell の `wsl` 出力を比較した。版差は汎用の design.md、Defuddle、MarkItDown の3件だけ。実起動は WSL2 の x86_64-linux で確認した。`actionlint`、`ghalint run`、`apm-runtime.bats` と `nix-devshell.bats` の計40件が通った。
 - 規約の確認では、ADR-0045 の更新単位と12月24日の追記に照らし、APM の配備台帳も独立に比較した。既存3,314件の所有者と有効な所有者に変更はなく、共有所有は0件。文書変換用の入力の期待値を lock から取り、Remotion のテストで重複していた revision を1か所にまとめた。
 - 要件の確認では、`origin/main` からの差分を今回の制約と上記の採否に照合した。導入経路の変更、新規の外部ツール追加、ライセンス変更はない。見送った候補のための設定変更や実機への反映は含めない。
+
+## PR #774 のレビュー対応
+
+MarkItDown の `--help` だけでは PDF 変換の退行を検出できなかった。Nix の定義で PDF や Office 文書の変換用ライブラリが任意依存に移ったため、通常の6件に `optional-dependencies.all` の14件を加えた。起点 `f7bae15` と修正後で、3環境とも直接依存20件の Nix 出力パスがすべて一致し、追加・削除はなかった。
+
+1ページの PDF を旧版 0.1.7 で変換し、同じファイルで修正前の 0.1.8 が `MissingDependencyException` になることを再現した。新しい回帰テストは作業ツリーの devShell が選ぶ CLI をビルドし、変換された本文を確認する。修正後の 0.1.8 で合格した。
