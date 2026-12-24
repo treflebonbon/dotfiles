@@ -14,7 +14,7 @@
     # Source only: backport selected package definitions onto 26.05 without
     # moving the shared package set (document converters).
     nixpkgs-ai-sources = {
-      url = "github:NixOS/nixpkgs/d6524aaca2ff07876657ae2b323f24be4874944b";
+      url = "github:NixOS/nixpkgs/23bf3288d87fd6d46b0f2ef6e7050b770839f5d6";
       flake = false;
     };
 

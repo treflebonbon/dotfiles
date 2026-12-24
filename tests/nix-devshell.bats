@@ -314,11 +314,29 @@ setup() {
   local module="$PROJECT_ROOT/private_dot_config/nix-devshell/modules/ai.nix"
   local pkg="$PROJECT_ROOT/private_dot_config/nix-devshell/packages/design-md-cli.nix"
 
-  grep -q 'd6524aaca2ff07876657ae2b323f24be4874944b' "$flake"
+  local lock="$PROJECT_ROOT/private_dot_config/nix-devshell/flake.lock"
+  local revision
+  revision=$(jq -er '.nodes[.nodes.root.inputs["nixpkgs-ai-sources"]] | select(.locked.rev == .original.rev) | .locked.rev' "$lock")
+  [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+  grep -Fq "github:NixOS/nixpkgs/$revision" "$flake"
   grep -q 'nixpkgs-ai-sources.*defuddle/package\.nix' "$module"
   grep -q 'markitdown/default\.nix' "$module"
   grep -Fq '"$out/bin/design.md"' "$pkg"
   grep -Fq '"$out/bin/designmd"' "$pkg"
+}
+
+@test "MarkItDown in the user devShell converts a PDF to text" {
+  local package
+  export PROJECT_ROOT
+  package="$(nix build --impure --no-link --print-out-paths --no-write-lock-file --expr '
+    let user = builtins.getFlake (builtins.getEnv "PROJECT_ROOT" + "/private_dot_config/nix-devshell");
+    in builtins.head (builtins.filter (package: (package.pname or "") == "markitdown")
+      user.devShells.${builtins.currentSystem}.wsl.nativeBuildInputs)
+  ')"
+
+  run "$package/bin/markitdown" "$BATS_TEST_DIRNAME/fixtures/markitdown.pdf"
+  [ "$status" -eq 0 ]
+  grep -Fxq 'DOTFILES PDF PROBE' <<<"$output"
 }
 
 @test "community gws is no longer packaged (official gwscli is installed manually)" {

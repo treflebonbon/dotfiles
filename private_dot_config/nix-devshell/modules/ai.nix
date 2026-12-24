@@ -27,7 +27,12 @@ let
     inputs.nixpkgs-ai-sources + "/pkgs/development/python-modules/markitdown/default.nix"
   ) { };
 
-  markitdown-cli = pkgs.python3Packages.toPythonApplication markitdown;
+  # Preserve PDF, Office and other converters now packaged as optional dependencies.
+  markitdown-cli = pkgs.python3Packages.toPythonApplication (
+    markitdown.overridePythonAttrs (old: {
+      dependencies = old.dependencies ++ markitdown.optional-dependencies.all;
+    })
+  );
   codeReviewGraph = pkgs.callPackage ../packages/code-review-graph.nix { inherit inputs system; };
   design-md-cli = pkgs.callPackage ../packages/design-md-cli.nix { inherit buildNpmPackage nodejs; };
   impeccable = pkgs.callPackage ../packages/impeccable.nix { };

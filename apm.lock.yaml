@@ -7,7 +7,7 @@ dependencies:
 - repo_url: anthropics/skills
   name: skill-creator
   host: github.com
-  resolved_commit: c82f95bc9d46711013adb11f692bcd915f559ce0
+  resolved_commit: 719bc4d770751e89b8937629f83a2f87bcdef070
   version: unknown
   virtual_path: skills/skill-creator
   is_virtual: true
@@ -92,7 +92,7 @@ dependencies:
 - repo_url: anthropics/skills
   name: pdf
   host: github.com
-  resolved_commit: c82f95bc9d46711013adb11f692bcd915f559ce0
+  resolved_commit: 719bc4d770751e89b8937629f83a2f87bcdef070
   version: unknown
   virtual_path: skills/pdf
   is_virtual: true
@@ -2122,7 +2122,7 @@ dependencies:
 - repo_url: mizchi/skills
   name: empirical-prompt-tuning
   host: github.com
-  resolved_commit: 845c3019037b7dcd40c248e5967df05f43b6618c
+  resolved_commit: 333f64154b9466d3f91cc5676c1f63e2d170f4a4
   version: unknown
   virtual_path: empirical-prompt-tuning
   is_virtual: true
@@ -2506,8 +2506,8 @@ dependencies:
 - repo_url: remotion-dev/skills
   name: remotion-best-practices
   host: github.com
-  resolved_commit: 5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a
-  resolved_ref: 5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a
+  resolved_commit: 2d814248b8204fd4ee081ec67a8d334f020a3b88
+  resolved_ref: 2d814248b8204fd4ee081ec67a8d334f020a3b88
   version: unknown
   virtual_path: skills/remotion-best-practices
   is_virtual: true
@@ -2640,6 +2640,7 @@ dependencies:
   - .agents/skills/remotion-best-practices/remotion-studio/REFERENCE.md
   - .agents/skills/remotion-best-practices/remotion-studio/agents/openai.yaml
   - .agents/skills/remotion-best-practices/remotion-studio/assets/remotion-icon.svg
+  - .agents/skills/remotion-best-practices/remotion-studio/markers.md
   - .agents/skills/remotion-best-practices/remotion-upgrade/REFERENCE.md
   - .agents/skills/remotion-best-practices/remotion-upgrade/agents/openai.yaml
   - .agents/skills/remotion-best-practices/remotion-upgrade/assets/remotion-icon.svg
@@ -2770,49 +2771,50 @@ dependencies:
   - .claude/skills/remotion-best-practices/remotion-studio/REFERENCE.md
   - .claude/skills/remotion-best-practices/remotion-studio/agents/openai.yaml
   - .claude/skills/remotion-best-practices/remotion-studio/assets/remotion-icon.svg
+  - .claude/skills/remotion-best-practices/remotion-studio/markers.md
   - .claude/skills/remotion-best-practices/remotion-upgrade/REFERENCE.md
   - .claude/skills/remotion-best-practices/remotion-upgrade/agents/openai.yaml
   - .claude/skills/remotion-best-practices/remotion-upgrade/assets/remotion-icon.svg
   deployed_file_hashes:
-    .agents/skills/remotion-best-practices/SKILL.md: sha256:78467079025caa1d3255a66f1a85270f531108f75477df472672650db872c43d
-    .agents/skills/remotion-best-practices/agents/openai.yaml: sha256:752b402c013ba6f02bd827a7cc56d19e8facb159b52e2e3cecaf2d0229fdefb3
+    .agents/skills/remotion-best-practices/SKILL.md: sha256:7ebba2ec3c329c5f5602271e65ce4444fe1fafb0f37fac3f9cdb6fad9a752768
+    .agents/skills/remotion-best-practices/agents/openai.yaml: sha256:3e195120ab261f7b7b87c4ed12887946b4ea513a7152ae74b1bb12e3ce61ecf3
     .agents/skills/remotion-best-practices/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .agents/skills/remotion-best-practices/remotion-captions/REFERENCE.md: sha256:7de23464c082d2a9c8b5b129b913f166c05ac991adb34f980fe1679377705431
-    .agents/skills/remotion-best-practices/remotion-captions/agents/openai.yaml: sha256:3b39a48bd00251cf124e80090fe1b792b73020bee858c5d48b5629256cc5f045
+    .agents/skills/remotion-best-practices/remotion-captions/REFERENCE.md: sha256:bad565ee7f74d3a0e2aa216e262004747e180c20bda9163067cc05fa644175f7
+    .agents/skills/remotion-best-practices/remotion-captions/agents/openai.yaml: sha256:7798dc8a5f55cbee223ffb28602019f5a2454aa8986e3d6bd40510cfbb659a0c
     .agents/skills/remotion-best-practices/remotion-captions/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .agents/skills/remotion-best-practices/remotion-captions/display-captions.md: sha256:be6ef79b29164119083960875a9e7a2f40f7424163964f5bcd9996af6b8a9f3c
+    .agents/skills/remotion-best-practices/remotion-captions/display-captions.md: sha256:1ade26ed75dfcd5a3425cd2e6cb59452bfc8a797af560ffc1ecd92500d8cbda6
     .agents/skills/remotion-best-practices/remotion-captions/import-srt-captions.md: sha256:e328b6845babd08ed2a747f82c59796fd1d7b85140c8eb4d36e41639779473ad
     .agents/skills/remotion-best-practices/remotion-captions/transcribe-captions.md: sha256:1556f582a9447e8d80eeadea1f42d44159e70cd5a73486f1b2c3e280de0490d3
-    .agents/skills/remotion-best-practices/remotion-create/REFERENCE.md: sha256:9a5d41227f7bb7a41d2f07821d68e544e132e1f1babc26d4ee71d3992ca91998
+    .agents/skills/remotion-best-practices/remotion-create/REFERENCE.md: sha256:4eb6552d8262e43a93fbcf6d5ab4818fe24787f394ebf5fd64cc04538502e224
     .agents/skills/remotion-best-practices/remotion-create/agents/openai.yaml: sha256:ff3b357b492da1791c672e18ae401a23c31bd1e6f1fa6f98c5efabbb3124bd9c
     .agents/skills/remotion-best-practices/remotion-create/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
     .agents/skills/remotion-best-practices/remotion-create/tailwind.md: sha256:3ef07d3225d212af6a5076e62797a04d22d394434dcdbe2c050dab0d92806f36
     .agents/skills/remotion-best-practices/remotion-create/video-layout.md: sha256:7ad94c22e3ad87671292ebb9b22f234c544d6c7fed13f8cb112b84b0f7077d4c
-    .agents/skills/remotion-best-practices/remotion-docs/REFERENCE.md: sha256:152bf9e95cb539ea335e12f4fb74e414e7b8bb0f3e89451902c491f55937f322
-    .agents/skills/remotion-best-practices/remotion-docs/agents/openai.yaml: sha256:ab02cb3008e6fc0702d7a601bfdd2f332e1224fda3c37de0265c24311c00d456
+    .agents/skills/remotion-best-practices/remotion-docs/REFERENCE.md: sha256:0120a8fd447bf84898da7663803d534e7d8e7dd26f0dd45b5565a00ceb28571f
+    .agents/skills/remotion-best-practices/remotion-docs/agents/openai.yaml: sha256:b2de93151723198eeb49969d8f3b4c97e6efcdcebece0842d3e0c44b3b168eb1
     .agents/skills/remotion-best-practices/remotion-docs/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .agents/skills/remotion-best-practices/remotion-elements/REFERENCE.md: sha256:0268d14d5fad5362b4d8dd4ab4da3aa434fca653f9fd10609a6a9b16985fee28
-    .agents/skills/remotion-best-practices/remotion-elements/agents/openai.yaml: sha256:773b99dcbee346d76ecb7ad4bc4430b67e69879e5e01d65a70ab951332dca20d
+    .agents/skills/remotion-best-practices/remotion-elements/REFERENCE.md: sha256:c5e368af7d9a06dd8476bb3bde2fb26dee040237a77a8fdb3a4630aeae836005
+    .agents/skills/remotion-best-practices/remotion-elements/agents/openai.yaml: sha256:22d7259a0b0fcaf701b533202fd096185e0d901f4325b97c7f87a19056a723ca
     .agents/skills/remotion-best-practices/remotion-elements/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .agents/skills/remotion-best-practices/remotion-interactivity/REFERENCE.md: sha256:119185e5ee6d17870486792873816a773160c468e8a076840fd9da43b653c8d1
+    .agents/skills/remotion-best-practices/remotion-interactivity/REFERENCE.md: sha256:d49c5bb9b0776b05a849e1b1b3e65ec173375acc4872332f658102c39c82500c
     .agents/skills/remotion-best-practices/remotion-interactivity/agents/openai.yaml: sha256:84cd86b0b10e1f8b5be97bbd46677d5f618304303d922f1016ce0ea6a015d4b9
     .agents/skills/remotion-best-practices/remotion-interactivity/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
     .agents/skills/remotion-best-practices/remotion-interactivity/inline-effects.md: sha256:e2204691164855f195ffefc88706785089153a1e97dae06781841575892a30a6
     .agents/skills/remotion-best-practices/remotion-interactivity/timeline-structure.md: sha256:e75a122d41f51f2f049a3c4c69653f3fd4bbd3e5540ffc117e16291ed1d30dfa
-    .agents/skills/remotion-best-practices/remotion-license/REFERENCE.md: sha256:b55a92ba2d8bf3197fe11629b0d21e183aaa0fba62a3e0ebfc45d6e578fda0e3
-    .agents/skills/remotion-best-practices/remotion-license/agents/openai.yaml: sha256:76cdd809ef2d254d683038df9471755803d799a5d521e6b718b4b7956b61795d
+    .agents/skills/remotion-best-practices/remotion-license/REFERENCE.md: sha256:3cccec19d1b00fc2873fb9f689b7d7296ba0010c0c104d8d5ccce470f393042d
+    .agents/skills/remotion-best-practices/remotion-license/agents/openai.yaml: sha256:2bd5672745f9bf64ed8c79b92dbcb7b5be6527f987cbae96fd8462f901147a02
     .agents/skills/remotion-best-practices/remotion-license/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .agents/skills/remotion-best-practices/remotion-maps/REFERENCE.md: sha256:26bd8ae81af231498aa675888ecfbd436acde25421179a5e7c31066df6e045ae
+    .agents/skills/remotion-best-practices/remotion-maps/REFERENCE.md: sha256:fc31e379c079ebcc566b59d6f66136b2a41e128706b06d560d4515b5e86a7618
     .agents/skills/remotion-best-practices/remotion-maps/agents/openai.yaml: sha256:9c6c75daec6eabd78cf6fbc7169be3f7dde934df1316e41df6658052056b29ee
     .agents/skills/remotion-best-practices/remotion-maps/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/TECHNIQUE.md: sha256:352fe575545f72929e398ed5af0e701d30124281059f2dbb4eb4da34e492ca18
+    .agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/TECHNIQUE.md: sha256:1490675317f23fa00175a4afefec50182852973921715e2b3ea1a8e68603f5c0
     .agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx: sha256:b4945c2c632cc9052d95af0629b0fedff2277ae1dce9dbff3246b0cf72d92899
     .agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/cesium-path.json: sha256:329621928df19d115f93c472a0b7ddbd2463cad502a10722d3c23579a7441d44
     .agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/city-path.json: sha256:3bb420736d196f726b856420b319e21a8d7fc24bca7e626d67e8b00b0544e630
     .agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/example-Root.tsx: sha256:51c2df109015adc992b66b62f1ffc9801ad13f3dc47e4290de40cbe1b8e7809e
     .agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/flight-path.ts: sha256:140f7cb81f42045616e75f9074922de4a16ee543cabd82d67577bc78950d4f25
     .agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/sample-river.geojson: sha256:2c9f6dd35ac4aed56580078046941235ed7e1a5d432a6549dbf7fea4e8d1e9be
-    .agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-data-sources.md: sha256:8bb1b1a4bb1236c9b1be4db165be7c6f860db3374bff0ace300bc6b48b7a5ab4
+    .agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-data-sources.md: sha256:597ce9ed4fd8c446071dfd61091ea31188b395ae9315f5841b1c1fbdac16ca38
     .agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md: sha256:ef5e639352effffb6ae80764c5bfd885ef8e1697a6d5bc932c622df12fa03459
     .agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-troubleshooting.md: sha256:c803fe443f5bab1a50408f1f6aa6aded7913577eaefcb586b320c5a96c391bf2
     .agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs: sha256:6dbb4d1ae3f5fef9f3f6eb23e2a6d58622750714bb847b088ff58a3533839463
@@ -2824,25 +2826,25 @@ dependencies:
     .agents/skills/remotion-best-practices/remotion-maps/techniques/maptiler/references/render-stability.md: sha256:96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9
     .agents/skills/remotion-best-practices/remotion-maps/techniques/static-map/TECHNIQUE.md: sha256:1d2b15f2e09cbb2b2ba0d5a6ec54ecf619b6696acced0b7bec7e010fbe1f1f03
     .agents/skills/remotion-best-practices/remotion-markup/3d.md: sha256:42cef6d68fb4a266ab495d35df0c60e03672b0d85c043f9b567f6aa7ff00dd0d
-    .agents/skills/remotion-best-practices/remotion-markup/REFERENCE.md: sha256:fb9618c56961f53915065d0e1684f56c47104e3436d995e739720d7681be8d3a
-    .agents/skills/remotion-best-practices/remotion-markup/agents/openai.yaml: sha256:79e440561b613adf930f61b9f2ececc3284dfd92d06c4c282b73b461ffd16cb6
+    .agents/skills/remotion-best-practices/remotion-markup/REFERENCE.md: sha256:e6ec68ccce4c95b5cea823bcb449cdd22c2603122e8636bf6c20ee9b5a353e24
+    .agents/skills/remotion-best-practices/remotion-markup/agents/openai.yaml: sha256:dcb15144676a992e50a48c37b31b0bd0248597524471dcc3324477c73ae7a1a8
     .agents/skills/remotion-best-practices/remotion-markup/arabic-text.md: sha256:e062dc1e589275d98dd21d32ab08211cd85c2111b36a6fb522203a2ad1347922
     .agents/skills/remotion-best-practices/remotion-markup/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
     .agents/skills/remotion-best-practices/remotion-markup/audio-visualization.md: sha256:0f4043de86639b6390e5ab888eaa66a24a10a8bd540f1443327cb88107eae1e9
-    .agents/skills/remotion-best-practices/remotion-markup/audio.md: sha256:99013f3935bd96e8e9372583e1a2a39ff1f45160388eb412ea3c565d653a78d5
+    .agents/skills/remotion-best-practices/remotion-markup/audio.md: sha256:6c9db1c8714ed79ce8e4300138151072f8c134485566ee6ba1ac4ab5f328f795
     .agents/skills/remotion-best-practices/remotion-markup/calculate-metadata.md: sha256:711743642a475970dcadddb71805939dd6ee8f348825818cc8897b6a01e1eef0
     .agents/skills/remotion-best-practices/remotion-markup/color-correction.md: sha256:00b41ad10a624626cd42ddda2b12b004ef00d88840e73beaa225b93f0732a764
     .agents/skills/remotion-best-practices/remotion-markup/compositions.md: sha256:2b09427165c8708510153c83add50c0f03992bf968962bfd5e3c373860d3853c
     .agents/skills/remotion-best-practices/remotion-markup/connected-compositions.md: sha256:b3319698a63a9ecadb266d29820cdca51a35c090214bd9c25c72e9ce4d6d3a8e
     .agents/skills/remotion-best-practices/remotion-markup/cropping.md: sha256:e775c020c44261ceb11e8aec83233b8d0dcc00517e512d30eb88fe955d6b64cd
     .agents/skills/remotion-best-practices/remotion-markup/effects.md: sha256:b209d5c5403f920b766e2f22d2292a87e4a34d309b58678cfa2479dcc2db5322
-    .agents/skills/remotion-best-practices/remotion-markup/embedding-videos.md: sha256:3b0484bc92cd1d54fd6c9a54bc75c4f837054c90bb35e5e8959701d320c6a551
+    .agents/skills/remotion-best-practices/remotion-markup/embedding-videos.md: sha256:0dd62faa05d29a81fbbcd3f9afbb005850404d48a68d6dbf6e28d30ed2612294
     .agents/skills/remotion-best-practices/remotion-markup/ffmpeg.md: sha256:1d83085dfb63724f374acc5f01967f6c18f3aa7df62146438262a4061a839770
-    .agents/skills/remotion-best-practices/remotion-markup/gifs.md: sha256:91e17126f7f0d57efdbdbaf34e0c234f874bd6aa66ec7854b80f17b0e32c3b22
+    .agents/skills/remotion-best-practices/remotion-markup/gifs.md: sha256:158daeb9eee86d90c87084b71255fcdfb2fb7e78b2ca8dc3703be58a21c9f2b2
     .agents/skills/remotion-best-practices/remotion-markup/google-fonts.md: sha256:fff29cf692ccab0cda263cd85255cf634dbb4d1d2d99e8372b01d9fedbd6cbfd
     .agents/skills/remotion-best-practices/remotion-markup/html-in-canvas.md: sha256:28a0a7a794d67b105f7c2311eb02eca99d8c607f2e74b954319adc770a35ea1e
     .agents/skills/remotion-best-practices/remotion-markup/images.md: sha256:0e6c2af8ad73483ebbc761237f230c8c0db1bd9db6b60d01d48a24b8a4059284
-    .agents/skills/remotion-best-practices/remotion-markup/light-leaks.md: sha256:457e459c2c120ab291758bc88dbe08ff6658c8b7cc795db28a983e18eeb49153
+    .agents/skills/remotion-best-practices/remotion-markup/light-leaks.md: sha256:35e4fb56ef84e83899bb11b6788818e9336c91e5613bc45a9f92671918eda4a1
     .agents/skills/remotion-best-practices/remotion-markup/local-fonts.md: sha256:d6725b548cc81c2d977a9ef27defa0992670ae533fe45baa6cbea7ef64efb7f9
     .agents/skills/remotion-best-practices/remotion-markup/lottie.md: sha256:666268c8151d91042162f9efe3f02fe8c62b4c45053614eb1a9325c169428826
     .agents/skills/remotion-best-practices/remotion-markup/measuring-dom-nodes.md: sha256:a677b976eaf1cbc3cdd29cf29a3fd546c557b9a31e6b1fd70e473fde7e828733
@@ -2850,17 +2852,17 @@ dependencies:
     .agents/skills/remotion-best-practices/remotion-markup/motion-blur.md: sha256:40791d4e59e6bb2f4f46da1e8fd7b29def211333688f852351f9a881ac7d20c9
     .agents/skills/remotion-best-practices/remotion-markup/multi-scene-video.md: sha256:9d4abe6b0c22e86f378871b34539ed15f4f16d3d8814fafefbc672bd8d3ce3cf
     .agents/skills/remotion-best-practices/remotion-markup/parameters.md: sha256:efe6f4565519d2d33112d500c69a1794794c3eba981d8b559a700a4fe3f9f7ec
-    .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/REFERENCE.md: sha256:26bd8ae81af231498aa675888ecfbd436acde25421179a5e7c31066df6e045ae
+    .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/REFERENCE.md: sha256:fc31e379c079ebcc566b59d6f66136b2a41e128706b06d560d4515b5e86a7618
     .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/agents/openai.yaml: sha256:9c6c75daec6eabd78cf6fbc7169be3f7dde934df1316e41df6658052056b29ee
     .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/TECHNIQUE.md: sha256:352fe575545f72929e398ed5af0e701d30124281059f2dbb4eb4da34e492ca18
+    .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/TECHNIQUE.md: sha256:1490675317f23fa00175a4afefec50182852973921715e2b3ea1a8e68603f5c0
     .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx: sha256:b4945c2c632cc9052d95af0629b0fedff2277ae1dce9dbff3246b0cf72d92899
     .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/cesium-path.json: sha256:329621928df19d115f93c472a0b7ddbd2463cad502a10722d3c23579a7441d44
     .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/city-path.json: sha256:3bb420736d196f726b856420b319e21a8d7fc24bca7e626d67e8b00b0544e630
     .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/example-Root.tsx: sha256:51c2df109015adc992b66b62f1ffc9801ad13f3dc47e4290de40cbe1b8e7809e
     .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/flight-path.ts: sha256:140f7cb81f42045616e75f9074922de4a16ee543cabd82d67577bc78950d4f25
     .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/sample-river.geojson: sha256:2c9f6dd35ac4aed56580078046941235ed7e1a5d432a6549dbf7fea4e8d1e9be
-    .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-data-sources.md: sha256:8bb1b1a4bb1236c9b1be4db165be7c6f860db3374bff0ace300bc6b48b7a5ab4
+    .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-data-sources.md: sha256:597ce9ed4fd8c446071dfd61091ea31188b395ae9315f5841b1c1fbdac16ca38
     ? .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md
     : sha256:ef5e639352effffb6ae80764c5bfd885ef8e1697a6d5bc932c622df12fa03459
     .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-troubleshooting.md: sha256:c803fe443f5bab1a50408f1f6aa6aded7913577eaefcb586b320c5a96c391bf2
@@ -2876,73 +2878,74 @@ dependencies:
     .agents/skills/remotion-best-practices/remotion-markup/sfx.md: sha256:1f72e2d8858505ae2d31fa89231432714f8bc34c36164d3c0cc43a290b3f826a
     .agents/skills/remotion-best-practices/remotion-markup/silence-detection.md: sha256:7e777b141e339ade03bbdc1d002390e849781ebd3059183f60e1b24a91210f14
     .agents/skills/remotion-best-practices/remotion-markup/text-highlights.md: sha256:70773952286e1aec2ba02f2f54d2d776dad7799d87744df03b0c75637ebfb21f
-    .agents/skills/remotion-best-practices/remotion-markup/timing-props.md: sha256:9401cb2bb5754af3c4868cb4e5c02a98f19bfcf7d8e74802377be8c9686894ba
+    .agents/skills/remotion-best-practices/remotion-markup/timing-props.md: sha256:a42c568b3759bde55d263dd21b9abc303480117ba954b6be84240c4436103bb4
     .agents/skills/remotion-best-practices/remotion-markup/timing.md: sha256:48047e758b96aea519916479ede62b832bf51f982924978e091c37f569ab4bac
     .agents/skills/remotion-best-practices/remotion-markup/transitions.md: sha256:2234c4f2f38288f0232b852527820c0484e586509cfb7857e86735456e482c2b
     .agents/skills/remotion-best-practices/remotion-markup/video-editing.md: sha256:527fe9398283713bf0897d32368d92f6033227e4e13a355f439870b14d707210
     .agents/skills/remotion-best-practices/remotion-markup/video-matting.md: sha256:b90d95debe27ab99b1d678d0236c2cabf5a4e19865cdab2dd0b6f27349e00415
-    .agents/skills/remotion-best-practices/remotion-multimedia/REFERENCE.md: sha256:92b876954def9985546f1349c4381ab78c31ce9234f242559e9720c09c562c14
+    .agents/skills/remotion-best-practices/remotion-multimedia/REFERENCE.md: sha256:d8e25de1afe3c10d3b9c045985956274e8af7a9c49a5ce988ea1be5eed276687
     .agents/skills/remotion-best-practices/remotion-multimedia/agents/openai.yaml: sha256:74e07a383bbf02808320ede199873d00a5fc976cb99d407056456b9abdfb0cb7
     .agents/skills/remotion-best-practices/remotion-multimedia/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
     .agents/skills/remotion-best-practices/remotion-multimedia/get-audio-duration.md: sha256:53b2e2ff232cae14ff9c0f7bb3ddf95c6137f7f1804cdaf50f7fe742befe0fd0
     .agents/skills/remotion-best-practices/remotion-multimedia/get-video-dimensions.md: sha256:9d4cd07f11ce8fabda258b4d826e7c9b3d6827e87ee036a2c4c8a7a5aca7db76
     .agents/skills/remotion-best-practices/remotion-multimedia/get-video-duration.md: sha256:6df955602cf7fb591ecb3f529fa9740d26ec1a4893a816aa08ea9b780379a8a0
-    .agents/skills/remotion-best-practices/remotion-render/REFERENCE.md: sha256:2db4f483bb7160abc5a2f10b401af0d85040c857aa043033c40c28ebd850a022
+    .agents/skills/remotion-best-practices/remotion-render/REFERENCE.md: sha256:574a66f7dd5383e8bd8b4ac9928de34092c9fbb7062364c04de8c0cc2209e615
     .agents/skills/remotion-best-practices/remotion-render/agents/openai.yaml: sha256:386699c32fdc63840ce7ff7412953831095dc4cdf60368648378c32895281290
     .agents/skills/remotion-best-practices/remotion-render/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
     .agents/skills/remotion-best-practices/remotion-render/opentimeline.md: sha256:c9020a24ff3e42d2deb01adfd00dbacc00c837d3e595fe91e9524b8529c78e64
     .agents/skills/remotion-best-practices/remotion-render/transparent-videos.md: sha256:394ccda476e084522d544471fee92d7c65672e2cbaf2201a785c3dd5c74f31a4
-    .agents/skills/remotion-best-practices/remotion-saas/REFERENCE.md: sha256:66667f6663b14756c228c95a616e1b2e64e4b9e77fc417e4710535ec3e93f8dd
-    .agents/skills/remotion-best-practices/remotion-saas/agents/openai.yaml: sha256:66be5403b3d10194c99e886372bbc1f4bdb2994fe560278bc7a39b4fbe7753a2
+    .agents/skills/remotion-best-practices/remotion-saas/REFERENCE.md: sha256:128573246b083930381174451d216b3de5c7c150a57fb60b1801cfc215315bb9
+    .agents/skills/remotion-best-practices/remotion-saas/agents/openai.yaml: sha256:56ef4d5eb1faec79479fd3ec93d45dcf520e0d674674d517cef2704a7ebe7d33
     .agents/skills/remotion-best-practices/remotion-saas/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
     .agents/skills/remotion-best-practices/remotion-saas/framework.md: sha256:5e35ca3306ac15ad1df189789642cefbc62c59f4929372ffc10a67165d7b04b5
     .agents/skills/remotion-best-practices/remotion-saas/player.md: sha256:cc2f2944f1158d6ff1ddfc421a6a790f99ae86f54bbe0f0b18ef8bc7485e1b05
-    .agents/skills/remotion-best-practices/remotion-saas/rendering.md: sha256:bdc43fc571887f1200b062ac7d132623fd7e559a3246c5790e8a9481f759b70f
-    .agents/skills/remotion-best-practices/remotion-studio/REFERENCE.md: sha256:307da7ddde39bd0baad8c9adb9eddcd474ee496705019fef206453b75ec70d64
-    .agents/skills/remotion-best-practices/remotion-studio/agents/openai.yaml: sha256:43afba3c8088614ece62949e33a7c8350092e76436bad87ad41e1a1ccaebea5d
+    .agents/skills/remotion-best-practices/remotion-saas/rendering.md: sha256:9d1349a7f92f5f11a7684b903f8c3cb7009bd3b3881e50ac505debf84f78ccfd
+    .agents/skills/remotion-best-practices/remotion-studio/REFERENCE.md: sha256:2af4509236c0d19c9763c9a2544899df403fe23cde258d48e0f9c0376de326a3
+    .agents/skills/remotion-best-practices/remotion-studio/agents/openai.yaml: sha256:a2660ebfbbe1a35cc1ee74fc970f924c24b9b93ca672e9a23e5d62c5e3a987d5
     .agents/skills/remotion-best-practices/remotion-studio/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .agents/skills/remotion-best-practices/remotion-upgrade/REFERENCE.md: sha256:031a724089f917a786e1cf377cb2da08c9085a31e55f25c329b8539ae11cb975
-    .agents/skills/remotion-best-practices/remotion-upgrade/agents/openai.yaml: sha256:3f3bc995d3531cfb5a714fd8f951954e118909b749217cc8418a235326d003cb
+    .agents/skills/remotion-best-practices/remotion-studio/markers.md: sha256:1093e60fc5350322fb4c73b6ec373820697466dee798aac6623cd04ccc2f34e3
+    .agents/skills/remotion-best-practices/remotion-upgrade/REFERENCE.md: sha256:594b864f33583837cc949267845a236e9f61d3eca46c0ef69f6f81c9ee959108
+    .agents/skills/remotion-best-practices/remotion-upgrade/agents/openai.yaml: sha256:556eb88ff6f27accf026bdfb83c575f3d227193d15cfcd429442f14059d242f6
     .agents/skills/remotion-best-practices/remotion-upgrade/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .claude/skills/remotion-best-practices/SKILL.md: sha256:78467079025caa1d3255a66f1a85270f531108f75477df472672650db872c43d
-    .claude/skills/remotion-best-practices/agents/openai.yaml: sha256:752b402c013ba6f02bd827a7cc56d19e8facb159b52e2e3cecaf2d0229fdefb3
+    .claude/skills/remotion-best-practices/SKILL.md: sha256:7ebba2ec3c329c5f5602271e65ce4444fe1fafb0f37fac3f9cdb6fad9a752768
+    .claude/skills/remotion-best-practices/agents/openai.yaml: sha256:3e195120ab261f7b7b87c4ed12887946b4ea513a7152ae74b1bb12e3ce61ecf3
     .claude/skills/remotion-best-practices/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .claude/skills/remotion-best-practices/remotion-captions/REFERENCE.md: sha256:7de23464c082d2a9c8b5b129b913f166c05ac991adb34f980fe1679377705431
-    .claude/skills/remotion-best-practices/remotion-captions/agents/openai.yaml: sha256:3b39a48bd00251cf124e80090fe1b792b73020bee858c5d48b5629256cc5f045
+    .claude/skills/remotion-best-practices/remotion-captions/REFERENCE.md: sha256:bad565ee7f74d3a0e2aa216e262004747e180c20bda9163067cc05fa644175f7
+    .claude/skills/remotion-best-practices/remotion-captions/agents/openai.yaml: sha256:7798dc8a5f55cbee223ffb28602019f5a2454aa8986e3d6bd40510cfbb659a0c
     .claude/skills/remotion-best-practices/remotion-captions/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .claude/skills/remotion-best-practices/remotion-captions/display-captions.md: sha256:be6ef79b29164119083960875a9e7a2f40f7424163964f5bcd9996af6b8a9f3c
+    .claude/skills/remotion-best-practices/remotion-captions/display-captions.md: sha256:1ade26ed75dfcd5a3425cd2e6cb59452bfc8a797af560ffc1ecd92500d8cbda6
     .claude/skills/remotion-best-practices/remotion-captions/import-srt-captions.md: sha256:e328b6845babd08ed2a747f82c59796fd1d7b85140c8eb4d36e41639779473ad
     .claude/skills/remotion-best-practices/remotion-captions/transcribe-captions.md: sha256:1556f582a9447e8d80eeadea1f42d44159e70cd5a73486f1b2c3e280de0490d3
-    .claude/skills/remotion-best-practices/remotion-create/REFERENCE.md: sha256:9a5d41227f7bb7a41d2f07821d68e544e132e1f1babc26d4ee71d3992ca91998
+    .claude/skills/remotion-best-practices/remotion-create/REFERENCE.md: sha256:4eb6552d8262e43a93fbcf6d5ab4818fe24787f394ebf5fd64cc04538502e224
     .claude/skills/remotion-best-practices/remotion-create/agents/openai.yaml: sha256:ff3b357b492da1791c672e18ae401a23c31bd1e6f1fa6f98c5efabbb3124bd9c
     .claude/skills/remotion-best-practices/remotion-create/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
     .claude/skills/remotion-best-practices/remotion-create/tailwind.md: sha256:3ef07d3225d212af6a5076e62797a04d22d394434dcdbe2c050dab0d92806f36
     .claude/skills/remotion-best-practices/remotion-create/video-layout.md: sha256:7ad94c22e3ad87671292ebb9b22f234c544d6c7fed13f8cb112b84b0f7077d4c
-    .claude/skills/remotion-best-practices/remotion-docs/REFERENCE.md: sha256:152bf9e95cb539ea335e12f4fb74e414e7b8bb0f3e89451902c491f55937f322
-    .claude/skills/remotion-best-practices/remotion-docs/agents/openai.yaml: sha256:ab02cb3008e6fc0702d7a601bfdd2f332e1224fda3c37de0265c24311c00d456
+    .claude/skills/remotion-best-practices/remotion-docs/REFERENCE.md: sha256:0120a8fd447bf84898da7663803d534e7d8e7dd26f0dd45b5565a00ceb28571f
+    .claude/skills/remotion-best-practices/remotion-docs/agents/openai.yaml: sha256:b2de93151723198eeb49969d8f3b4c97e6efcdcebece0842d3e0c44b3b168eb1
     .claude/skills/remotion-best-practices/remotion-docs/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .claude/skills/remotion-best-practices/remotion-elements/REFERENCE.md: sha256:0268d14d5fad5362b4d8dd4ab4da3aa434fca653f9fd10609a6a9b16985fee28
-    .claude/skills/remotion-best-practices/remotion-elements/agents/openai.yaml: sha256:773b99dcbee346d76ecb7ad4bc4430b67e69879e5e01d65a70ab951332dca20d
+    .claude/skills/remotion-best-practices/remotion-elements/REFERENCE.md: sha256:c5e368af7d9a06dd8476bb3bde2fb26dee040237a77a8fdb3a4630aeae836005
+    .claude/skills/remotion-best-practices/remotion-elements/agents/openai.yaml: sha256:22d7259a0b0fcaf701b533202fd096185e0d901f4325b97c7f87a19056a723ca
     .claude/skills/remotion-best-practices/remotion-elements/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .claude/skills/remotion-best-practices/remotion-interactivity/REFERENCE.md: sha256:119185e5ee6d17870486792873816a773160c468e8a076840fd9da43b653c8d1
+    .claude/skills/remotion-best-practices/remotion-interactivity/REFERENCE.md: sha256:d49c5bb9b0776b05a849e1b1b3e65ec173375acc4872332f658102c39c82500c
     .claude/skills/remotion-best-practices/remotion-interactivity/agents/openai.yaml: sha256:84cd86b0b10e1f8b5be97bbd46677d5f618304303d922f1016ce0ea6a015d4b9
     .claude/skills/remotion-best-practices/remotion-interactivity/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
     .claude/skills/remotion-best-practices/remotion-interactivity/inline-effects.md: sha256:e2204691164855f195ffefc88706785089153a1e97dae06781841575892a30a6
     .claude/skills/remotion-best-practices/remotion-interactivity/timeline-structure.md: sha256:e75a122d41f51f2f049a3c4c69653f3fd4bbd3e5540ffc117e16291ed1d30dfa
-    .claude/skills/remotion-best-practices/remotion-license/REFERENCE.md: sha256:b55a92ba2d8bf3197fe11629b0d21e183aaa0fba62a3e0ebfc45d6e578fda0e3
-    .claude/skills/remotion-best-practices/remotion-license/agents/openai.yaml: sha256:76cdd809ef2d254d683038df9471755803d799a5d521e6b718b4b7956b61795d
+    .claude/skills/remotion-best-practices/remotion-license/REFERENCE.md: sha256:3cccec19d1b00fc2873fb9f689b7d7296ba0010c0c104d8d5ccce470f393042d
+    .claude/skills/remotion-best-practices/remotion-license/agents/openai.yaml: sha256:2bd5672745f9bf64ed8c79b92dbcb7b5be6527f987cbae96fd8462f901147a02
     .claude/skills/remotion-best-practices/remotion-license/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .claude/skills/remotion-best-practices/remotion-maps/REFERENCE.md: sha256:26bd8ae81af231498aa675888ecfbd436acde25421179a5e7c31066df6e045ae
+    .claude/skills/remotion-best-practices/remotion-maps/REFERENCE.md: sha256:fc31e379c079ebcc566b59d6f66136b2a41e128706b06d560d4515b5e86a7618
     .claude/skills/remotion-best-practices/remotion-maps/agents/openai.yaml: sha256:9c6c75daec6eabd78cf6fbc7169be3f7dde934df1316e41df6658052056b29ee
     .claude/skills/remotion-best-practices/remotion-maps/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .claude/skills/remotion-best-practices/remotion-maps/techniques/cesium/TECHNIQUE.md: sha256:352fe575545f72929e398ed5af0e701d30124281059f2dbb4eb4da34e492ca18
+    .claude/skills/remotion-best-practices/remotion-maps/techniques/cesium/TECHNIQUE.md: sha256:1490675317f23fa00175a4afefec50182852973921715e2b3ea1a8e68603f5c0
     .claude/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx: sha256:b4945c2c632cc9052d95af0629b0fedff2277ae1dce9dbff3246b0cf72d92899
     .claude/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/cesium-path.json: sha256:329621928df19d115f93c472a0b7ddbd2463cad502a10722d3c23579a7441d44
     .claude/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/city-path.json: sha256:3bb420736d196f726b856420b319e21a8d7fc24bca7e626d67e8b00b0544e630
     .claude/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/example-Root.tsx: sha256:51c2df109015adc992b66b62f1ffc9801ad13f3dc47e4290de40cbe1b8e7809e
     .claude/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/flight-path.ts: sha256:140f7cb81f42045616e75f9074922de4a16ee543cabd82d67577bc78950d4f25
     .claude/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/sample-river.geojson: sha256:2c9f6dd35ac4aed56580078046941235ed7e1a5d432a6549dbf7fea4e8d1e9be
-    .claude/skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-data-sources.md: sha256:8bb1b1a4bb1236c9b1be4db165be7c6f860db3374bff0ace300bc6b48b7a5ab4
+    .claude/skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-data-sources.md: sha256:597ce9ed4fd8c446071dfd61091ea31188b395ae9315f5841b1c1fbdac16ca38
     .claude/skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md: sha256:ef5e639352effffb6ae80764c5bfd885ef8e1697a6d5bc932c622df12fa03459
     .claude/skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-troubleshooting.md: sha256:c803fe443f5bab1a50408f1f6aa6aded7913577eaefcb586b320c5a96c391bf2
     .claude/skills/remotion-best-practices/remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs: sha256:6dbb4d1ae3f5fef9f3f6eb23e2a6d58622750714bb847b088ff58a3533839463
@@ -2954,25 +2957,25 @@ dependencies:
     .claude/skills/remotion-best-practices/remotion-maps/techniques/maptiler/references/render-stability.md: sha256:96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9
     .claude/skills/remotion-best-practices/remotion-maps/techniques/static-map/TECHNIQUE.md: sha256:1d2b15f2e09cbb2b2ba0d5a6ec54ecf619b6696acced0b7bec7e010fbe1f1f03
     .claude/skills/remotion-best-practices/remotion-markup/3d.md: sha256:42cef6d68fb4a266ab495d35df0c60e03672b0d85c043f9b567f6aa7ff00dd0d
-    .claude/skills/remotion-best-practices/remotion-markup/REFERENCE.md: sha256:fb9618c56961f53915065d0e1684f56c47104e3436d995e739720d7681be8d3a
-    .claude/skills/remotion-best-practices/remotion-markup/agents/openai.yaml: sha256:79e440561b613adf930f61b9f2ececc3284dfd92d06c4c282b73b461ffd16cb6
+    .claude/skills/remotion-best-practices/remotion-markup/REFERENCE.md: sha256:e6ec68ccce4c95b5cea823bcb449cdd22c2603122e8636bf6c20ee9b5a353e24
+    .claude/skills/remotion-best-practices/remotion-markup/agents/openai.yaml: sha256:dcb15144676a992e50a48c37b31b0bd0248597524471dcc3324477c73ae7a1a8
     .claude/skills/remotion-best-practices/remotion-markup/arabic-text.md: sha256:e062dc1e589275d98dd21d32ab08211cd85c2111b36a6fb522203a2ad1347922
     .claude/skills/remotion-best-practices/remotion-markup/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
     .claude/skills/remotion-best-practices/remotion-markup/audio-visualization.md: sha256:0f4043de86639b6390e5ab888eaa66a24a10a8bd540f1443327cb88107eae1e9
-    .claude/skills/remotion-best-practices/remotion-markup/audio.md: sha256:99013f3935bd96e8e9372583e1a2a39ff1f45160388eb412ea3c565d653a78d5
+    .claude/skills/remotion-best-practices/remotion-markup/audio.md: sha256:6c9db1c8714ed79ce8e4300138151072f8c134485566ee6ba1ac4ab5f328f795
     .claude/skills/remotion-best-practices/remotion-markup/calculate-metadata.md: sha256:711743642a475970dcadddb71805939dd6ee8f348825818cc8897b6a01e1eef0
     .claude/skills/remotion-best-practices/remotion-markup/color-correction.md: sha256:00b41ad10a624626cd42ddda2b12b004ef00d88840e73beaa225b93f0732a764
     .claude/skills/remotion-best-practices/remotion-markup/compositions.md: sha256:2b09427165c8708510153c83add50c0f03992bf968962bfd5e3c373860d3853c
     .claude/skills/remotion-best-practices/remotion-markup/connected-compositions.md: sha256:b3319698a63a9ecadb266d29820cdca51a35c090214bd9c25c72e9ce4d6d3a8e
     .claude/skills/remotion-best-practices/remotion-markup/cropping.md: sha256:e775c020c44261ceb11e8aec83233b8d0dcc00517e512d30eb88fe955d6b64cd
     .claude/skills/remotion-best-practices/remotion-markup/effects.md: sha256:b209d5c5403f920b766e2f22d2292a87e4a34d309b58678cfa2479dcc2db5322
-    .claude/skills/remotion-best-practices/remotion-markup/embedding-videos.md: sha256:3b0484bc92cd1d54fd6c9a54bc75c4f837054c90bb35e5e8959701d320c6a551
+    .claude/skills/remotion-best-practices/remotion-markup/embedding-videos.md: sha256:0dd62faa05d29a81fbbcd3f9afbb005850404d48a68d6dbf6e28d30ed2612294
     .claude/skills/remotion-best-practices/remotion-markup/ffmpeg.md: sha256:1d83085dfb63724f374acc5f01967f6c18f3aa7df62146438262a4061a839770
-    .claude/skills/remotion-best-practices/remotion-markup/gifs.md: sha256:91e17126f7f0d57efdbdbaf34e0c234f874bd6aa66ec7854b80f17b0e32c3b22
+    .claude/skills/remotion-best-practices/remotion-markup/gifs.md: sha256:158daeb9eee86d90c87084b71255fcdfb2fb7e78b2ca8dc3703be58a21c9f2b2
     .claude/skills/remotion-best-practices/remotion-markup/google-fonts.md: sha256:fff29cf692ccab0cda263cd85255cf634dbb4d1d2d99e8372b01d9fedbd6cbfd
     .claude/skills/remotion-best-practices/remotion-markup/html-in-canvas.md: sha256:28a0a7a794d67b105f7c2311eb02eca99d8c607f2e74b954319adc770a35ea1e
     .claude/skills/remotion-best-practices/remotion-markup/images.md: sha256:0e6c2af8ad73483ebbc761237f230c8c0db1bd9db6b60d01d48a24b8a4059284
-    .claude/skills/remotion-best-practices/remotion-markup/light-leaks.md: sha256:457e459c2c120ab291758bc88dbe08ff6658c8b7cc795db28a983e18eeb49153
+    .claude/skills/remotion-best-practices/remotion-markup/light-leaks.md: sha256:35e4fb56ef84e83899bb11b6788818e9336c91e5613bc45a9f92671918eda4a1
     .claude/skills/remotion-best-practices/remotion-markup/local-fonts.md: sha256:d6725b548cc81c2d977a9ef27defa0992670ae533fe45baa6cbea7ef64efb7f9
     .claude/skills/remotion-best-practices/remotion-markup/lottie.md: sha256:666268c8151d91042162f9efe3f02fe8c62b4c45053614eb1a9325c169428826
     .claude/skills/remotion-best-practices/remotion-markup/measuring-dom-nodes.md: sha256:a677b976eaf1cbc3cdd29cf29a3fd546c557b9a31e6b1fd70e473fde7e828733
@@ -2980,17 +2983,17 @@ dependencies:
     .claude/skills/remotion-best-practices/remotion-markup/motion-blur.md: sha256:40791d4e59e6bb2f4f46da1e8fd7b29def211333688f852351f9a881ac7d20c9
     .claude/skills/remotion-best-practices/remotion-markup/multi-scene-video.md: sha256:9d4abe6b0c22e86f378871b34539ed15f4f16d3d8814fafefbc672bd8d3ce3cf
     .claude/skills/remotion-best-practices/remotion-markup/parameters.md: sha256:efe6f4565519d2d33112d500c69a1794794c3eba981d8b559a700a4fe3f9f7ec
-    .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/REFERENCE.md: sha256:26bd8ae81af231498aa675888ecfbd436acde25421179a5e7c31066df6e045ae
+    .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/REFERENCE.md: sha256:fc31e379c079ebcc566b59d6f66136b2a41e128706b06d560d4515b5e86a7618
     .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/agents/openai.yaml: sha256:9c6c75daec6eabd78cf6fbc7169be3f7dde934df1316e41df6658052056b29ee
     .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/TECHNIQUE.md: sha256:352fe575545f72929e398ed5af0e701d30124281059f2dbb4eb4da34e492ca18
+    .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/TECHNIQUE.md: sha256:1490675317f23fa00175a4afefec50182852973921715e2b3ea1a8e68603f5c0
     .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx: sha256:b4945c2c632cc9052d95af0629b0fedff2277ae1dce9dbff3246b0cf72d92899
     .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/cesium-path.json: sha256:329621928df19d115f93c472a0b7ddbd2463cad502a10722d3c23579a7441d44
     .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/city-path.json: sha256:3bb420736d196f726b856420b319e21a8d7fc24bca7e626d67e8b00b0544e630
     .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/example-Root.tsx: sha256:51c2df109015adc992b66b62f1ffc9801ad13f3dc47e4290de40cbe1b8e7809e
     .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/flight-path.ts: sha256:140f7cb81f42045616e75f9074922de4a16ee543cabd82d67577bc78950d4f25
     .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/sample-river.geojson: sha256:2c9f6dd35ac4aed56580078046941235ed7e1a5d432a6549dbf7fea4e8d1e9be
-    .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-data-sources.md: sha256:8bb1b1a4bb1236c9b1be4db165be7c6f860db3374bff0ace300bc6b48b7a5ab4
+    .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-data-sources.md: sha256:597ce9ed4fd8c446071dfd61091ea31188b395ae9315f5841b1c1fbdac16ca38
     ? .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md
     : sha256:ef5e639352effffb6ae80764c5bfd885ef8e1697a6d5bc932c622df12fa03459
     .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-troubleshooting.md: sha256:c803fe443f5bab1a50408f1f6aa6aded7913577eaefcb586b320c5a96c391bf2
@@ -3006,39 +3009,40 @@ dependencies:
     .claude/skills/remotion-best-practices/remotion-markup/sfx.md: sha256:1f72e2d8858505ae2d31fa89231432714f8bc34c36164d3c0cc43a290b3f826a
     .claude/skills/remotion-best-practices/remotion-markup/silence-detection.md: sha256:7e777b141e339ade03bbdc1d002390e849781ebd3059183f60e1b24a91210f14
     .claude/skills/remotion-best-practices/remotion-markup/text-highlights.md: sha256:70773952286e1aec2ba02f2f54d2d776dad7799d87744df03b0c75637ebfb21f
-    .claude/skills/remotion-best-practices/remotion-markup/timing-props.md: sha256:9401cb2bb5754af3c4868cb4e5c02a98f19bfcf7d8e74802377be8c9686894ba
+    .claude/skills/remotion-best-practices/remotion-markup/timing-props.md: sha256:a42c568b3759bde55d263dd21b9abc303480117ba954b6be84240c4436103bb4
     .claude/skills/remotion-best-practices/remotion-markup/timing.md: sha256:48047e758b96aea519916479ede62b832bf51f982924978e091c37f569ab4bac
     .claude/skills/remotion-best-practices/remotion-markup/transitions.md: sha256:2234c4f2f38288f0232b852527820c0484e586509cfb7857e86735456e482c2b
     .claude/skills/remotion-best-practices/remotion-markup/video-editing.md: sha256:527fe9398283713bf0897d32368d92f6033227e4e13a355f439870b14d707210
     .claude/skills/remotion-best-practices/remotion-markup/video-matting.md: sha256:b90d95debe27ab99b1d678d0236c2cabf5a4e19865cdab2dd0b6f27349e00415
-    .claude/skills/remotion-best-practices/remotion-multimedia/REFERENCE.md: sha256:92b876954def9985546f1349c4381ab78c31ce9234f242559e9720c09c562c14
+    .claude/skills/remotion-best-practices/remotion-multimedia/REFERENCE.md: sha256:d8e25de1afe3c10d3b9c045985956274e8af7a9c49a5ce988ea1be5eed276687
     .claude/skills/remotion-best-practices/remotion-multimedia/agents/openai.yaml: sha256:74e07a383bbf02808320ede199873d00a5fc976cb99d407056456b9abdfb0cb7
     .claude/skills/remotion-best-practices/remotion-multimedia/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
     .claude/skills/remotion-best-practices/remotion-multimedia/get-audio-duration.md: sha256:53b2e2ff232cae14ff9c0f7bb3ddf95c6137f7f1804cdaf50f7fe742befe0fd0
     .claude/skills/remotion-best-practices/remotion-multimedia/get-video-dimensions.md: sha256:9d4cd07f11ce8fabda258b4d826e7c9b3d6827e87ee036a2c4c8a7a5aca7db76
     .claude/skills/remotion-best-practices/remotion-multimedia/get-video-duration.md: sha256:6df955602cf7fb591ecb3f529fa9740d26ec1a4893a816aa08ea9b780379a8a0
-    .claude/skills/remotion-best-practices/remotion-render/REFERENCE.md: sha256:2db4f483bb7160abc5a2f10b401af0d85040c857aa043033c40c28ebd850a022
+    .claude/skills/remotion-best-practices/remotion-render/REFERENCE.md: sha256:574a66f7dd5383e8bd8b4ac9928de34092c9fbb7062364c04de8c0cc2209e615
     .claude/skills/remotion-best-practices/remotion-render/agents/openai.yaml: sha256:386699c32fdc63840ce7ff7412953831095dc4cdf60368648378c32895281290
     .claude/skills/remotion-best-practices/remotion-render/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
     .claude/skills/remotion-best-practices/remotion-render/opentimeline.md: sha256:c9020a24ff3e42d2deb01adfd00dbacc00c837d3e595fe91e9524b8529c78e64
     .claude/skills/remotion-best-practices/remotion-render/transparent-videos.md: sha256:394ccda476e084522d544471fee92d7c65672e2cbaf2201a785c3dd5c74f31a4
-    .claude/skills/remotion-best-practices/remotion-saas/REFERENCE.md: sha256:66667f6663b14756c228c95a616e1b2e64e4b9e77fc417e4710535ec3e93f8dd
-    .claude/skills/remotion-best-practices/remotion-saas/agents/openai.yaml: sha256:66be5403b3d10194c99e886372bbc1f4bdb2994fe560278bc7a39b4fbe7753a2
+    .claude/skills/remotion-best-practices/remotion-saas/REFERENCE.md: sha256:128573246b083930381174451d216b3de5c7c150a57fb60b1801cfc215315bb9
+    .claude/skills/remotion-best-practices/remotion-saas/agents/openai.yaml: sha256:56ef4d5eb1faec79479fd3ec93d45dcf520e0d674674d517cef2704a7ebe7d33
     .claude/skills/remotion-best-practices/remotion-saas/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
     .claude/skills/remotion-best-practices/remotion-saas/framework.md: sha256:5e35ca3306ac15ad1df189789642cefbc62c59f4929372ffc10a67165d7b04b5
     .claude/skills/remotion-best-practices/remotion-saas/player.md: sha256:cc2f2944f1158d6ff1ddfc421a6a790f99ae86f54bbe0f0b18ef8bc7485e1b05
-    .claude/skills/remotion-best-practices/remotion-saas/rendering.md: sha256:bdc43fc571887f1200b062ac7d132623fd7e559a3246c5790e8a9481f759b70f
-    .claude/skills/remotion-best-practices/remotion-studio/REFERENCE.md: sha256:307da7ddde39bd0baad8c9adb9eddcd474ee496705019fef206453b75ec70d64
-    .claude/skills/remotion-best-practices/remotion-studio/agents/openai.yaml: sha256:43afba3c8088614ece62949e33a7c8350092e76436bad87ad41e1a1ccaebea5d
+    .claude/skills/remotion-best-practices/remotion-saas/rendering.md: sha256:9d1349a7f92f5f11a7684b903f8c3cb7009bd3b3881e50ac505debf84f78ccfd
+    .claude/skills/remotion-best-practices/remotion-studio/REFERENCE.md: sha256:2af4509236c0d19c9763c9a2544899df403fe23cde258d48e0f9c0376de326a3
+    .claude/skills/remotion-best-practices/remotion-studio/agents/openai.yaml: sha256:a2660ebfbbe1a35cc1ee74fc970f924c24b9b93ca672e9a23e5d62c5e3a987d5
     .claude/skills/remotion-best-practices/remotion-studio/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-    .claude/skills/remotion-best-practices/remotion-upgrade/REFERENCE.md: sha256:031a724089f917a786e1cf377cb2da08c9085a31e55f25c329b8539ae11cb975
-    .claude/skills/remotion-best-practices/remotion-upgrade/agents/openai.yaml: sha256:3f3bc995d3531cfb5a714fd8f951954e118909b749217cc8418a235326d003cb
+    .claude/skills/remotion-best-practices/remotion-studio/markers.md: sha256:1093e60fc5350322fb4c73b6ec373820697466dee798aac6623cd04ccc2f34e3
+    .claude/skills/remotion-best-practices/remotion-upgrade/REFERENCE.md: sha256:594b864f33583837cc949267845a236e9f61d3eca46c0ef69f6f81c9ee959108
+    .claude/skills/remotion-best-practices/remotion-upgrade/agents/openai.yaml: sha256:556eb88ff6f27accf026bdfb83c575f3d227193d15cfcd429442f14059d242f6
     .claude/skills/remotion-best-practices/remotion-upgrade/assets/remotion-icon.svg: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
-  content_hash: sha256:0fcc2125ff486093f80a5de42896348d88fa69b177b8082ca306b100910dc96c
+  content_hash: sha256:78f79336fbd2dfca9ea8044d61fc31c0dd03e1761d8ba5684b5063004972c1f0
 - repo_url: shadcn-ui/ui
   name: shadcn
   host: github.com
-  resolved_commit: c666d3cf934de461faf5ebfb24717cf06ab3bbd5
+  resolved_commit: 3f0c4acdb926c227e3d39f500802815f8de261c3
   version: unknown
   virtual_path: skills/shadcn
   is_virtual: true
@@ -6970,7 +6974,7 @@ dependencies:
 - repo_url: vercel-labs/skills
   name: find-skills
   host: github.com
-  resolved_commit: 6b41c00e66d6dae00ee80af147b7b75390435e6a
+  resolved_commit: cf40f6eb937e8ec9212250622e95d59b276f6802
   version: unknown
   virtual_path: skills/find-skills
   is_virtual: true
@@ -6984,10 +6988,10 @@ dependencies:
   - .claude/skills/find-skills/SKILL.md
   deployed_file_hashes:
     .agents/skills/find-skills/LICENSE: sha256:661142e53c313d2bb5e1b055f5c0a39001450ff1b5e27b89dc4bc7de9a6352ca
-    .agents/skills/find-skills/SKILL.md: sha256:c00eeea0e13e74fe4a9d84ba0a8542205a1b736d65f13134fe1a6647eb14976f
+    .agents/skills/find-skills/SKILL.md: sha256:f9b871b279ed2af6400435f7f1ed4168e8e2db9f86b94c4baba0a50a235c09a6
     .claude/skills/find-skills/LICENSE: sha256:661142e53c313d2bb5e1b055f5c0a39001450ff1b5e27b89dc4bc7de9a6352ca
-    .claude/skills/find-skills/SKILL.md: sha256:c00eeea0e13e74fe4a9d84ba0a8542205a1b736d65f13134fe1a6647eb14976f
-  content_hash: sha256:aeacfcbfeb7855c5b15790e996fb6b62dc72d4c920947f6b46764e25eb6bd855
+    .claude/skills/find-skills/SKILL.md: sha256:f9b871b279ed2af6400435f7f1ed4168e8e2db9f86b94c4baba0a50a235c09a6
+  content_hash: sha256:f6dfaadbffcfe6783df51eabb87942e95b957f6e22a024112b11736ec576a6c3
   carried_licenses:
   - path: LICENSE
     source: LICENSE
@@ -14723,7 +14727,7 @@ deployments:
   owners:
   - vercel-labs/skills/skills/find-skills
   active_owner: vercel-labs/skills/skills/find-skills
-  content_hash: sha256:c00eeea0e13e74fe4a9d84ba0a8542205a1b736d65f13134fe1a6647eb14976f
+  content_hash: sha256:f9b871b279ed2af6400435f7f1ed4168e8e2db9f86b94c4baba0a50a235c09a6
 - kind: project-relative
   target: claude
   value: .claude/skills/grill-me
@@ -18620,7 +18624,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:78467079025caa1d3255a66f1a85270f531108f75477df472672650db872c43d
+  content_hash: sha256:7ebba2ec3c329c5f5602271e65ce4444fe1fafb0f37fac3f9cdb6fad9a752768
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/agents/openai.yaml
@@ -18629,7 +18633,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:752b402c013ba6f02bd827a7cc56d19e8facb159b52e2e3cecaf2d0229fdefb3
+  content_hash: sha256:3e195120ab261f7b7b87c4ed12887946b4ea513a7152ae74b1bb12e3ce61ecf3
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/assets/remotion-icon.svg
@@ -18647,7 +18651,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:7de23464c082d2a9c8b5b129b913f166c05ac991adb34f980fe1679377705431
+  content_hash: sha256:bad565ee7f74d3a0e2aa216e262004747e180c20bda9163067cc05fa644175f7
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-captions/agents/openai.yaml
@@ -18656,7 +18660,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:3b39a48bd00251cf124e80090fe1b792b73020bee858c5d48b5629256cc5f045
+  content_hash: sha256:7798dc8a5f55cbee223ffb28602019f5a2454aa8986e3d6bd40510cfbb659a0c
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-captions/assets/remotion-icon.svg
@@ -18674,7 +18678,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:be6ef79b29164119083960875a9e7a2f40f7424163964f5bcd9996af6b8a9f3c
+  content_hash: sha256:1ade26ed75dfcd5a3425cd2e6cb59452bfc8a797af560ffc1ecd92500d8cbda6
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-captions/import-srt-captions.md
@@ -18701,7 +18705,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:9a5d41227f7bb7a41d2f07821d68e544e132e1f1babc26d4ee71d3992ca91998
+  content_hash: sha256:4eb6552d8262e43a93fbcf6d5ab4818fe24787f394ebf5fd64cc04538502e224
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-create/agents/openai.yaml
@@ -18746,7 +18750,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:152bf9e95cb539ea335e12f4fb74e414e7b8bb0f3e89451902c491f55937f322
+  content_hash: sha256:0120a8fd447bf84898da7663803d534e7d8e7dd26f0dd45b5565a00ceb28571f
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-docs/agents/openai.yaml
@@ -18755,7 +18759,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:ab02cb3008e6fc0702d7a601bfdd2f332e1224fda3c37de0265c24311c00d456
+  content_hash: sha256:b2de93151723198eeb49969d8f3b4c97e6efcdcebece0842d3e0c44b3b168eb1
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-docs/assets/remotion-icon.svg
@@ -18773,7 +18777,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:0268d14d5fad5362b4d8dd4ab4da3aa434fca653f9fd10609a6a9b16985fee28
+  content_hash: sha256:c5e368af7d9a06dd8476bb3bde2fb26dee040237a77a8fdb3a4630aeae836005
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-elements/agents/openai.yaml
@@ -18782,7 +18786,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:773b99dcbee346d76ecb7ad4bc4430b67e69879e5e01d65a70ab951332dca20d
+  content_hash: sha256:22d7259a0b0fcaf701b533202fd096185e0d901f4325b97c7f87a19056a723ca
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-elements/assets/remotion-icon.svg
@@ -18800,7 +18804,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:119185e5ee6d17870486792873816a773160c468e8a076840fd9da43b653c8d1
+  content_hash: sha256:d49c5bb9b0776b05a849e1b1b3e65ec173375acc4872332f658102c39c82500c
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-interactivity/agents/openai.yaml
@@ -18845,7 +18849,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:b55a92ba2d8bf3197fe11629b0d21e183aaa0fba62a3e0ebfc45d6e578fda0e3
+  content_hash: sha256:3cccec19d1b00fc2873fb9f689b7d7296ba0010c0c104d8d5ccce470f393042d
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-license/agents/openai.yaml
@@ -18854,7 +18858,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:76cdd809ef2d254d683038df9471755803d799a5d521e6b718b4b7956b61795d
+  content_hash: sha256:2bd5672745f9bf64ed8c79b92dbcb7b5be6527f987cbae96fd8462f901147a02
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-license/assets/remotion-icon.svg
@@ -18872,7 +18876,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:26bd8ae81af231498aa675888ecfbd436acde25421179a5e7c31066df6e045ae
+  content_hash: sha256:fc31e379c079ebcc566b59d6f66136b2a41e128706b06d560d4515b5e86a7618
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-maps/agents/openai.yaml
@@ -18899,7 +18903,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:352fe575545f72929e398ed5af0e701d30124281059f2dbb4eb4da34e492ca18
+  content_hash: sha256:1490675317f23fa00175a4afefec50182852973921715e2b3ea1a8e68603f5c0
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx
@@ -18962,7 +18966,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:8bb1b1a4bb1236c9b1be4db165be7c6f860db3374bff0ace300bc6b48b7a5ab4
+  content_hash: sha256:597ce9ed4fd8c446071dfd61091ea31188b395ae9315f5841b1c1fbdac16ca38
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md
@@ -19070,7 +19074,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:fb9618c56961f53915065d0e1684f56c47104e3436d995e739720d7681be8d3a
+  content_hash: sha256:e6ec68ccce4c95b5cea823bcb449cdd22c2603122e8636bf6c20ee9b5a353e24
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-markup/agents/openai.yaml
@@ -19079,7 +19083,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:79e440561b613adf930f61b9f2ececc3284dfd92d06c4c282b73b461ffd16cb6
+  content_hash: sha256:dcb15144676a992e50a48c37b31b0bd0248597524471dcc3324477c73ae7a1a8
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-markup/arabic-text.md
@@ -19115,7 +19119,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:99013f3935bd96e8e9372583e1a2a39ff1f45160388eb412ea3c565d653a78d5
+  content_hash: sha256:6c9db1c8714ed79ce8e4300138151072f8c134485566ee6ba1ac4ab5f328f795
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-markup/calculate-metadata.md
@@ -19178,7 +19182,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:3b0484bc92cd1d54fd6c9a54bc75c4f837054c90bb35e5e8959701d320c6a551
+  content_hash: sha256:0dd62faa05d29a81fbbcd3f9afbb005850404d48a68d6dbf6e28d30ed2612294
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-markup/ffmpeg.md
@@ -19196,7 +19200,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:91e17126f7f0d57efdbdbaf34e0c234f874bd6aa66ec7854b80f17b0e32c3b22
+  content_hash: sha256:158daeb9eee86d90c87084b71255fcdfb2fb7e78b2ca8dc3703be58a21c9f2b2
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-markup/google-fonts.md
@@ -19232,7 +19236,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:457e459c2c120ab291758bc88dbe08ff6658c8b7cc795db28a983e18eeb49153
+  content_hash: sha256:35e4fb56ef84e83899bb11b6788818e9336c91e5613bc45a9f92671918eda4a1
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-markup/local-fonts.md
@@ -19304,7 +19308,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:26bd8ae81af231498aa675888ecfbd436acde25421179a5e7c31066df6e045ae
+  content_hash: sha256:fc31e379c079ebcc566b59d6f66136b2a41e128706b06d560d4515b5e86a7618
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/agents/openai.yaml
@@ -19331,7 +19335,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:352fe575545f72929e398ed5af0e701d30124281059f2dbb4eb4da34e492ca18
+  content_hash: sha256:1490675317f23fa00175a4afefec50182852973921715e2b3ea1a8e68603f5c0
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx
@@ -19394,7 +19398,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:8bb1b1a4bb1236c9b1be4db165be7c6f860db3374bff0ace300bc6b48b7a5ab4
+  content_hash: sha256:597ce9ed4fd8c446071dfd61091ea31188b395ae9315f5841b1c1fbdac16ca38
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md
@@ -19529,7 +19533,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:9401cb2bb5754af3c4868cb4e5c02a98f19bfcf7d8e74802377be8c9686894ba
+  content_hash: sha256:a42c568b3759bde55d263dd21b9abc303480117ba954b6be84240c4436103bb4
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-markup/timing.md
@@ -19574,7 +19578,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:92b876954def9985546f1349c4381ab78c31ce9234f242559e9720c09c562c14
+  content_hash: sha256:d8e25de1afe3c10d3b9c045985956274e8af7a9c49a5ce988ea1be5eed276687
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-multimedia/agents/openai.yaml
@@ -19628,7 +19632,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:2db4f483bb7160abc5a2f10b401af0d85040c857aa043033c40c28ebd850a022
+  content_hash: sha256:574a66f7dd5383e8bd8b4ac9928de34092c9fbb7062364c04de8c0cc2209e615
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-render/agents/openai.yaml
@@ -19673,7 +19677,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:66667f6663b14756c228c95a616e1b2e64e4b9e77fc417e4710535ec3e93f8dd
+  content_hash: sha256:128573246b083930381174451d216b3de5c7c150a57fb60b1801cfc215315bb9
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-saas/agents/openai.yaml
@@ -19682,7 +19686,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:66be5403b3d10194c99e886372bbc1f4bdb2994fe560278bc7a39b4fbe7753a2
+  content_hash: sha256:56ef4d5eb1faec79479fd3ec93d45dcf520e0d674674d517cef2704a7ebe7d33
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-saas/assets/remotion-icon.svg
@@ -19718,7 +19722,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:bdc43fc571887f1200b062ac7d132623fd7e559a3246c5790e8a9481f759b70f
+  content_hash: sha256:9d1349a7f92f5f11a7684b903f8c3cb7009bd3b3881e50ac505debf84f78ccfd
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-studio/REFERENCE.md
@@ -19727,7 +19731,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:307da7ddde39bd0baad8c9adb9eddcd474ee496705019fef206453b75ec70d64
+  content_hash: sha256:2af4509236c0d19c9763c9a2544899df403fe23cde258d48e0f9c0376de326a3
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-studio/agents/openai.yaml
@@ -19736,7 +19740,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:43afba3c8088614ece62949e33a7c8350092e76436bad87ad41e1a1ccaebea5d
+  content_hash: sha256:a2660ebfbbe1a35cc1ee74fc970f924c24b9b93ca672e9a23e5d62c5e3a987d5
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-studio/assets/remotion-icon.svg
@@ -19748,13 +19752,22 @@ deployments:
   content_hash: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
 - kind: project-relative
   target: claude
+  value: .claude/skills/remotion-best-practices/remotion-studio/markers.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-best-practices
+  active_owner: remotion-dev/skills/skills/remotion-best-practices
+  content_hash: sha256:1093e60fc5350322fb4c73b6ec373820697466dee798aac6623cd04ccc2f34e3
+- kind: project-relative
+  target: claude
   value: .claude/skills/remotion-best-practices/remotion-upgrade/REFERENCE.md
   runtime: null
   scope: project
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:031a724089f917a786e1cf377cb2da08c9085a31e55f25c329b8539ae11cb975
+  content_hash: sha256:594b864f33583837cc949267845a236e9f61d3eca46c0ef69f6f81c9ee959108
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-upgrade/agents/openai.yaml
@@ -19763,7 +19776,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:3f3bc995d3531cfb5a714fd8f951954e118909b749217cc8418a235326d003cb
+  content_hash: sha256:556eb88ff6f27accf026bdfb83c575f3d227193d15cfcd429442f14059d242f6
 - kind: project-relative
   target: claude
   value: .claude/skills/remotion-best-practices/remotion-upgrade/assets/remotion-icon.svg
@@ -29636,7 +29649,7 @@ deployments:
   owners:
   - vercel-labs/skills/skills/find-skills
   active_owner: vercel-labs/skills/skills/find-skills
-  content_hash: sha256:c00eeea0e13e74fe4a9d84ba0a8542205a1b736d65f13134fe1a6647eb14976f
+  content_hash: sha256:f9b871b279ed2af6400435f7f1ed4168e8e2db9f86b94c4baba0a50a235c09a6
 - kind: project-relative
   target: codex
   value: .agents/skills/grill-me
@@ -33533,7 +33546,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:78467079025caa1d3255a66f1a85270f531108f75477df472672650db872c43d
+  content_hash: sha256:7ebba2ec3c329c5f5602271e65ce4444fe1fafb0f37fac3f9cdb6fad9a752768
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/agents/openai.yaml
@@ -33542,7 +33555,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:752b402c013ba6f02bd827a7cc56d19e8facb159b52e2e3cecaf2d0229fdefb3
+  content_hash: sha256:3e195120ab261f7b7b87c4ed12887946b4ea513a7152ae74b1bb12e3ce61ecf3
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/assets/remotion-icon.svg
@@ -33560,7 +33573,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:7de23464c082d2a9c8b5b129b913f166c05ac991adb34f980fe1679377705431
+  content_hash: sha256:bad565ee7f74d3a0e2aa216e262004747e180c20bda9163067cc05fa644175f7
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-captions/agents/openai.yaml
@@ -33569,7 +33582,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:3b39a48bd00251cf124e80090fe1b792b73020bee858c5d48b5629256cc5f045
+  content_hash: sha256:7798dc8a5f55cbee223ffb28602019f5a2454aa8986e3d6bd40510cfbb659a0c
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-captions/assets/remotion-icon.svg
@@ -33587,7 +33600,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:be6ef79b29164119083960875a9e7a2f40f7424163964f5bcd9996af6b8a9f3c
+  content_hash: sha256:1ade26ed75dfcd5a3425cd2e6cb59452bfc8a797af560ffc1ecd92500d8cbda6
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-captions/import-srt-captions.md
@@ -33614,7 +33627,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:9a5d41227f7bb7a41d2f07821d68e544e132e1f1babc26d4ee71d3992ca91998
+  content_hash: sha256:4eb6552d8262e43a93fbcf6d5ab4818fe24787f394ebf5fd64cc04538502e224
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-create/agents/openai.yaml
@@ -33659,7 +33672,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:152bf9e95cb539ea335e12f4fb74e414e7b8bb0f3e89451902c491f55937f322
+  content_hash: sha256:0120a8fd447bf84898da7663803d534e7d8e7dd26f0dd45b5565a00ceb28571f
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-docs/agents/openai.yaml
@@ -33668,7 +33681,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:ab02cb3008e6fc0702d7a601bfdd2f332e1224fda3c37de0265c24311c00d456
+  content_hash: sha256:b2de93151723198eeb49969d8f3b4c97e6efcdcebece0842d3e0c44b3b168eb1
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-docs/assets/remotion-icon.svg
@@ -33686,7 +33699,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:0268d14d5fad5362b4d8dd4ab4da3aa434fca653f9fd10609a6a9b16985fee28
+  content_hash: sha256:c5e368af7d9a06dd8476bb3bde2fb26dee040237a77a8fdb3a4630aeae836005
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-elements/agents/openai.yaml
@@ -33695,7 +33708,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:773b99dcbee346d76ecb7ad4bc4430b67e69879e5e01d65a70ab951332dca20d
+  content_hash: sha256:22d7259a0b0fcaf701b533202fd096185e0d901f4325b97c7f87a19056a723ca
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-elements/assets/remotion-icon.svg
@@ -33713,7 +33726,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:119185e5ee6d17870486792873816a773160c468e8a076840fd9da43b653c8d1
+  content_hash: sha256:d49c5bb9b0776b05a849e1b1b3e65ec173375acc4872332f658102c39c82500c
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-interactivity/agents/openai.yaml
@@ -33758,7 +33771,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:b55a92ba2d8bf3197fe11629b0d21e183aaa0fba62a3e0ebfc45d6e578fda0e3
+  content_hash: sha256:3cccec19d1b00fc2873fb9f689b7d7296ba0010c0c104d8d5ccce470f393042d
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-license/agents/openai.yaml
@@ -33767,7 +33780,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:76cdd809ef2d254d683038df9471755803d799a5d521e6b718b4b7956b61795d
+  content_hash: sha256:2bd5672745f9bf64ed8c79b92dbcb7b5be6527f987cbae96fd8462f901147a02
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-license/assets/remotion-icon.svg
@@ -33785,7 +33798,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:26bd8ae81af231498aa675888ecfbd436acde25421179a5e7c31066df6e045ae
+  content_hash: sha256:fc31e379c079ebcc566b59d6f66136b2a41e128706b06d560d4515b5e86a7618
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-maps/agents/openai.yaml
@@ -33812,7 +33825,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:352fe575545f72929e398ed5af0e701d30124281059f2dbb4eb4da34e492ca18
+  content_hash: sha256:1490675317f23fa00175a4afefec50182852973921715e2b3ea1a8e68603f5c0
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx
@@ -33875,7 +33888,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:8bb1b1a4bb1236c9b1be4db165be7c6f860db3374bff0ace300bc6b48b7a5ab4
+  content_hash: sha256:597ce9ed4fd8c446071dfd61091ea31188b395ae9315f5841b1c1fbdac16ca38
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md
@@ -33983,7 +33996,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:fb9618c56961f53915065d0e1684f56c47104e3436d995e739720d7681be8d3a
+  content_hash: sha256:e6ec68ccce4c95b5cea823bcb449cdd22c2603122e8636bf6c20ee9b5a353e24
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-markup/agents/openai.yaml
@@ -33992,7 +34005,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:79e440561b613adf930f61b9f2ececc3284dfd92d06c4c282b73b461ffd16cb6
+  content_hash: sha256:dcb15144676a992e50a48c37b31b0bd0248597524471dcc3324477c73ae7a1a8
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-markup/arabic-text.md
@@ -34028,7 +34041,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:99013f3935bd96e8e9372583e1a2a39ff1f45160388eb412ea3c565d653a78d5
+  content_hash: sha256:6c9db1c8714ed79ce8e4300138151072f8c134485566ee6ba1ac4ab5f328f795
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-markup/calculate-metadata.md
@@ -34091,7 +34104,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:3b0484bc92cd1d54fd6c9a54bc75c4f837054c90bb35e5e8959701d320c6a551
+  content_hash: sha256:0dd62faa05d29a81fbbcd3f9afbb005850404d48a68d6dbf6e28d30ed2612294
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-markup/ffmpeg.md
@@ -34109,7 +34122,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:91e17126f7f0d57efdbdbaf34e0c234f874bd6aa66ec7854b80f17b0e32c3b22
+  content_hash: sha256:158daeb9eee86d90c87084b71255fcdfb2fb7e78b2ca8dc3703be58a21c9f2b2
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-markup/google-fonts.md
@@ -34145,7 +34158,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:457e459c2c120ab291758bc88dbe08ff6658c8b7cc795db28a983e18eeb49153
+  content_hash: sha256:35e4fb56ef84e83899bb11b6788818e9336c91e5613bc45a9f92671918eda4a1
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-markup/local-fonts.md
@@ -34217,7 +34230,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:26bd8ae81af231498aa675888ecfbd436acde25421179a5e7c31066df6e045ae
+  content_hash: sha256:fc31e379c079ebcc566b59d6f66136b2a41e128706b06d560d4515b5e86a7618
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/agents/openai.yaml
@@ -34244,7 +34257,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:352fe575545f72929e398ed5af0e701d30124281059f2dbb4eb4da34e492ca18
+  content_hash: sha256:1490675317f23fa00175a4afefec50182852973921715e2b3ea1a8e68603f5c0
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx
@@ -34307,7 +34320,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:8bb1b1a4bb1236c9b1be4db165be7c6f860db3374bff0ace300bc6b48b7a5ab4
+  content_hash: sha256:597ce9ed4fd8c446071dfd61091ea31188b395ae9315f5841b1c1fbdac16ca38
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md
@@ -34442,7 +34455,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:9401cb2bb5754af3c4868cb4e5c02a98f19bfcf7d8e74802377be8c9686894ba
+  content_hash: sha256:a42c568b3759bde55d263dd21b9abc303480117ba954b6be84240c4436103bb4
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-markup/timing.md
@@ -34487,7 +34500,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:92b876954def9985546f1349c4381ab78c31ce9234f242559e9720c09c562c14
+  content_hash: sha256:d8e25de1afe3c10d3b9c045985956274e8af7a9c49a5ce988ea1be5eed276687
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-multimedia/agents/openai.yaml
@@ -34541,7 +34554,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:2db4f483bb7160abc5a2f10b401af0d85040c857aa043033c40c28ebd850a022
+  content_hash: sha256:574a66f7dd5383e8bd8b4ac9928de34092c9fbb7062364c04de8c0cc2209e615
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-render/agents/openai.yaml
@@ -34586,7 +34599,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:66667f6663b14756c228c95a616e1b2e64e4b9e77fc417e4710535ec3e93f8dd
+  content_hash: sha256:128573246b083930381174451d216b3de5c7c150a57fb60b1801cfc215315bb9
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-saas/agents/openai.yaml
@@ -34595,7 +34608,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:66be5403b3d10194c99e886372bbc1f4bdb2994fe560278bc7a39b4fbe7753a2
+  content_hash: sha256:56ef4d5eb1faec79479fd3ec93d45dcf520e0d674674d517cef2704a7ebe7d33
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-saas/assets/remotion-icon.svg
@@ -34631,7 +34644,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:bdc43fc571887f1200b062ac7d132623fd7e559a3246c5790e8a9481f759b70f
+  content_hash: sha256:9d1349a7f92f5f11a7684b903f8c3cb7009bd3b3881e50ac505debf84f78ccfd
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-studio/REFERENCE.md
@@ -34640,7 +34653,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:307da7ddde39bd0baad8c9adb9eddcd474ee496705019fef206453b75ec70d64
+  content_hash: sha256:2af4509236c0d19c9763c9a2544899df403fe23cde258d48e0f9c0376de326a3
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-studio/agents/openai.yaml
@@ -34649,7 +34662,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:43afba3c8088614ece62949e33a7c8350092e76436bad87ad41e1a1ccaebea5d
+  content_hash: sha256:a2660ebfbbe1a35cc1ee74fc970f924c24b9b93ca672e9a23e5d62c5e3a987d5
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-studio/assets/remotion-icon.svg
@@ -34661,13 +34674,22 @@ deployments:
   content_hash: sha256:5007669bd0555b0f4565b4e7176fa191310ab0039b2ed09d867a9270f5b0ce58
 - kind: project-relative
   target: codex
+  value: .agents/skills/remotion-best-practices/remotion-studio/markers.md
+  runtime: null
+  scope: project
+  owners:
+  - remotion-dev/skills/skills/remotion-best-practices
+  active_owner: remotion-dev/skills/skills/remotion-best-practices
+  content_hash: sha256:1093e60fc5350322fb4c73b6ec373820697466dee798aac6623cd04ccc2f34e3
+- kind: project-relative
+  target: codex
   value: .agents/skills/remotion-best-practices/remotion-upgrade/REFERENCE.md
   runtime: null
   scope: project
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:031a724089f917a786e1cf377cb2da08c9085a31e55f25c329b8539ae11cb975
+  content_hash: sha256:594b864f33583837cc949267845a236e9f61d3eca46c0ef69f6f81c9ee959108
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-upgrade/agents/openai.yaml
@@ -34676,7 +34698,7 @@ deployments:
   owners:
   - remotion-dev/skills/skills/remotion-best-practices
   active_owner: remotion-dev/skills/skills/remotion-best-practices
-  content_hash: sha256:3f3bc995d3531cfb5a714fd8f951954e118909b749217cc8418a235326d003cb
+  content_hash: sha256:556eb88ff6f27accf026bdfb83c575f3d227193d15cfcd429442f14059d242f6
 - kind: project-relative
   target: codex
   value: .agents/skills/remotion-best-practices/remotion-upgrade/assets/remotion-icon.svg

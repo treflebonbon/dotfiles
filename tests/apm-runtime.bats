@@ -98,11 +98,12 @@ assert_lock_entry() {
   local lock="$PROJECT_ROOT/apm.lock.yaml"
   local manifest_pins
   local lock_refs
+  local remotion_revision="2d814248b8204fd4ee081ec67a8d334f020a3b88"
 
   # floating の revision は形式を検査し、受け入れた payload は content hash で固定する。
 
   grep -Fq 'GoogleChrome/modern-web-guidance/skills/modern-web-guidance#f86bda736bdb4cf7391e097b74adb0c2c8b700d0' "$manifest"
-  grep -Fq 'remotion-dev/skills/skills/remotion-best-practices#5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a' "$manifest"
+  grep -Fq "remotion-dev/skills/skills/remotion-best-practices#$remotion_revision" "$manifest"
   ! grep -Fq 'stablyai/orca/skills/orca-cli' "$manifest"
   ! grep -Fq 'stablyai/orca/skills/orchestration' "$manifest"
   ! grep -Fq 'stablyai/orca/skills/orca-per-workspace-env' "$manifest"
@@ -127,8 +128,8 @@ assert_lock_entry() {
     '[0-9a-f]{40}' \
     'sha256:412558e2d4103a965f8bd319273797a4787f1d4635c2b16f1df0d77d7e0680f4'
   assert_lock_entry "$lock" 'remotion-dev/skills' 'remotion-best-practices' \
-    '5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a' \
-    'sha256:0fcc2125ff486093f80a5de42896348d88fa69b177b8082ca306b100910dc96c'
+    "$remotion_revision" \
+    'sha256:78f79336fbd2dfca9ea8044d61fc31c0dd03e1761d8ba5684b5063004972c1f0'
   assert_lock_entry "$lock" 'shadcn-ui/ui' 'shadcn' \
     '[0-9a-f]{40}' \
     'sha256:3eb454d58a381f67e11901ad2aa73b73db74bf7ba7e8f4e8f5af7183202a5ddd'
