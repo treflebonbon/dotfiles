@@ -116,3 +116,7 @@ status: accepted
 - hook が並列に動くときの応答の統合は、現行の `devshell-env claude-hook` が command も権限判断も変更しないため、検証していない。command や権限判断を変更する hook を追加するときに再検証する。
 
 配備は受入後に live source から `chezmoi apply` で行い、未 merge の task worktree からは行わない。配備後は、Codex の hook trust を確認し、通常の `gcloud` 名による読み取り1件を通して helper 経由の証跡を取る。
+
+## 2026-12-25 追記　1Password CLI
+
+認証済みの状態を引き継ぐおそれがあるため、`op` と `op.exe` にも元コマンドを禁止して書換え先を許可する方式を適用する。単独の `--version` と `--help` だけを既存の `gcloud-inspect-hook` 自身へ渡す。Codex の規則は前方一致なので、直接呼ばれた場合も含めて入口で引数全体を4形と照合する。指定した実行ファイルがない場合や実行失敗時には別経路を試さない。[運用上の制限](../../runtime/investigation.md#1password-cli)を参照。

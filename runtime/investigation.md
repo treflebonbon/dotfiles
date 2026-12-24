@@ -1,11 +1,11 @@
 ---
 type: concept
-title: Google Cloud・Cloudflare・GitHub の調査
+title: Google Cloud・Cloudflare・GitHub の調査と 1Password CLI の制限
 description: 既存の認証を使う調査コマンド、設定の機密項目の除外、未対応操作の実行前確認
-tags: [gcloud, cloudflare, github, codex, claude-code, permissions]
+tags: [gcloud, cloudflare, github, 1password, codex, claude-code, permissions]
 ---
 
-# Google Cloud・Cloudflare・GitHub の調査
+# Google Cloud・Cloudflare・GitHub の調査と 1Password CLI の制限
 
 通常の Codex と Claude Code は、既存の認証でアクセスできる Google Cloud プロジェクトと GitHub repo を調査できる。private repo も含む。新しいアクセス権の付与や認証設定の変更は、調査許可に含まれない。
 
@@ -232,6 +232,12 @@ gh run view RUN_ID --repo OWNER/REPO --log-failed
 ```
 
 `gh api` は `rate_limit` を含めて個別確認する。HTTP method や本文で変更操作になり得るため、任意 REST API・GraphQL は今回の自動許可に追加しない。既存の PR・Issue への定型書込みの承認範囲は、それぞれの依頼と既存の契約に従う。
+
+## 1Password CLI
+
+Claude Code と Codex で使えるのは `op --version`、`op --help`、`op.exe --version`、`op.exe --help` の単独実行だけ。認証や秘密値の取得、サブコマンド付きのヘルプ、環境変数の前置き、パイプや連結は認めない。利用者自身のターミナルにはこの制限はかからない。
+
+PreToolUse が上記4形を `gcloud-inspect-hook` 経由に書き換え、実行直前にも引数を照合する。hook が未信頼・失敗・タイムアウトの場合は、直接の両コマンドと `command`・`env` 直後、`/bin/`・`/usr/bin/` の禁止規則が残る。任意の別名、interpreter、複雑なシェル構文やそれ以外のパスを完全には遮断できない。別経路での迂回は禁止する。配備後は Codex の hook の信頼状態と両ランタイムの書換えを確認する。
 
 ## 未対応操作と機密情報
 

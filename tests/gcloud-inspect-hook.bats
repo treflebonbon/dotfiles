@@ -36,6 +36,119 @@ print({
 ' "$1"
 }
 
+@test "op と op.exe の単独の版とヘルプだけを検査入口へ書換える" {
+  local command
+  for command in 'op --version' 'op --help' 'op.exe --version' 'op.exe --help'; do
+    run -0 hook "$command"
+    [ "$(field decision <<<"$output")" = allow ]
+    [ "$(field command <<<"$output")" = "gcloud-inspect-hook $command" ]
+    [ "$(field description <<<"$output")" = d ]
+  done
+}
+
+@test "op の操作、追加引数、間接呼出しと複合 shell は拒否する" {
+  local command
+  for command in op 'op read' 'op item get' 'op run' 'op inject' 'op signin' 'op whoami' \
+    'op.exe read' 'op item --help' 'op.exe --help whoami' 'op --version --help' \
+    'op --help >out' 'op --version # comment' $'op\n--help' 'op --help && echo ok' \
+    '/bin/op --help' '/usr/bin/op.exe read' '/opt/bin/op whoami' 'command op --version' \
+    'env op.exe read' 'env A=x op --help' "A='x' op.exe --help" 'true; command op read' \
+    'echo x | op run' 'op.exe --version | cat' 'echo "$(op read)"' 'echo `op.exe whoami`' \
+    'if op --help; then true; fi' '"op" read' 'o"p".exe read' 'op "--help"' 'op "--help extra"' \
+    'op --account="a b" --help' 'op "--account=a b" --help' 'echo "$(env op read)"' \
+    'echo "$(A=x /bin/op.exe --help)"'; do
+    run -0 hook "$command"
+    [ "$(field decision <<<"$output")" = deny ] || { echo "$command"; false; }
+    [[ "$(field reason <<<"$output")" == *op* ]]
+  done
+}
+
+@test "op で始まる別コマンドと引数や本文中の op は対象外" {
+  local command
+  for command in 'openssl version' 'opam list' 'echo op' 'echo command op read' 'echo "op.exe read"' \
+    "printf '%s' 'abc; op read'" "echo \"\$(echo 'abc; op read')\"" \
+    'grep op file' 'echo ok # op read' $'cat <<EOF\nop read\nEOF'; do
+    run -0 hook "$command"
+    [ -z "$output" ] || { echo "$command"; false; }
+  done
+}
+
+@test "op 実行入口は引数を再検査し、指定された CLI だけを一度実行する" {
+  local bin="$BATS_TEST_TMPDIR/bin" command
+  local -a args
+  mkdir "$bin"
+  ln -s "$(command -v python3)" "$bin/python3"
+  ln -s "$SCRIPT" "$bin/gcloud-inspect-hook"
+  cat >"$bin/op" <<'EOF'
+#!/bin/sh
+printf '%s %s %s\n' "${0##*/}" "$#" "$1" >>"$LOG"
+exit "${RESULT:-0}"
+EOF
+  chmod +x "$bin/op"
+  export LOG="$BATS_TEST_TMPDIR/log"
+  run -127 env PATH="$bin" gcloud-inspect-hook op.exe --help
+  [[ "$output" == *'op.exe が見つかりません'* ]]
+  [ ! -e "$LOG" ]
+  mkdir "$bin/broken"
+  printf '#!/missing-interpreter\n' >"$bin/broken/op.exe"
+  chmod +x "$bin/broken/op.exe"
+  ln -s op "$bin/op.exe"
+  run -126 env PATH="$bin/broken:$bin" gcloud-inspect-hook op.exe --help
+  [[ "$output" == *'op.exe を実行できません'* ]]
+  [ ! -e "$LOG" ]
+  for command in '' 'op' 'op.exe' 'op read' 'op --help extra' 'op.exe --version extra' 'other --help' 'op --help read'; do
+    read -ra args <<<"$command"
+    run ! env PATH="$bin" gcloud-inspect-hook "${args[@]}" </dev/null
+    [ ! -e "$LOG" ]
+  done
+  for command in 'op --version' 'op --help' 'op.exe --version' 'op.exe --help'; do
+    run -0 hook "$command"
+    read -ra args <<<"$(field command <<<"$output")"
+    run -0 env PATH="$bin" "${args[@]}"
+  done
+  run -42 env PATH="$bin" RESULT=42 gcloud-inspect-hook op --help
+  [ "$(cat "$LOG")" = $'op 1 --version\nop 1 --help\nop.exe 1 --version\nop.exe 1 --help\nop 1 --help' ]
+}
+
+@test "Codex は直接の op を禁止し、版とヘルプの書換え先を許可する" {
+  local rules="$PROJECT_ROOT/private_dot_config/codex/rules/default.rules" name command
+  local -a args
+  for name in op op.exe; do
+    for command in "$name" "$name read" "$name --help" "$name --version" "command $name read" \
+      "env $name whoami" "/bin/$name run" "/usr/bin/$name inject"; do
+      read -ra args <<<"$command"
+      run -0 --separate-stderr codex execpolicy check --rules "$rules" -- "${args[@]}"
+      [ "$(jq -r .decision <<<"$output")" = forbidden ]
+    done
+    for command in "$name --version" "$name --help"; do
+      run -0 hook "$command"
+      read -ra args <<<"$(field command <<<"$output")"
+      run -0 --separate-stderr codex execpolicy check --rules "$rules" -- "${args[@]}"
+      [ "$(jq -r .decision <<<"$output")" = allow ]
+    done
+    run -0 --separate-stderr codex execpolicy check --rules "$rules" -- gcloud-inspect-hook "$name" read
+    [ "$(jq -r .decision <<<"$output")" != allow ]
+  done
+}
+
+@test "Claude の共通設定と repo 設定は直接の op を禁止し、書換え先4形だけを許可する" {
+  local settings="$BATS_TEST_TMPDIR/settings.json" file
+  mkdir "$BATS_TEST_TMPDIR/home"
+  printf '{}\n' >"$BATS_TEST_TMPDIR/chezmoi.yaml"
+  env HOME="$BATS_TEST_TMPDIR/home" chezmoi --source "$PROJECT_ROOT" --destination "$BATS_TEST_TMPDIR/home" \
+    --config "$BATS_TEST_TMPDIR/chezmoi.yaml" execute-template \
+    <"$PROJECT_ROOT/private_dot_claude/settings.json.tmpl" >"$settings"
+  for file in "$settings" "$PROJECT_ROOT/.claude/settings.json"; do
+    run -0 jq -e '
+      .permissions as $p |
+      ([$p.allow[] | select(startswith("Bash(gcloud-inspect-hook"))] | sort) ==
+        (["Bash(gcloud-inspect-hook op --version)", "Bash(gcloud-inspect-hook op --help)",
+          "Bash(gcloud-inspect-hook op.exe --version)", "Bash(gcloud-inspect-hook op.exe --help)"] | sort)
+      and (["Bash(" + ("", "command ", "env ", "/bin/", "/usr/bin/") + ("op", "op.exe") + ":*)"] - $p.deny == [])
+    ' "$file"
+  done
+}
+
 @test "単独の gcloud 呼出しは gcloud-inspect へ書換える" {
   run -0 hook "gcloud logging read 'severity>=ERROR' --project p"
   [ "$(field decision <<<"$output")" = "allow" ]
