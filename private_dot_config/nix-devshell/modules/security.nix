@@ -2,6 +2,8 @@
 
 {
   packages = with pkgs; [
+    _1password-cli
+
     # Security scanners
     hadolint
 

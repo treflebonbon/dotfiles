@@ -30,6 +30,7 @@
 | Linter/Formatter | shellcheck, shfmt, oxfmt, oxlint |
 | エディタ | neovim, tmux |
 | Git | gh, lazygit, delta |
+| パスワード管理 | 1Password CLI（`op`）。WSL2 には Linux 版が入ります。[Windows アプリとの連携](https://www.1password.dev/cli/app-integration)には Windows 版の `op.exe` が必要です。 |
 | AI | playwright-cli, apm（Claude Code、Codex、Copilot CLI、Antigravity CLI は[公式 installer](#ai-cli) で別途導入） |
 
 ## セットアップ
