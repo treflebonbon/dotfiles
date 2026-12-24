@@ -11,16 +11,16 @@ let
   upstream = fetchFromGitHub {
     owner = "google-labs-code";
     repo = "design.md";
-    rev = "5c41ad01dcf6fc9db4256e8b31b6afe4f1919035";
-    hash = "sha256-22FLqLnu6i1rVWtOeqdWzJZ1d/FZwvgQV+YRFaHL6d0=";
+    rev = "326ec860e51fce0241ce4d750df0fe880a374759";
+    hash = "sha256-Cb5PXW5G3Bby+TTs2cO2DeEQwIXZKRLWbrzvpFNVIMU=";
   };
 in
 buildNpmPackage {
   pname = "design-md";
-  version = "0.4.0";
+  version = "0.5.0";
 
   src = ./design-md-cli;
-  npmDepsHash = "sha256-Vlc5xeqGyD55PcMBXyJsplrDjPUjxZHkG4hPPhiLHlA=";
+  npmDepsHash = "sha256-T8g1UphcOv2Deg+Ynt/lE22lnsfLzpxbqGi6+DtAAmE=";
   npmFlags = [ "--ignore-scripts" ];
 
   nativeBuildInputs = [

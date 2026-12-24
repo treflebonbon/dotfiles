@@ -314,7 +314,11 @@ setup() {
   local module="$PROJECT_ROOT/private_dot_config/nix-devshell/modules/ai.nix"
   local pkg="$PROJECT_ROOT/private_dot_config/nix-devshell/packages/design-md-cli.nix"
 
-  grep -q 'd6524aaca2ff07876657ae2b323f24be4874944b' "$flake"
+  local lock="$PROJECT_ROOT/private_dot_config/nix-devshell/flake.lock"
+  local revision
+  revision=$(jq -er '.nodes[.nodes.root.inputs["nixpkgs-ai-sources"]] | select(.locked.rev == .original.rev) | .locked.rev' "$lock")
+  [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+  grep -Fq "github:NixOS/nixpkgs/$revision" "$flake"
   grep -q 'nixpkgs-ai-sources.*defuddle/package\.nix' "$module"
   grep -q 'markitdown/default\.nix' "$module"
   grep -Fq '"$out/bin/design.md"' "$pkg"

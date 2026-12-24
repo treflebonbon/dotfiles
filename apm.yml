@@ -25,7 +25,7 @@ dependencies:
     # cloudflare/security-audit-skill
     - cloudflare/security-audit-skill/skills/security-audit#ff8913ca900023b4b50b7d0db54fb9c321d7d29f
     # remotion-dev/skills
-    - remotion-dev/skills/skills/remotion-best-practices#5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a
+    - remotion-dev/skills/skills/remotion-best-practices#2d814248b8204fd4ee081ec67a8d334f020a3b88
     # GoogleChrome/modern-web-guidance
     - GoogleChrome/modern-web-guidance/skills/modern-web-guidance#f86bda736bdb4cf7391e097b74adb0c2c8b700d0
     # mizchi/skills
