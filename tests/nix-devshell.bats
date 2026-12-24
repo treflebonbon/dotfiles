@@ -325,6 +325,28 @@ setup() {
   grep -Fq '"$out/bin/designmd"' "$pkg"
 }
 
+@test "both user devShells provide the pinned 1Password CLI" {
+  local package version
+  export PROJECT_ROOT
+  package="$(nix build --impure --no-link --print-out-paths --no-write-lock-file --expr '
+    let
+      user = builtins.getFlake (builtins.getEnv "PROJECT_ROOT" + "/private_dot_config/nix-devshell");
+      shells = user.devShells.${builtins.currentSystem};
+      cli = shell: builtins.filter (p: (p.pname or "") == "1password-cli") shell.nativeBuildInputs;
+    in assert builtins.length (cli shells.wsl) == 1;
+       assert cli shells.default == cli shells.wsl;
+       builtins.head (cli shells.wsl)
+  ')"
+  version="$(nix eval --impure --raw --expr '
+    let user = builtins.getFlake (builtins.getEnv "PROJECT_ROOT" + "/private_dot_config/nix-devshell");
+    in user.inputs.nixpkgs.legacyPackages.${builtins.currentSystem}._1password-cli.version
+  ')"
+
+  run env -i HOME="$BATS_TEST_TMPDIR" "$package/bin/op" --version
+  [ "$status" -eq 0 ]
+  [ "$output" = "$version" ]
+}
+
 @test "MarkItDown in the user devShell converts a PDF to text" {
   local package
   export PROJECT_ROOT
