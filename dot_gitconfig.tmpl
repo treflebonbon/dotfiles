@@ -44,8 +44,10 @@
 {{ if $gh -}}
 [credential "https://github.com"]
     helper =
-    helper = !{{ $gh }} auth git-credential
-
+{{ if stat (joinPath .chezmoi.homeDir ".config/gh-owners") }}    useHttpPath = true
+    helper = !GH_OWNER_REAL={{ $gh }} $HOME/.local/bin/gh-owner auth git-credential
+{{ else }}    helper = !{{ $gh }} auth git-credential
+{{ end }}
 [credential "https://gist.github.com"]
     helper =
     helper = !{{ $gh }} auth git-credential

@@ -1113,7 +1113,12 @@ assert data == {
                         "type": "command",
                         "command": "\"$HOME/.local/bin/gcloud-inspect-hook\"",
                         "timeout": 5,
-                    }
+                    },
+                    {
+                        "type": "command",
+                        "command": "\"$HOME/.local/bin/gh-write-guard\"",
+                        "timeout": 5,
+                    },
                 ],
             }
         ],
@@ -1167,6 +1172,11 @@ assert data["hooks"]["PreToolUse"] == [
             {
                 "type": "command",
                 "command": "\"$HOME/.local/bin/gcloud-inspect-hook\"",
+                "timeout": 5,
+            },
+            {
+                "type": "command",
+                "command": "\"$HOME/.local/bin/gh-write-guard\"",
                 "timeout": 5,
             },
         ],

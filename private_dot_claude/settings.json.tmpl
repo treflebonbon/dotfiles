@@ -81,6 +81,7 @@
       "Read(~/.docker/config.json)",
       "Read(~/.git-credentials)",
       "Read(~/.config/gh/hosts.yml)",
+      "Read(~/.config/gh-*/hosts.yml)",
       "Read(~/.gnupg/**)",
       "Edit(**/.env*)",
       "Edit(~/.ssh/**)",
@@ -160,6 +161,11 @@
           {
             "type": "command",
             "command": "\"$HOME/.local/bin/gcloud-inspect-hook\"",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "\"$HOME/.local/bin/gh-write-guard\"",
             "timeout": 5
           }
         ]
@@ -269,6 +275,7 @@
     ],
     "soft_deny": [
       "$defaults",
+      "Creating or commenting on issues, pull requests, discussions or forks in a GitHub repository other than the one being worked on, unless the user named that repository in this conversation, by any means (gh, curl, scripts, MCP, browser)",
       "Bash(chezmoi apply:*) — scoped to treflebonbon/dotfiles live source, since CLAUDE.md flags unmerged-worktree apply as a footgun"
     ]
   }

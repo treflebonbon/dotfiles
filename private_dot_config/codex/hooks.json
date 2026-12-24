@@ -29,6 +29,11 @@
             "type": "command",
             "command": "\"$HOME/.local/bin/gcloud-inspect-hook\"",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "\"$HOME/.local/bin/gh-write-guard\"",
+            "timeout": 5
           }
         ]
       }

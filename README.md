@@ -157,6 +157,24 @@ export GIT_AUTHOR_NAME="Your Name"
 | `gh push-f`       | `--force-with-lease` でプッシュ    | `gh push-f`   |
 | `gh merge-pr`     | マージ可能な PR を一括マージ       | `gh merge-pr` |
 
+#### 複数の所有者の使い分け
+
+Fine-grained personal access token は、1本につき1つの所有者しか扱えません。個人と organization のリポジトリを同じターミナルで使う場合は、`~/.config/gh-owners` に対応表を置くと、`gh` と `git` が宛先の所有者に合うトークンを選びます。このファイルは端末ごとの設定で、dotfiles では配備しません。ファイルがなければ、`gh` と `git` は従来どおり動きます。
+
+```text
+# 所有者 設定先（~/.config/ の下の名前）。1行目は自分のアカウント
+my-account gh-personal
+my-org     gh
+```
+
+1. 設定先ごとにトークンを保存します。例: `GH_CONFIG_DIR=~/.config/gh-personal gh auth login --hostname github.com --with-token --insecure-storage`（標準入力からトークンを渡します。値は平文で保存されます）
+2. 既定以外の設定先にもエイリアスを使えるように、`~/.config/gh/config.yml` をコピーします。
+3. `~/.config/gh-owners` を作り、`chezmoi apply` のあとターミナルを開き直します。
+
+宛先は、`--repo` などのフラグ、`gh api` のパス、URL、作業中のリポジトリの `origin` の順に決めます。表にない所有者と宛先不明は `~/.config/gh` を使います。選ばれる設定先は `gh-owner --which <gh の引数>` で確かめられます。
+
+対応表があると、Claude Code と Codex の hook（`gh-write-guard`）が、表にない所有者のリポジトリへの Issue・PR・コメントの作成と fork を拒否します。文字列の検査による誤操作の防止で、スクリプトの中や `curl` は対象外です。`~/.config/gh-human` を指定したコマンドも拒否するので、人だけが使う強い権限のログインを分けて置けます。
+
 ### tmux / starship / neovim / wezterm
 
 - **tmux**: プレフィックス `Ctrl+a`、ペイン分割 `|`（水平）/ `-`（垂直）、Vim スタイル移動

@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# gh の宛先の所有者に合う設定先（トークン）を選び、本物の gh を実行する。
+# 対応表は ~/.config/gh-owners（「所有者 設定先」を1行ずつ。設定先は ~/.config/ の下の名前）。
+# 1行目を自分のアカウントとして扱う。表にない所有者と宛先不明は既定の ~/.config/gh を使う。
+# 対応表がなければ何も変えずに gh を実行する。
+# `gh-owner --which <gh の引数>` は、選んだ設定先を表示するだけで実行しない。
+set -euo pipefail
+base="$HOME/.config/gh" table="$HOME/.config/gh-owners"
+
+# Nix の gh を包む側が本物の場所を渡す。なければ PATH の gh を使う。
+real="${GH_OWNER_REAL:-$(type -P gh || true)}"
+[[ -n "$real" ]] || {
+  echo "gh-owner: gh が見つかりません" >&2
+  exit 127
+}
+
+which=
+if [[ "${1-}" == --which ]]; then
+  which=1
+  shift
+fi
+
+run() { # $1=設定先（空なら変えない）、残りは gh の引数
+  if [[ -n "$1" ]]; then export GH_CONFIG_DIR="$1"; fi
+  shift
+  if [[ -n "$which" ]]; then
+    echo "${GH_CONFIG_DIR:-$base}"
+    exit
+  fi
+  exec "$real" "$@"
+}
+
+[[ -f "$table" ]] || run "" "$@"
+
+declare -A dirs=()
+me=
+while read -r name dir _ || [[ -n "$name" ]]; do
+  [[ -z "$name" || "$name" == \#* ]] && continue
+  [[ "$name" =~ ^[A-Za-z0-9-]+$ && "$dir" =~ ^[A-Za-z0-9_-]+$ ]] || {
+    echo "gh-owner: $table に読めない行があります: $name" >&2
+    exit 1
+  }
+  dirs["${name,,}"]="$HOME/.config/$dir"
+  me="${me:-$name}"
+done <"$table"
+
+managed() {
+  local d
+  for d in "$base" "${dirs[@]}"; do [[ "$1" == "$d" ]] && return; done
+  return 1
+}
+
+# 設定先が明示されていれば変えない。git の認証だけは、呼び出し元が選んだ後でも URL の所有者を見る。
+if [[ -n "${GH_CONFIG_DIR-}" ]]; then
+  if [[ "${1-} ${2-}" != "auth git-credential" ]] || ! managed "$GH_CONFIG_DIR"; then run "$GH_CONFIG_DIR" "$@"; fi
+fi
+
+owner_of() { # OWNER/REPO、HOST/OWNER/REPO、URL → OWNER
+  local s="$1"
+  s="${s#https://}"
+  s="${s#ssh://}"
+  s="${s#git@}"
+  s="${s#github.com[:/]}"
+  [[ "$s" == ?*/* ]] && echo "${s%%/*}"
+}
+
+target() {
+  local prev="" a
+  # 1. 宛先のフラグ
+  for a in "$@"; do
+    case "$prev" in
+    -R | --repo)
+      owner_of "$a"
+      return
+      ;;
+    --owner)
+      echo "$a"
+      return
+      ;;
+    -b | --body | -t | --title | -c | --comment | -n | --notes | -q | --jq)
+      prev=
+      continue
+      ;;
+    esac
+    case "$a" in
+    --repo=*)
+      owner_of "${a#*=}"
+      return
+      ;;
+    -R?*)
+      a="${a#-R}"
+      owner_of "${a#=}"
+      return
+      ;;
+    --owner=*)
+      echo "${a#*=}"
+      return
+      ;;
+    esac
+    prev="$a"
+  done
+  if [[ -n "${GH_REPO-}" ]]; then
+    owner_of "$GH_REPO"
+    return
+  fi
+  # 2. gh api のパスと graphql の変数、検索条件
+  if [[ "${1-}" == api || "${1-}" == search ]]; then
+    for a in "$@"; do
+      if [[ "$a" =~ ^(https://api\.github\.com)?/?(repos|orgs|users)/([A-Za-z0-9-]+)(/|$|\?) ]]; then
+        echo "${BASH_REMATCH[3]}"
+        return
+      elif [[ "$a" =~ ^(owner|login|org)=([A-Za-z0-9-]+)$ ]]; then
+        echo "${BASH_REMATCH[2]}"
+        return
+      elif [[ "$a" =~ (owner|login):[[:space:]]*\"([A-Za-z0-9-]+)\" ]]; then
+        echo "${BASH_REMATCH[2]}"
+        return
+      elif [[ "$a" =~ (^|[[:space:]=+])(repo|org|user):([A-Za-z0-9-]+) ]]; then
+        echo "${BASH_REMATCH[3]}"
+        return
+      fi
+    done
+  fi
+  # 3. Issue / PR の URL、gh repo の引数
+  prev=
+  for a in "$@"; do
+    case "$prev" in
+    -b | --body | -t | --title | -c | --comment | -n | --notes)
+      prev=
+      continue
+      ;;
+    esac
+    if [[ "$a" == https://github.com/*/* ]]; then
+      owner_of "$a"
+      return
+    fi
+    prev="$a"
+  done
+  if [[ "${1-}" == repo ]]; then
+    for a in "${@:3}"; do
+      case "$a" in
+      -*) break ;;
+      */*) owner_of "$a" ;;
+      *) if [[ "$2" == list ]]; then echo "$a"; else echo "$me"; fi ;; # 所有者を省いた名前は自分のもの
+      esac
+      return
+    done
+    if [[ "${2-}" == list ]]; then echo "$me"; fi
+  fi
+}
+
+input='' owner=''
+if [[ "${1-} ${2-}" == "auth git-credential" && -z "$which" ]]; then
+  # git は useHttpPath=true のとき path=OWNER/REPO を標準入力で渡す。
+  input="$(cat)"
+  nl=$'\n'
+  if [[ "$nl$input" =~ ${nl}path=([A-Za-z0-9-]+)/ ]]; then owner="${BASH_REMATCH[1]}"; fi
+else
+  owner="$(target "$@" || true)"
+fi
+if [[ -z "$owner" || "$owner" == "{owner}" ]]; then
+  owner="$(owner_of "$(git remote get-url origin 2>/dev/null || true)" || true)"
+fi
+
+if [[ -n "$owner" ]]; then dir="${dirs[${owner,,}]:-$base}"; else dir="${GH_CONFIG_DIR:-$base}"; fi
+
+if [[ -n "$input" ]]; then
+  export GH_CONFIG_DIR="$dir"
+  printf '%s\n\n' "$input" | "$real" "$@"
+else
+  run "$dir" "$@"
+fi
