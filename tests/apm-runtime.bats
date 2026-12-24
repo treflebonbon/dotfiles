@@ -56,7 +56,7 @@ assert_lock_entry() {
 @test "APM lock materializes the validated Impeccable payload" {
   local lock="$PROJECT_ROOT/apm.lock.yaml"
 
-  grep -Fq 'apm_version: 1.0.0' "$lock"
+  grep -Fq 'apm_version: 1.0.1' "$lock"
   grep -Fq 'repo_url: pbakaus/impeccable' "$lock"
   grep -Fq 'resolved_commit: 179c3919db60d1b097268e241c96cd198698a929' "$lock"
   grep -Fq 'content_hash: sha256:8ec5852cecd8259f904fd91a22e61345b0b13bfbf2909d7d49cfc82c51a23b77' "$lock"
@@ -196,6 +196,13 @@ assert_lock_entry() {
   grep -Fq 'content_hash: sha256:ed1292fb024b2ecb534e5f7e842e7299f43770c9189f116bdfe2c48bed489136' <<<"$view_transition_entry"
 }
 
+@test "APM lock trusts bin/ files only from the reviewed archify skills" {
+  # --trust-bin は全依存に効くので、新しい bin/ の持ち主はレビューしてから追加する。
+  run grep -E '^  - \.(agents|claude)/skills/[^/]+/(.*/)?bin/' "$PROJECT_ROOT/apm.lock.yaml"
+  [ "$status" -eq 0 ]
+  ! grep -vE '/skills/(archify|archify-pr)/' <<<"$output"
+}
+
 @test "APM runtime deploy targets remain git-ignored" {
   grep -q '^/\.agents/$' "$PROJECT_ROOT/.gitignore"
   grep -q '^/\.claude/agents/$' "$PROJECT_ROOT/.gitignore"
@@ -209,7 +216,7 @@ assert_lock_entry() {
   local script="$PROJECT_ROOT/run_onchange_after_apm-install.sh.tmpl"
 
   grep -q '^cd "\$HOME"$' "$script"
-  grep -q '^apm install --frozen --target claude,codex --https$' "$script"
+  grep -q '^apm install --frozen --target claude,codex --https --trust-bin$' "$script"
   ! grep -q 'APM_LEGACY_SKILL_PATHS=1' "$script"
 }
 
@@ -239,7 +246,7 @@ prepare_lock_generation() {
   if [[ ${1:-} != real-nix ]]; then
     cat >"$GENERATION_BIN/nix" <<'EOF'
 #!/usr/bin/env bash
-printf '%s' "${APM_TEST_SNAPSHOT_VERSION-1.0.0}"
+printf '%s' "${APM_TEST_SNAPSHOT_VERSION-1.0.1}"
 exit "${APM_TEST_NIX_STATUS:-0}"
 EOF
   fi
@@ -247,11 +254,11 @@ EOF
 #!/usr/bin/env bash
 if [[ "$*" == --version ]]; then
   [[ -z ${PYTHONPATH:-} ]] || { printf 'Agent Package Manager (APM) CLI version 0.33.0\n'; exit 0; }
-  printf '%s\n' "${APM_TEST_CLI_OUTPUT-Agent Package Manager (APM) CLI version 1.0.0}"
+  printf '%s\n' "${APM_TEST_CLI_OUTPUT-Agent Package Manager (APM) CLI version 1.0.1}"
   exit "${APM_TEST_CLI_STATUS:-0}"
 fi
 printf '%s\n' "$*" >>"$APM_TEST_LOG"
-printf '%s\n' "${APM_TEST_LOCK-apm_version: 1.0.0}" >apm.lock.yaml
+printf '%s\n' "${APM_TEST_LOCK-apm_version: 1.0.1}" >apm.lock.yaml
 EOF
   chmod +x "$GENERATION_BIN"/*
   cd "$BATS_TEST_TMPDIR/runtime"
@@ -267,8 +274,8 @@ EOF
   run "$GENERATOR" "$PROJECT_ROOT"
 
   [ "$status" -eq 0 ]
-  [ "$(cat apm.lock.yaml)" = 'apm_version: 1.0.0' ]
-  [ "$(cat "$GENERATION_LOG")" = 'install --target claude,codex --https' ]
+  [ "$(cat apm.lock.yaml)" = 'apm_version: 1.0.1' ]
+  [ "$(cat "$GENERATION_LOG")" = 'install --target claude,codex --https --trust-bin' ]
 }
 
 @test "APM candidate generation ignores an inherited PYTHONPATH that would load a stale apm_cli" {
@@ -327,7 +334,7 @@ EOF
 @test "APM candidate generation rejects missing, malformed, and incorrect CLI versions before install" {
   prepare_lock_generation
   local banner
-  for banner in '' '1.0.0' 'Agent Package Manager (APM) CLI version 0.32.0'; do
+  for banner in '' '1.0.1' 'Agent Package Manager (APM) CLI version 0.32.0'; do
     run env APM_TEST_CLI_OUTPUT="$banner" "$GENERATOR" "$PROJECT_ROOT"
     [ "$status" -ne 0 ]
     [[ "$output" == *'APM CLI'* ]]
@@ -358,7 +365,7 @@ EOF
   prepare_lock_generation
   local lock
   for lock in 'lockfile_version: 1' 'apm_version: unknown' 'apm_version: 0.32.0' \
-    $'apm_version: 1.0.0\napm_version: 1.0.0'; do
+    $'apm_version: 1.0.1\napm_version: 1.0.1'; do
     run env APM_TEST_LOCK="$lock" "$GENERATOR" "$PROJECT_ROOT"
     [ "$status" -ne 0 ]
     [[ "$output" == *'生成lockのAPM版'* ]]
@@ -372,7 +379,7 @@ EOF
   run "$GENERATOR" "$PROJECT_ROOT"
 
   [ "$status" -eq 0 ]
-  [ "$(cat "$GENERATION_LOG")" = 'install --target claude,codex --https' ]
+  [ "$(cat "$GENERATION_LOG")" = 'install --target claude,codex --https --trust-bin' ]
 }
 
 @test "APM candidate generation rejects a runtime inside the source before install" {

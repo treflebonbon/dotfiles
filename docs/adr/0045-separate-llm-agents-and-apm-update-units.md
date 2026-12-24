@@ -261,6 +261,10 @@ package setの`pkgs.nodejs.version`とツール同梱Node runtimeの版を区別
 
 独立した `llm-agents-apm` を `7d5bc99` に進め、APM 1.0.0 をそのまま使う。3 system の実行時依存に含まれる Brotli は修正済みの 1.2.1 で、全経路を Numtide cache から取得できるため、10 月 31 日に残した Python / Git の上書きと専用 nixpkgs input を外す。共有の `llm-agents` と同じ revision でも、APM は配備の互換性を確認して独立に更新する。[lock 形式と配備の検証記録](../research/apm-1.0.0-20261224.md)のとおり、既存のスキルを同じ場所に配備するために manifest と lock を CLI と一緒に切り替える。スキルの取得元と revision は維持する。
 
+## 2026-12-24 追記　APM 1.0.1 で skill の `bin/` を配備する
+
+`llm-agents-apm` を `c2d436d` に進めて APM 1.0.1 を使い、install するすべての経路に `--trust-bin` を付ける。これがないと非対話の install は archify の CLI を配備しない。`--trust-bin` は全依存に効くため、lock の更新で新しい `bin/` の項目が増えた場合はレビューしてから採用する。CLI、lock、flag は分割できないため一度に切り替える（[検証記録](../research/apm-1.0.1-20261224.md)）。
+
 ## Consequences
 
 候補ごとの失敗を他の更新へ波及させず、snapshot packaging、通常の skill payload、hook runtime、workflow semantics をそれぞれの根拠で採否できる。一方、単一の一括更新より検証回数と順序制約は増える。

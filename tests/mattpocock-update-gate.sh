@@ -405,7 +405,7 @@ matt_lock_revision=$(awk '
 
 lock_before=$(sha256_file "$runtime/apm.lock.yaml")
 record_phase frozen-install
-apm install --frozen --target claude,codex --https
+apm install --frozen --target claude,codex --https --trust-bin
 lock_after=$(sha256_file "$runtime/apm.lock.yaml")
 [[ "$lock_before" == "$lock_after" ]] || reject "frozen install rewrote apm.lock.yaml"
 

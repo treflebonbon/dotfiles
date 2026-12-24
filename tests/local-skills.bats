@@ -244,7 +244,7 @@ PY
   skill_chezmoi execute-template --file "$SKILL_SOURCE/run_onchange_after_apm-install.sh.tmpl" \
     >"$BATS_TEST_TMPDIR/apm-absent.sh"
   absent_rendered="$(cat "$render_file")"
-  grep -Fq 'apm install --frozen --target claude,codex --https' "$BATS_TEST_TMPDIR/apm-absent.sh"
+  grep -Fq 'apm install --frozen --target claude,codex --https --trust-bin' "$BATS_TEST_TMPDIR/apm-absent.sh"
   grep -Fq 'apm prune' "$BATS_TEST_TMPDIR/apm-absent.sh"
   ! grep -Fq 'local_skills_deploy' "$render_file"
   setup_skill_apply
@@ -268,7 +268,7 @@ PY
   [ "$status" -eq 0 ]
   run run_skill_phase after_apm-install
   [ "$status" -eq 0 ]
-  printf 'install --frozen --target claude,codex --https\nprune\ninstall --frozen --target claude,codex --https\nprune\n' \
+  printf 'install --frozen --target claude,codex --https --trust-bin\nprune\ninstall --frozen --target claude,codex --https --trust-bin\nprune\n' \
     >"$BATS_TEST_TMPDIR/expected-apm.log"
   cmp "$BATS_TEST_TMPDIR/expected-apm.log" "$SKILL_APM_LOG"
 }

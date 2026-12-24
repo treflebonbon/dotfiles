@@ -38,7 +38,7 @@ run_apm_deployment() {
   run_apm_deployment
 
   assert_success
-  assert_log_contains 'apm install --frozen --target claude,codex --https CACHE_VERSION=fresh'
+  assert_log_contains 'apm install --frozen --target claude,codex --https --trust-bin CACHE_VERSION=fresh'
   assert_log_contains 'apm prune CACHE_VERSION=fresh'
 }
 
@@ -51,7 +51,7 @@ run_apm_deployment() {
   run_apm_deployment
   assert_success
   assert_log_contains 'shasum -a 256'
-  assert_log_contains 'apm install --frozen --target claude,codex --https CACHE_VERSION=fresh'
+  assert_log_contains 'apm install --frozen --target claude,codex --https --trust-bin CACHE_VERSION=fresh'
   assert_log_contains 'apm prune CACHE_VERSION=fresh'
 
   : >"$TEST_LOG"

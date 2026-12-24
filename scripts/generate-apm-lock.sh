@@ -46,7 +46,7 @@ install_args=()
 if [[ $# -eq 2 ]]; then
   install_args+=(--update)
 fi
-apm install "${install_args[@]}" --target claude,codex --https
+apm install "${install_args[@]}" --target claude,codex --https --trust-bin
 
 lock_version=$(awk '/^apm_version:/ { sub(/^apm_version:[[:space:]]*/, ""); print }' apm.lock.yaml) ||
   reject '生成lockのAPM版を確認できません'
