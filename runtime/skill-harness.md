@@ -274,7 +274,7 @@ helper は既存 dependency の更新と計画済みの dependency 削除を扱�
 
 dependency を削除する配備では、新 lock の反映前に配備済みの旧 `apm.lock.yaml` を `/tmp/codex/<task>.XXXXXX/` の private な作業記録へ保存する。旧台帳と受入済み lock の差分、撤去対象の実体・hash・所有範囲を照合し、対象と退避先を示して必要な撤去承認を得る。未知・変更済み・読取不能・symlink は保持して報告する。
 
-`chezmoi apply` で新 lock を先に反映すると、後続の `apm install --frozen` と `apm prune` が成功しても旧 skill が残る場合がある。旧 owner の記録が新 lock にないためで、live verifier は残った skill を管理外として報告する。PASS だけで撤去完了としない。
+新 lock を先に反映すると、APM 1.0.0 はローカルの配備記録にある旧 skill を新 lock で確認できず、`apm install --frozen` が `orphaned` で停止することがある。配備記録がなければ frozen と `apm prune` が成功しても旧 skill が残りうる。live verifier は残った skill を管理外として報告する。PASS だけで撤去完了としない。
 
 承認済みの撤去には既存 APM の native prune を使う。
 
