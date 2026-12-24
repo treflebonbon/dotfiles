@@ -58,7 +58,7 @@ if [[ $mode == create ]]; then
   # Only the APM CLI and the repo's skills: the full devShell (install.sh) overflows the Sprite's storage.
   # ponytail: apm version is pinned here by hand; keep it equal to the nix-devshell APM (apm --version).
   python3 -m venv "$runtime/apm-venv"
-  "$runtime/apm-venv/bin/pip" install --quiet apm-cli==0.35.0 >&2
+  "$runtime/apm-venv/bin/pip" install --quiet apm-cli==1.0.0 >&2
   cp "$project/apm.yml" "$project/apm.lock.yaml" "$HOME/"
   (cd "$HOME" && PATH="$runtime/apm-venv/bin:$PATH" apm install --frozen --target claude,codex --https >&2)
 

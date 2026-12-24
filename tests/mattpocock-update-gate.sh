@@ -63,16 +63,16 @@ reject() {
 matt_lines=()
 while IFS= read -r matt_line; do
   matt_lines+=("$matt_line")
-done < <(grep -E '^[[:space:]]*-[[:space:]]+mattpocock/skills([#/]|[[:space:]]*$)' "$CANDIDATE_MANIFEST" || true)
+done < <(grep -E '^[[:space:]]*-[[:space:]]+git:[[:space:]]+mattpocock/skills([#/]|[[:space:]]*$)' "$CANDIDATE_MANIFEST" || true)
 [[ ${#matt_lines[@]} -eq 1 ]] || reject "candidate must contain exactly one Matt Pocock collection dependency"
 
-candidate_matt_spec=$(sed -E 's/^[[:space:]]*-[[:space:]]*//' <<<"${matt_lines[0]}")
+candidate_matt_spec=$(sed -E 's/^[[:space:]]*-[[:space:]]+git:[[:space:]]+//' <<<"${matt_lines[0]}")
 [[ "$candidate_matt_spec" =~ ^mattpocock/skills#([[:xdigit:]]{40})$ ]] ||
   reject "candidate must pin mattpocock/skills to one exact 40-hex commit"
 CANDIDATE_REVISION=${BASH_REMATCH[1]}
 
 normalize_manifest() {
-  awk '!/^[[:space:]]*-[[:space:]]+mattpocock\/skills([#\/]|$)/' "$1"
+  awk '!/^[[:space:]]*-[[:space:]]+git:[[:space:]]+mattpocock\/skills([#\/]|$)/' "$1"
 }
 
 cmp <(normalize_manifest "$SOURCE_DIR/apm.yml") <(normalize_manifest "$CANDIDATE_MANIFEST") ||

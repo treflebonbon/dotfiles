@@ -5,45 +5,37 @@ setup() {
   FIXTURE="$BATS_TEST_TMPDIR/retirement"
   RUNTIME="$FIXTURE/home"
   mkdir -p "$RUNTIME" "$FIXTURE/source"
-  python3 - "$FIXTURE" <<'PY'
-import hashlib, json, sys
-from pathlib import Path
-root = Path(sys.argv[1])
-runtime = root / 'home'
-content = b'---\nname: retired\ndescription: Retirement fixture\n---\n'
-digest = 'sha256:' + hashlib.sha256(content).hexdigest()
-files = []
-hashes = {}
-deployments = []
-owner = 'fixture/skills/skills/retired'
-for target, directory in [('claude', '.claude'), ('codex', '.agents')]:
-    skill = f'{directory}/skills/retired'
-    path = runtime / skill
-    path.mkdir(parents=True)
-    (path / 'SKILL.md').write_bytes(content)
-    (path.parent / 'unmanaged').mkdir()
-    (path.parent / 'unmanaged' / 'keep').write_bytes(b'Keep unknown bytes\n')
-    for value, content_hash in [(skill, None), (skill + '/SKILL.md', digest)]:
-        files.append(value)
-        deployments.append(dict(kind='project-relative', target=target,
-            value=value, runtime=None, scope='project', owners=[owner],
-            active_owner=owner, content_hash=content_hash))
-    hashes[skill + '/SKILL.md'] = digest
-dependency = dict(repo_url='fixture/skills', name='retired', host='github.com',
-    virtual_path='skills/retired', is_virtual=True, package_type='claude_skill',
-    resolved_commit='a' * 40, deployed_files=files, deployed_file_hashes=hashes)
-old = dict(lockfile_version='1', apm_version='0.35.0',
-    dependencies=[dependency], deployments=deployments)
-accepted = dict(old, dependencies=[], deployments=[])
-(root / 'old-lock.yaml').write_text(json.dumps(old))
-(runtime / 'apm.lock.yaml').write_text(json.dumps(old))
-(root / 'source' / 'apm.lock.yaml').write_text(json.dumps(accepted))
-(root / 'source' / 'apm.yml').write_text(
-    'name: retirement-fixture\nversion: 1.0.0\ntargets: [claude, codex]\n'
-    'dependencies:\n  apm: []\n')
-PY
   APM="$(command -v apm)"
   CHEZMOI="$(command -v chezmoi)"
+}
+
+install_retired_skill() {
+  # APM 1.0 は lock だけを配備の証拠にしない。実際に配備して同じ HOME に記録を残す。
+  mkdir -p "$RUNTIME/packages/retired"
+  printf '%s\n' '---' 'name: retired' 'description: Retirement fixture' '---' >"$RUNTIME/packages/retired/SKILL.md"
+  cat >"$RUNTIME/apm.yml" <<'YAML'
+name: retirement-fixture
+version: 1.0.0
+targets: [claude, codex]
+dependencies:
+  apm: [./packages/retired]
+YAML
+  run_apm install --target claude,codex --https
+  cp "$RUNTIME/apm.lock.yaml" "$FIXTURE/old-lock.yaml"
+  local target
+  for target in .agents .claude; do
+    [ -f "$RUNTIME/$target/skills/retired/SKILL.md" ]
+    mkdir -p "$RUNTIME/$target/skills/unmanaged"
+    printf 'Keep unknown bytes\n' >"$RUNTIME/$target/skills/unmanaged/keep"
+  done
+  sed 's/^  apm:.*/  apm: []/' "$RUNTIME/apm.yml" >"$FIXTURE/source/apm.yml"
+  cat >"$FIXTURE/source/apm.lock.yaml" <<'YAML'
+lockfile_version: '2'
+apm_version: 1.0.0
+manifest_targets: [claude, codex]
+dependencies: []
+deployments: []
+YAML
 }
 
 apply_accepted() {
@@ -82,6 +74,7 @@ SH
 }
 
 @test "APM old-ledger prune preserves a modified retired skill" {
+  install_retired_skill
   run apply_accepted
   [ "$status" -eq 0 ]
   printf 'User modification\n' >>"$RUNTIME/.agents/skills/retired/SKILL.md"
@@ -95,7 +88,23 @@ SH
   [ "$(cat "$RUNTIME/.agents/skills/unmanaged/keep")" = 'Keep unknown bytes' ]
 }
 
-@test "APM new-lock install and prune leave previously owned skills on disk" {
+@test "APM frozen install rejects a new lock that drops recorded deployments" {
+  install_retired_skill
+  run apply_accepted
+  [ "$status" -eq 0 ]
+  run run_apm install --frozen --target claude,codex --https
+  [ "$status" -ne 0 ]
+  for target in .agents .claude; do
+    [[ "$output" == *"orphaned: $target/skills/retired/SKILL.md"* ]]
+    cmp "$RUNTIME/packages/retired/SKILL.md" "$RUNTIME/$target/skills/retired/SKILL.md"
+  done
+}
+
+@test "APM new-lock install and prune leave previously owned skills without receipts on disk" {
+  install_retired_skill
+  mkdir "$FIXTURE/relocated"
+  cp -R "$RUNTIME/.agents" "$RUNTIME/.claude" "$FIXTURE/relocated/"
+  RUNTIME="$FIXTURE/relocated"
   run apply_accepted
   [ "$status" -eq 0 ]
   run run_apm install --frozen --target claude,codex --https
@@ -113,6 +122,7 @@ SH
 }
 
 @test "APM old-ledger prune retires both targets and preserves unknown skills" {
+  install_retired_skill
   run apply_accepted
   [ "$status" -eq 0 ]
   cp "$FIXTURE/old-lock.yaml" "$RUNTIME/apm.lock.yaml"

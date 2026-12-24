@@ -43,7 +43,7 @@ setup() {
   revision=$(jq -er '.nodes[.nodes.root.inputs["llm-agents"]] | select(.locked.rev == .original.rev) | .locked.rev' "$lock")
   [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
   grep -Fq "github:numtide/llm-agents.nix/$revision" "$flake"
-  jq -e '.nodes[.nodes.root.inputs["llm-agents-apm"]].locked.rev == "959a6e37234ae40e3ae6d4c9a564ec1a8803ccf9"' "$lock"
+  jq -e '.nodes[.nodes.root.inputs["llm-agents-apm"]].locked.rev == "7d5bc99b10c70416faeb2003124c8c4defaee5f2"' "$lock"
   jq -e '.nodes[.nodes.root.inputs.nixpkgs].original.ref == "nixpkgs-26.05-darwin"' "$lock"
 }
 

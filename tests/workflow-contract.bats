@@ -233,7 +233,7 @@ setup() {
   [ "$status" -eq 1 ]
 
   local revision
-  revision="$(sed -nE 's@^[[:space:]]*-[[:space:]]+mattpocock/skills#([a-f0-9]{40})$@\1@p' "$PROJECT_ROOT/apm.yml")"
+  revision="$(sed -nE 's@^[[:space:]]*-[[:space:]]+git:[[:space:]]+mattpocock/skills#([a-f0-9]{40})$@\1@p' "$PROJECT_ROOT/apm.yml")"
   [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
   grep -Fq "exact revision \`$revision\`" "$RUNTIME"
 }
