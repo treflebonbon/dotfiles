@@ -285,13 +285,24 @@ def unpinned_mwg(words):
     for i, word in enumerate(words):
         if not word.runs or word.value.rsplit("/", 1)[-1] != "npx":
             continue
+        packaged = expects_value = False  # --package／-p があれば、後続の引数はコマンド名
         for argument in words[i + 1 :]:
             if argument.command_position:  # 次のコマンドに達した
                 break
-            package = argument.value.removeprefix("--package=")
-            if not package.startswith("-"):
-                if package.split("@")[0] == "modern-web-guidance" and package != PINNED_MWG:
-                    return True
+            value = argument.value
+            if value in ("-p", "--package"):
+                expects_value = True
+                continue
+            if expects_value or value.startswith("--package="):
+                packaged, expects_value = True, False
+                value = value.removeprefix("--package=")
+            elif value.startswith("-"):
+                continue
+            elif packaged:
+                break
+            if value.split("@")[0] == "modern-web-guidance" and value != PINNED_MWG:
+                return True
+            if not packaged:
                 break
     return False
 

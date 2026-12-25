@@ -414,7 +414,8 @@ SH
     'env npx -y modern-web-guidance@latest list' 'echo $(npx -y modern-web-guidance@latest list)' \
     'echo `npx -y modern-web-guidance@latest list`' 'echo "$(npx modern-web-guidance@latest list)"' \
     'npx --version; npx -y modern-web-guidance@latest list' \
-    'npx --yes --package=modern-web-guidance@latest -c "modern-web-guidance list"'; do
+    'npx --yes --package=modern-web-guidance@latest -c "modern-web-guidance list"' \
+    'npx --package=other --package=modern-web-guidance@latest -c x' 'npx -p other -p modern-web-guidance x'; do
     run -0 hook "$command"
     [ "$(field decision <<<"$output")" = deny ]
     [[ "$(field reason <<<"$output")" == *modern-web-guidance@1.0.5* ]]
@@ -427,7 +428,9 @@ SH
     "grep -r 'modern-web-guidance@latest' ." 'git commit -m "pin npx modern-web-guidance@latest"' \
     'npx -y other-package modern-web-guidance' 'npx -y modern-web-guidance-src@latest' \
     "printf '%s\n' npx modern-web-guidance@latest" 'grep -e npx -e modern-web-guidance@latest README.md' \
-    'npx --version; echo modern-web-guidance' 'echo `npx -y modern-web-guidance@1.0.5 list`'; do
+    'npx --version; echo modern-web-guidance' 'npx --version; npx -y modern-web-guidance@1.0.5 list' \
+    'npx --package=modern-web-guidance@1.0.5 modern-web-guidance list' \
+    'npx -p modern-web-guidance@1.0.5 modern-web-guidance list' 'echo `npx -y modern-web-guidance@1.0.5 list`'; do
     run -0 hook "$command"
     [ -z "$output" ]
   done
