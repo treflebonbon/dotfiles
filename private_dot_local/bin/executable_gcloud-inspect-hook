@@ -5,6 +5,7 @@
 Claude Code と Codex が共有する。書換えるのは「展開を伴わないリテラル引数だけの単独呼出し」のみ。
 対象 CLI と認識できても安全に書換えられない入力は deny し、それ以外は何も出力しない（既存ルールに任せる）。
 gcloud / cf の操作と機密項目は各検査入口で判定する。op はこのファイル内で版とヘルプに限定する。
+あわせて、固定版でない modern-web-guidance の npx 実行を deny する（書換えない）。
 """
 
 import json
@@ -18,6 +19,9 @@ from typing import NamedTuple
 HELPERS = {"gcloud": "gcloud-inspect", "cf": "cloudflare-inspect", "cloudflare": "cloudflare-inspect"}
 OP_NAMES = ("op", "op.exe")
 OP_COMMANDS = {(name, flag) for name in OP_NAMES for flag in ("--version", "--help")}
+# 配備する SKILL.md は @latest を指示し、APM の pin では固定できない。apm.yml の ref を更新するときは
+# この版も見直す（npm package の skill-version.txt が SKILL.md の --skill-version と一致する版を選ぶ）。
+PINNED_MWG = "modern-web-guidance@1.0.5"
 
 REASONS = {
     "compound": (
@@ -52,6 +56,7 @@ class Word(NamedTuple):
     plain: bool  # 引用符・エスケープを使わない素の表記
     bad: bool  # 展開または未対応の構文を含む
     command_position: bool
+    runs: bool = False  # 実行されうる位置（env・command・option・代入の後を含む）
 
 
 class Scan:
@@ -68,6 +73,7 @@ class Scan:
         self.assignment = False  # 環境変数の代入をコマンドの前に置く
         self.nested_cli = False  # コマンド置換内の対象 CLI 名
         self.has_op = False
+        self.nested_unpinned = False  # コマンド置換内の固定版でない npx 実行
         self.words = []
         self.stopped = False
         self._run()
@@ -115,6 +121,8 @@ class Scan:
         # 置換内の引用文字列を実行と混同しないよう、op は一段だけ同じ単語解析に通す。
         if "op" in content and Scan(content, nested=True).has_op:
             self.has_op = True
+        if "modern-web-guidance" in content and unpinned_mwg(Scan(content, nested=True).words):
+            self.nested_unpinned = True
 
     def _heredoc_delimiter(self, i):
         """<< の直後から終端語を読む。(次の位置, (終端語, タブを無視するか)) を返し、読めなければ None。"""
@@ -180,6 +188,7 @@ class Scan:
             else:
                 start = i
                 i, word = self._word(i)
+                runs = op_position
                 if op_position:
                     name = word.value.rsplit("/", 1)[-1]
                     if name in OP_NAMES:
@@ -193,7 +202,7 @@ class Scan:
                 if at_start and ASSIGNMENT.match(command, start):
                     self.assignment = True
                 else:
-                    self.words.append(word._replace(command_position=at_start))
+                    self.words.append(word._replace(command_position=at_start, runs=runs))
                     at_start = word.plain and word.value in COMMAND_KEYWORDS
 
     def _word(self, i):
@@ -271,9 +280,41 @@ class Scan:
         return i, Word(value, plain, bad, False)
 
 
+def unpinned_mwg(words):
+    """実行位置の npx が、固定版でない modern-web-guidance をパッケージに指定するか。"""
+    for i, word in enumerate(words):
+        if not word.runs or word.value.rsplit("/", 1)[-1] != "npx":
+            continue
+        packaged = expects_value = False  # --package／-p があれば、後続の引数はコマンド名
+        for argument in words[i + 1 :]:
+            if argument.command_position:  # 次のコマンドに達した
+                break
+            value = argument.value
+            if value in ("-p", "--package"):
+                expects_value = True
+                continue
+            if expects_value or value.startswith("--package="):
+                packaged, expects_value = True, False
+                value = value.removeprefix("--package=")
+            elif value.startswith("-"):
+                continue
+            elif packaged:
+                break
+            if value.split("@")[0] == "modern-web-guidance" and value != PINNED_MWG:
+                return True
+            if not packaged:
+                break
+    return False
+
+
 def classify(command):
     """('rewrite', helper を含む引数列) | ('deny', 案内) | None を返す。"""
     scan = Scan(command)
+    if scan.nested_unpinned or unpinned_mwg(scan.words):
+        return (
+            "deny",
+            f"modern-web-guidance は固定版で実行します。パッケージ名を {PINNED_MWG} に置き換えて再実行してください。",
+        )
     if scan.has_op:
         args = re.split(r"[ \t]+", command.strip(" \t"), maxsplit=2)
         if tuple(args) in OP_COMMANDS:

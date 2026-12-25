@@ -331,6 +331,10 @@ finding footerはsession内の初回だけfull policyを出し、以後はshort 
 
 **UI specialist skill（保持）**: `web-design-guidelines` は Web 実装規則、`modern-web-guidance` は最新 Web API、React 系 skill は React の構成・性能・View Transition、`shadcn` は shadcn/ui、`remotion-best-practices` は動画 UI を担当する。Impeccable はこれらを置き換えず、UI 全体の設計品質を扱う。
 
+配備する `modern-web-guidance` の `SKILL.md` は `npx …@latest` を指示するため、APM の pin では npm 版が固定されない。共有の PreToolUse hook（`gcloud-inspect-hook`）が固定版 `1.0.5` 以外の `npx` 実行を deny するので、指定された版へ置き換えて再実行する。APM の ref を更新するときは hook の `PINNED_MWG` も見直す。判定するのは先頭か `env`／`command` の後にある `npx` で、hook の無い端末・スクリプト、`npm exec`／`pnpm dlx`、`timeout` などの wrapper 経由、二重以上に入れ子のコマンド置換は対象外で、hook が失敗したときは実行が通る。
+
+impeccable の利用統計は devShell の `IMPECCABLE_NO_TELEMETRY=1` で止める。候補カタログの取得と日次の更新確認も止まる。
+
 **その他 apm skill（保持）**: find-skills, skill-creator, pdf, supabase-postgres-best-practices, empirical-prompt-tuning, effect-ts, security-audit。
 
 **Herdr TUI skill（退役）**: `herdrdev/herdr/skills/herdr` は通常 APM 配備から外した。復旧時に使う旧 revision は `2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01` で、版と copy-env 登録の復旧条件は [ADR-0088](../docs/adr/0088-migrate-herdr-tui-to-app.md#切替と復旧) に記録する。
