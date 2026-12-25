@@ -197,11 +197,10 @@ assert_lock_entry() {
   grep -Fq 'content_hash: sha256:ed1292fb024b2ecb534e5f7e842e7299f43770c9189f116bdfe2c48bed489136' <<<"$view_transition_entry"
 }
 
-@test "APM lock trusts bin/ files only from the reviewed archify skills" {
-  # --trust-bin は全依存に効くので、新しい bin/ の持ち主はレビューしてから追加する。
+@test "APM lock deploys no unreviewed skill bin/ files" {
+  # --trust-bin は全依存に効くので、bin/ を持つ skill はレビューしてから許可する。
   run grep -E '^  - \.(agents|claude)/skills/[^/]+/(.*/)?bin/' "$PROJECT_ROOT/apm.lock.yaml"
-  [ "$status" -eq 0 ]
-  ! grep -vE '/skills/(archify|archify-pr)/' <<<"$output"
+  [ "$status" -eq 1 ]
 }
 
 @test "APM runtime deploy targets remain git-ignored" {

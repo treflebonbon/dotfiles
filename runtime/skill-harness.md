@@ -227,11 +227,9 @@ installが新規配備時にdeployed_files / deployed_file_hashesをlockへ追�
 
 APM は、非対話の install では `--trust-bin` なしで native skill の `bin/` を除外する（`install/exec_gate.py` の `resolve_bin_skip`）。`allowExecutables` や `executables.allow` の承認では回避できない。このため install を実行する経路（live の onchange、lock の生成、frozen 確認、Matt の更新ゲート、Orca の Sprites）はすべて `--trust-bin` を付ける。APM 1.0.0 以前は `apm audit --ci` が展開済みの `bin/` を orphaned と判定したが、[microsoft/apm#7286](https://github.com/microsoft/apm/issues/7286) の修正を含む 1.0.1 で解消した。
 
-lock に `bin/` の記録がある状態で flag を省くと、まっさらな配備先の frozen install は exit 1 になり、何も配備しない（[1.0.1 の採用記録](../docs/research/apm-1.0.1-20261224.md)）。逆に、`bin/` の記録がない lock に flag を付けた frozen install も exit 1 になる。Orca の Sprites は起動元の `sprites-remote.sh` で指定 base の lock を配備するため、1.0.1 の lock を含まない base は使えない。その base は先に `main` へ追従させる。
+lock に `bin/` の記録がある状態で flag を省くと、まっさらな配備先の frozen install は exit 1 になり、何も配備しない（[1.0.1 の採用記録](../docs/research/apm-1.0.1-20261224.md)）。逆に、`bin/` を持つ依存があるのに `bin/` の記録がない lock に flag を付けた frozen install も exit 1 になる。`bin/` を持つ依存がなければ、flag を付けても成功する。Orca の Sprites は起動元の `sprites-remote.sh` で指定 base の lock を配備するため、1.0.1 の lock を含まない base は使えない。その base は先に `main` へ追従させる。
 
-`--trust-bin` は特定の skill ではなく、その install の全依存に効く。2026-12-24 の lock で `bin/` を持つのは `tt-a1i/archify` の `archify` と `archify-pr` だけで、配備先ごとに 74 件ある。floating の依存もあるため、lock を更新するときは **新しい `bin/` の項目をレビューしてから採用する**。レビューでは、追加・変更されたファイルを取得元の固定 commit と照合し、内容を確認する。`tests/apm-runtime.bats` は `archify` 系以外の `bin/` が lock に入ると失敗する。
-
-archify の browser 検証には Chrome / Chromium が必要で、無ければ `ARCHIFY_CHROME` に実行ファイルを指定する。
+`--trust-bin` は特定の skill ではなく、その install の全依存に効く。2026-12-25 の時点で `bin/` を持つ依存はないが、flag は全経路で維持する。floating の依存もあるため、lock を更新するときは **新しい `bin/` の項目をレビューしてから採用する**。レビューでは、追加・変更されたファイルを取得元の固定 commit と照合し、内容を確認する。`tests/apm-runtime.bats` は lock に `bin/` が入ると失敗する。採用する場合は、レビュー済みの skill だけを許可するように更新する。
 
 ### APM の配備比較
 
