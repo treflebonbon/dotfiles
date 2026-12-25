@@ -411,7 +411,10 @@ SH
   for command in 'npx -y modern-web-guidance@latest search "light dismiss dialog" --skill-version v' \
     'npx --yes modern-web-guidance retrieve dialog' 'npx -y modern-web-guidance@1.0.6 list' \
     '/usr/bin/npx modern-web-guidance@latest list' 'cd web && npx -y "modern-web-guidance@latest" list | head' \
-    'env npx -y modern-web-guidance@latest list' 'echo $(npx -y modern-web-guidance@latest list)'; do
+    'env npx -y modern-web-guidance@latest list' 'echo $(npx -y modern-web-guidance@latest list)' \
+    'echo `npx -y modern-web-guidance@latest list`' 'echo "$(npx modern-web-guidance@latest list)"' \
+    'npx --version; npx -y modern-web-guidance@latest list' \
+    'npx --yes --package=modern-web-guidance@latest -c "modern-web-guidance list"'; do
     run -0 hook "$command"
     [ "$(field decision <<<"$output")" = deny ]
     [[ "$(field reason <<<"$output")" == *modern-web-guidance@1.0.5* ]]
@@ -422,7 +425,9 @@ SH
   local command
   for command in 'npx -y modern-web-guidance@1.0.5 search "dialog" --skill-version v' \
     "grep -r 'modern-web-guidance@latest' ." 'git commit -m "pin npx modern-web-guidance@latest"' \
-    'npx -y other-package modern-web-guidance' 'npx -y modern-web-guidance-src@latest'; do
+    'npx -y other-package modern-web-guidance' 'npx -y modern-web-guidance-src@latest' \
+    "printf '%s\n' npx modern-web-guidance@latest" 'grep -e npx -e modern-web-guidance@latest README.md' \
+    'npx --version; echo modern-web-guidance' 'echo `npx -y modern-web-guidance@1.0.5 list`'; do
     run -0 hook "$command"
     [ -z "$output" ]
   done
