@@ -38,6 +38,28 @@ prefix_rule(
 )
 
 prefix_rule(
+    pattern = ["gcloud-inspect-hook", ["op", "op.exe"], ["--version", "--help"]],
+    decision = "allow",
+    justification = "版とヘルプだけを許可する。prefix 一致のため、余分な引数は実行入口で拒否する。",
+    match = ["gcloud-inspect-hook op --version", "gcloud-inspect-hook op.exe --help"],
+    not_match = ["gcloud-inspect-hook op read", "gcloud-inspect-hook op.exe item --help"],
+)
+
+prefix_rule(
+    pattern = [["op", "op.exe", "/bin/op", "/usr/bin/op", "/bin/op.exe", "/usr/bin/op.exe"]],
+    decision = "forbidden",
+    justification = "1Password の認証状態を引き継いだ操作を防ぐ。版とヘルプは hook 経由で実行する。",
+    match = ["op read", "op.exe whoami", "/usr/bin/op item get"],
+)
+
+prefix_rule(
+    pattern = [["command", "env"], ["op", "op.exe"]],
+    decision = "forbidden",
+    justification = "command や env 経由の 1Password CLI の実行を禁止する。",
+    match = ["command op run", "env op.exe inject"],
+)
+
+prefix_rule(
     pattern = ["cloudflare-inspect"],
     decision = "allow",
     justification = "Cloudflare の確認済み参照と制限付き過去ログ検索の操作・出力を検査する入口。R2 object 一覧は reviewed が必要。",

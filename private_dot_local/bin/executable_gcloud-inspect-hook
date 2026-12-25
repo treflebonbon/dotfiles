@@ -1,19 +1,23 @@
 #!/usr/bin/env -S python3 -I
 
-"""PreToolUse hook: 単独の gcloud / cf 呼出しを検査入口へ書換える。
+"""PreToolUse hook: 単独の gcloud / cf / op 呼出しを検査入口へ書換える。
 
 Claude Code と Codex が共有する。書換えるのは「展開を伴わないリテラル引数だけの単独呼出し」のみ。
 対象 CLI と認識できても安全に書換えられない入力は deny し、それ以外は何も出力しない（既存ルールに任せる）。
-許可リストや機密項目の除外は 各検査入口の責務で、ここでは判定しない。docs/adr/0077 を参照。
+gcloud / cf の操作と機密項目は各検査入口で判定する。op はこのファイル内で版とヘルプに限定する。
 """
 
 import json
+import os
 import re
 import shlex
+import shutil
 import sys
 from typing import NamedTuple
 
 HELPERS = {"gcloud": "gcloud-inspect", "cf": "cloudflare-inspect", "cloudflare": "cloudflare-inspect"}
+OP_NAMES = ("op", "op.exe")
+OP_COMMANDS = {(name, flag) for name in OP_NAMES for flag in ("--version", "--help")}
 
 REASONS = {
     "compound": (
@@ -56,12 +60,14 @@ class Scan:
     コメントと heredoc の本文は読み飛ばし、その後の行は走査を続ける。
     """
 
-    def __init__(self, command):
+    def __init__(self, command, *, nested=False):
         self.command = command.strip()
+        self.nested = nested
         self.structure = False  # 演算子・サブシェルを含む
         self.redirect = False  # リダイレクト・コメントを含む
         self.assignment = False  # 環境変数の代入をコマンドの前に置く
         self.nested_cli = False  # コマンド置換内の対象 CLI 名
+        self.has_op = False
         self.words = []
         self.stopped = False
         self._run()
@@ -99,11 +105,16 @@ class Scan:
         return n
 
     def _enter_substitution(self, content_start, backtick):
+        if self.nested:
+            return
         # heredoc の本文と、置換が閉じた後の文字列は走査しない。
         content = self.command[content_start:].split("<<", 1)[0]
         content = content.split("`", 1)[0] if backtick else content[: self._substitution_end(content)]
         if match := NESTED_CLI.search(content):
             self.nested_cli = match[1]
+        # 置換内の引用文字列を実行と混同しないよう、op は一段だけ同じ単語解析に通す。
+        if "op" in content and Scan(content, nested=True).has_op:
+            self.has_op = True
 
     def _heredoc_delimiter(self, i):
         """<< の直後から終端語を読む。(次の位置, (終端語, タブを無視するか)) を返し、読めなければ None。"""
@@ -134,6 +145,7 @@ class Scan:
     def _run(self):
         command, n = self.command, len(self.command)
         at_start = True
+        op_position = True
         pending = []  # 本文を読み飛ばす heredoc
         i = 0
         while i < n and not self.stopped:
@@ -143,6 +155,7 @@ class Scan:
             elif ch in OPERATORS:
                 self.structure = True
                 at_start = True
+                op_position = True
                 i += 1
                 if ch == "\n" and pending:
                     i = self._skip_heredocs(i, pending)
@@ -167,6 +180,16 @@ class Scan:
             else:
                 start = i
                 i, word = self._word(i)
+                if op_position:
+                    name = word.value.rsplit("/", 1)[-1]
+                    if name in OP_NAMES:
+                        self.has_op = True
+                    op_position = (
+                        name in ("command", "env")
+                        or word.value.startswith("-")
+                        or ASSIGNMENT.match(word.value)
+                        or (word.plain and word.value in COMMAND_KEYWORDS)
+                    )
                 if at_start and ASSIGNMENT.match(command, start):
                     self.assignment = True
                 else:
@@ -251,6 +274,11 @@ class Scan:
 def classify(command):
     """('rewrite', helper を含む引数列) | ('deny', 案内) | None を返す。"""
     scan = Scan(command)
+    if scan.has_op:
+        args = re.split(r"[ \t]+", command.strip(" \t"), maxsplit=2)
+        if tuple(args) in OP_COMMANDS:
+            return ("rewrite", ["gcloud-inspect-hook", *args])
+        return ("deny", "op と op.exe は --version または --help だけを付けて単独で実行してください。")
     cli_words = [w for w in scan.words if w.command_position and w.plain and w.value in HELPERS]
     if not (cli_words or scan.nested_cli):
         return None
@@ -272,7 +300,10 @@ def respond(**fields):
 
 
 def main():
-    payload = json.load(sys.stdin)
+    data = sys.stdin.read()
+    if not data:
+        sys.exit(2)
+    payload = json.loads(data)
     tool_input = payload["tool_input"]
     command = tool_input["command"]
     if payload.get("tool_name") != "Bash" or not isinstance(command, str):
@@ -289,6 +320,21 @@ def main():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        args = sys.argv[1:]
+        if tuple(args) not in OP_COMMANDS:
+            sys.exit("op と op.exe の --version または --help のみ実行できます。")
+        executable = shutil.which(args[0])
+        if not executable:
+            print(f"{args[0]} が見つかりません。", file=sys.stderr)
+            sys.exit(127)
+        try:
+            os.execv(executable, args)
+        except OSError:
+            print(f"{args[0]} を実行できません。", file=sys.stderr)
+            sys.exit(126)
+    if sys.stdin.isatty():
+        sys.exit(2)
     try:
         main()
     except Exception:
