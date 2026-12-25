@@ -177,8 +177,9 @@ my-org     gh
 
 - `GH_TOKEN`・`GITHUB_TOKEN` が設定されていると保存した認証より優先されるため、値を表示せずに停止します。通常の `gh` で明示した `GH_CONFIG_DIR` は維持します。Git の HTTPS 認証は URL の所有者で選び直します。
 - github.com の `--repo`・`-R`、API パス、Issue・PR の URL、`gh repo` の引数を優先します。指定がなければ `GH_REPO`、次に `origin` を見ます。所有者が異なる remote が複数あるときは `--repo` などで宛先を明示してください。表にない所有者や repo のない場所では既定の `~/.config/gh` を使います。`gh-owner --which pr list -R my-org/app` で設定先だけを確認できます。
-- Claude Code と Codex の `gh-write-guard` は、Issue・PR・コメントなどの書き込みを、表の所有者に宛てた単独のコマンドに限ります。作業場所の変更やパイプ、別の操作との連結は分けてください。本文には引用した文字列、`--body-file ファイル名`、末尾の `--body-file - <<'EOF'` による heredoc が使えます。展開や複雑なシェル構文を含む場合は本文をファイルにしてください。
-- release・label・discussion の作成や編集にも同じ制限があります。fork の作成と人専用の `gh-human` の指定は拒否します。REST の書き込みには `repos/OWNER/REPO/...` を明記し、GraphQL は既存の `gh api` の確認に従います。これは誤操作防止用です。`gh repo delete`、`gh workflow run`、スクリプト内部、`curl` などはこの hook の対象外です。
+- Claude Code と Codex の `gh-write-guard` は、Issue・PR・コメントなどの書き込みを、表の所有者に宛てた単独の `gh` コマンドに限ります。作業場所の変更やパイプ、別の操作との連結は分けてください。`timeout` などを介した書き込みも拒否します。末尾の `2>&1` は使えます。本文には引用した文字列、`--body-file ファイル名`、末尾の `--body-file - <<'EOF'` による heredoc が使えます。展開や複雑なシェル構文を含む場合は本文をファイルにしてください。
+- release・label・discussion の作成や編集にも同じ制限があります。fork の作成、Issue の移動、人専用の `gh-human` の指定は拒否します。REST の書き込みには `repos/OWNER/REPO/...` を明記し、GraphQL は既存の `gh api` の確認に従います。
+- この hook は誤操作防止用です。`gh repo delete`、`gh workflow run`、変数で指定したコマンド、スクリプト内部、`curl` などは検査を保証しません。
 
 ### tmux / starship / neovim / wezterm
 

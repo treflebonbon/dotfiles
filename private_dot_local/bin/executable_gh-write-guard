@@ -10,7 +10,7 @@ import sys
 
 SPLIT = "書込みは分けて gh を単独で実行し、--repo OWNER/REPO または API パスを明示してください。本文には --body-file を使えます。"
 WRITE = {
-    "issue": "create new comment edit close reopen delete lock unlock transfer pin unpin develop",
+    "issue": "create new comment edit close reopen delete lock unlock pin unpin develop",
     "pr": "create new comment edit close reopen review ready merge lock unlock revert",
     "release": "create new edit delete upload",
     "label": "create edit delete clone",
@@ -43,9 +43,11 @@ def check(args, routing, single, cwd):
         owner = match[2].lower()
     else:
         pos, owners = routing["arguments"](args)
+        if pos[:2] == ["issue", "transfer"]:
+            deny("Issue の移動はユーザーに任せてください。")
         if len(pos) < 2 or pos[1] not in WRITE.get(pos[0], "").split():
             return
-        if len(owners) > 1:
+        if not single or len(owners) > 1:
             deny(SPLIT)
         owner = owners[0] if owners else routing["implicit_owner"](cwd)
     if not single or not owner:
@@ -61,7 +63,7 @@ def main():
     command = event.get("tool_input", {}).get("command", "")
     if not isinstance(command, str) or "gh" not in command:
         return
-    command = command.strip().replace("\\\n", "")
+    command = command.strip().replace("\\\n", "").removesuffix(" 2>&1")
     # 末尾の引用済み heredoc だけをリテラル本文として扱う。
     command = re.sub(r"""(\s(?:-b|--body) )"\$\(cat <<'(\w+)'\n(?:(?!\2\n)[^\n]*\n)*\2\n\)"\Z""", r"\1''", command)
     command = re.sub(r"((?:--body-file|-F) -) <<'(\w+)'\n(?:(?!\2\n)[^\n]*\n)*\2\Z", r"\1", command)
@@ -73,15 +75,22 @@ def main():
         argv = [w.value for w in words[start:end]]
         if argv[0] == "gh-human":
             deny("gh-human は人の操作専用です。")
-        if argv[0] in ("bash", "sh", "zsh") and any(re.search(r"\bgh\s", a) for a in argv[1:]):
-            deny(SPLIT)
-        via_env = argv[0] == "env"
-        if argv[0] in ("env", "command") and "gh" in argv:
-            argv = argv[argv.index("gh"):]
-        if Path(argv[0]).name != "gh":
+        name = Path(argv[0]).name
+        if name in ("grep", "rg") or argv[:2] == ["git", "commit"]:
             continue
+        if name != "gh":
+            # gh の引数に入った後は検索語や本文を別の呼出しとして扱わない。
+            for index, arg in enumerate(argv[1:], 1):
+                if Path(arg).name == "gh":
+                    argv = argv[index:]
+                    break
+                elif match := re.search(r"\bgh\s+(.+)", arg, re.S):
+                    argv = ["gh", *match[1].split()]
+                    break
+            else:
+                continue
         if ("gh-human" in Path(os.getenv("GH_CONFIG_DIR", "")).parts
-                or (scan.assignment or via_env) and re.search(r"\bGH_CONFIG_DIR=\S*gh-human\b", command)):
+                or (scan.assignment or name == "env") and re.search(r"\bGH_CONFIG_DIR=\S*gh-human\b", command)):
             deny("gh-human は人の操作専用です。")
         single = (not scan.structure and not scan.assignment and not scan.stopped and not scan.redirect
                   and words[0].value == "gh" and not any(w.bad for w in words))

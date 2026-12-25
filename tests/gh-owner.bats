@@ -92,6 +92,17 @@ chosen() {
   chosen my-org gh issue create -t -R -b my-account/app
 }
 
+@test "短いフラグをまとめても -R と本文の値を区別する" {
+  chosen my-org gh-personal pr create -dR my-account/app
+  chosen my-org gh-personal pr create -dRmy-account/app
+  chosen my-org gh-personal issue create -wR my-account/app
+  chosen my-org gh-personal pr merge 1 -sdR my-account/app
+  chosen my-org gh issue close 1 -c https://github.com/my-account/app/issues/2
+  chosen my-org gh pr create -a https://github.com/my-account/app -t x
+  chosen my-org gh-personal pr review -c -R my-account/app
+  chosen my-org gh issue create -tReadme -bRelease
+}
+
 @test "git の認証は URL の所有者で選ぶ" {
   cd "$BATS_TEST_TMPDIR/my-org"
   run -0 "$SCRIPT" auth git-credential get <<<$'protocol=https\nhost=github.com\npath=my-account/app.git'

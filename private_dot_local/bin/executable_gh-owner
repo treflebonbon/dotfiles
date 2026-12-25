@@ -13,7 +13,7 @@ TABLE = CONFIG / "gh-owners"
 REPO = re.compile(r"(?:(?:https://|ssh://)?(?:git@)?github\.com[:/])?([\w-]+)/[\w.-]+/?", re.I)
 URL = re.compile(r"https://github\.com/([\w-]+)/[\w.-]+(?:/.*)?", re.I)
 API_PATH = re.compile(r"(?:https://api\.github\.com)?/?(repos|orgs|users)/([\w-]+)(?:[/?]|$)", re.I)
-TEXT = {"-b", "--body", "-t", "--title", "--comment", "-n", "--notes", "-m", "--message",
+TEXT = {"-b", "--body", "-t", "--title", "-n", "--notes", "--message",
         "-q", "--jq", "--json", "--template", "-F", "--body-file", "--branch",
         "-L", "--limit", "--language", "--visibility", "--topic"}
 AMBIGUOUS = "宛先を確定できません。--repo OWNER/REPO か API パスを明示してください。"
@@ -90,12 +90,24 @@ def arguments(args):
     positional = []
     it = iter(args)
     for arg in it:
-        if arg in ("-R", "--repo"):
+        if arg == "--repo":
             owners.append(repo_owner(next(it, "")))
         elif arg.startswith("--repo="):
             owners.append(repo_owner(arg[7:]))
-        elif arg.startswith("-R"):
-            owners.append(repo_owner(arg[2:].removeprefix("=")))
+        elif arg.startswith("-") and not arg.startswith("--"):
+            # 値を取る短縮形では残りが値になる。本文の R を -R として読まない。
+            for index, flag in enumerate(arg[1:], 2):
+                if flag == "R":
+                    owners.append(repo_owner((arg[index:] or next(it, "")).removeprefix("=")))
+                    break
+                if ("-" + flag in TEXT
+                        or flag in "ac" and positional[:2] != ["pr", "review"]
+                        or flag == "m" and positional[:2] != ["pr", "merge"]):
+                    if index == len(arg):
+                        next(it, None)
+                    break
+        elif arg in ("--comment", "--assignee") and positional[:2] != ["pr", "review"]:
+            next(it, None)
         elif arg in TEXT:
             next(it, None)
         elif arg == "--owner" or arg.startswith("--owner="):
