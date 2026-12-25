@@ -1,37 +1,21 @@
 #!/usr/bin/env -S python3 -I
-"""PreToolUse hook: ~/.config/gh-owners にない owner の GitHub リポジトリへの gh 書込みを拒否する。
-
-Claude Code と Codex が共有する。gh-owners がなければ何もしない。文字列検査による誤操作防止で、境界の本体はトークンの権限。
-対象 owner を確定できない書込みは拒否し、--repo の明示を求める。
-"""
+"""PreToolUse で gh の単独の書込み先を確認する。スクリプトや任意の API 操作の隔離は行わない。"""
 
 import json
-import re
-import shlex
-import subprocess
-import sys
+import os
 from pathlib import Path
+import re
+import runpy
+import sys
 
-# 書込みを許す owner の表（各行の先頭の語）。gh-owner と共有する。
-OWNERS = Path.home() / ".config/gh-owners"
-
-WRITE = re.compile(
-    r"\bgh\s+(?:(?:-R|--repo)[\s=]+\S+\s+)?"
-    r"(?:(?:issue|pr)\s+(?:(?:-R|--repo)[\s=]+\S+\s+)?"
-    r"(?:create|new|comment|edit|close|reopen|delete|review|ready|merge|lock|unlock|transfer|pin|unpin|develop|revert)"
-    r"|release\s+(?:create|new|edit|delete|upload)|label\s+(?:create|edit|delete|clone)"
-    r"|discussion\s+(?:create|comment|edit|close|reopen|delete))\b"
-)
-API = re.compile(r"\bgh\s+api\b")
-API_WRITE = re.compile(
-    r"(?:-X|--method)[\s=]*[\"']?(?:POST|PUT|PATCH|DELETE)\b|\s(?:-f|-F|--field|--raw-field|--input)\b", re.I
-)
-API_GET = re.compile(r"(?:-X|--method)[\s=]*[\"']?GET\b", re.I)
-API_PATH = re.compile(r"\brepos/([\w.-]+)/[\w.-]+")
-FLAG = re.compile(r"(?:\s(?:-R[\s=]*|--repo[\s=]+)|\bGH_REPO=)[\"']?(?:(?:https://)?github\.com/)?([\w-]+)/[\w.-]+")
-URL = re.compile(r"https://github\.com/([\w-]+)/[\w.-]+/(?:issues|pull|discussions)/\d+\S*")
-TEXT_FLAGS = {"-b", "--body", "-t", "--title", "-c", "--comment", "-n", "--notes", "-m", "--message"}
-REMOTE = re.compile(r"github\.com[:/]([\w-]+)/")
+SPLIT = "書込みは分けて gh を単独で実行し、--repo OWNER/REPO または API パスを明示してください。本文には --body-file を使えます。"
+WRITE = {
+    "issue": "create new comment edit close reopen delete lock unlock transfer pin unpin develop",
+    "pr": "create new comment edit close reopen review ready merge lock unlock revert",
+    "release": "create new edit delete upload",
+    "label": "create edit delete clone",
+    "discussion": "create comment edit close reopen delete",
+}
 
 
 def deny(reason):
@@ -41,66 +25,72 @@ def deny(reason):
     sys.exit(0)
 
 
-def url_args(command, depth=0):
-    """番号の代わりに渡された Issue / PR の URL の owner。本文中の URL は数えない。"""
-    try:
-        tokens = shlex.split(command)
-    except ValueError:  # heredoc 内の引用符など。区切れないときは本文の URL も含めて厳しめに見る
-        return URL.findall(command)
-    found = []
-    for prev, token in zip([""] + tokens, tokens):
-        if prev in TEXT_FLAGS and not (prev == "-c" and WRITE.search(token)):  # bash -c は本文ではない
-            continue
-        if m := URL.fullmatch(token):
-            found.append(m.group(1))
-        elif depth < 2 and WRITE.search(token):  # bash -c '...' の中身
-            found += url_args(token, depth + 1)
-    return found
+def sibling(name):
+    # chezmoi 配備前の executable_ 接頭辞を保つ。
+    return runpy.run_path(__file__.removesuffix("gh-write-guard") + name)
 
 
-def remote_owners(cwd):
-    out = subprocess.run(["git", "-C", cwd, "remote", "-v"], capture_output=True, text=True, timeout=3).stdout
-    return {o.lower() for o in REMOTE.findall(out)}
+def check(args, routing, single, cwd):
+    if args[:2] == ["repo", "fork"]:
+        deny("fork の作成はユーザーに任せてください。")
+    if args[:1] == ["api"]:
+        path, write = routing["api_request"](args[1:])
+        if path == "graphql" or not write:
+            return  # GraphQL は既存の gh api の確認に任せる。
+        match = routing["API_PATH"].match(path)
+        if not match or match[1].lower() != "repos":
+            deny(SPLIT)
+        owner = match[2].lower()
+    else:
+        pos, owners = routing["arguments"](args)
+        if len(pos) < 2 or pos[1] not in WRITE.get(pos[0], "").split():
+            return
+        if len(owners) > 1:
+            deny(SPLIT)
+        owner = owners[0] if owners else routing["implicit_owner"](cwd)
+    if not single or not owner:
+        deny(SPLIT)
+    if owner not in routing["directories"]():
+        deny("gh-owners にない所有者です。下書きを示し、投稿はユーザーに任せてください。")
 
 
 def main():
-    if not OWNERS.exists():
+    if not (Path.home() / ".config/gh-owners").exists():
         return
-    lines = [line.split() for line in OWNERS.read_text(encoding="utf-8").splitlines()]
-    allowed = {words[0].lower() for words in lines if words and not words[0].startswith("#")}
     event = json.load(sys.stdin)
     command = event.get("tool_input", {}).get("command", "")
-    if not isinstance(command, str):
+    if not isinstance(command, str) or "gh" not in command:
         return
-    command = command.replace("\\\n", " ")
-    if "gh-human" in command:
-        deny("gh-human は人の操作専用です。")
-    # graphql は URL から宛先が分からないので、既存の gh api の ask / prompt に任せる。
-    if re.search(r"\bgh\s+repo\s+fork\b", command):
-        deny("fork の作成はユーザーに任せてください。")
-    api_write = bool(API.search(command) and API_WRITE.search(command) and not API_GET.search(command))
-    api_write = api_write and not re.search(r"\bgh\s+api\s+(?:-\S+\s+)*graphql\b", command)
-    writes = len(WRITE.findall(command))
-    if not (writes or api_write):
-        return
-
-    targets = [o.lower() for o in FLAG.findall(command) + (url_args(command) if writes else [])]
-    if api_write:
-        paths = [o.lower() for o in API_PATH.findall(command)]
-        if not paths:
-            deny("gh api の書込みは repos/OWNER/REPO/... を明示してください。")
-        targets += paths
-    outside = sorted(set(targets) - allowed)
-    if outside:
-        deny(f"{', '.join(outside)} は ~/.config/gh-owners にない owner です。下書きを示し、投稿はユーザーに任せてください。迂回しないでください。")
-    # 書込みの数だけ宛先が明示されていなければ、cwd の remote がすべて許可 owner の場合だけ通す。
-    if writes and len(targets) < writes:
-        owners = remote_owners(event.get("cwd") or ".")
-        if re.search(r"(?:^|[;&|(\s])(?:cd|pushd)\s", command) or not owners or owners - allowed:
-            deny("書込み先を確定できません。--repo OWNER/REPO を明示してください。")
+    command = command.strip().replace("\\\n", "")
+    # 末尾の引用済み heredoc だけをリテラル本文として扱う。
+    command = re.sub(r"""(\s(?:-b|--body) )"\$\(cat <<'(\w+)'\n(?:(?!\2\n)[^\n]*\n)*\2\n\)"\Z""", r"\1''", command)
+    command = re.sub(r"((?:--body-file|-F) -) <<'(\w+)'\n(?:(?!\2\n)[^\n]*\n)*\2\Z", r"\1", command)
+    scan = sibling("gcloud-inspect-hook")["Scan"](command)
+    words = scan.words
+    starts = [i for i, word in enumerate(words) if word.command_position]
+    routing = sibling("gh-owner")
+    for start, end in zip(starts, starts[1:] + [len(words)]):
+        argv = [w.value for w in words[start:end]]
+        if argv[0] == "gh-human":
+            deny("gh-human は人の操作専用です。")
+        if argv[0] in ("bash", "sh", "zsh") and any(re.search(r"\bgh\s", a) for a in argv[1:]):
+            deny(SPLIT)
+        via_env = argv[0] == "env"
+        if argv[0] in ("env", "command") and "gh" in argv:
+            argv = argv[argv.index("gh"):]
+        if Path(argv[0]).name != "gh":
+            continue
+        if ("gh-human" in Path(os.getenv("GH_CONFIG_DIR", "")).parts
+                or (scan.assignment or via_env) and re.search(r"\bGH_CONFIG_DIR=\S*gh-human\b", command)):
+            deny("gh-human は人の操作専用です。")
+        single = (not scan.structure and not scan.assignment and not scan.stopped and not scan.redirect
+                  and words[0].value == "gh" and not any(w.bad for w in words))
+        check(argv[1:], routing, single, event.get("cwd") or ".")
 
 
 try:
     main()
-except Exception as e:  # 判定できない入力は通さない
-    deny(f"gh-write-guard が判定に失敗しました: {type(e).__name__}")
+except ValueError:
+    deny(SPLIT)
+except Exception as error:
+    deny(f"gh-write-guard が判定に失敗しました: {type(error).__name__}")

@@ -6,6 +6,7 @@ setup() {
   PROJECT_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
   HOOK="$PROJECT_ROOT/private_dot_local/bin/executable_gh-write-guard"
   export HOME="$BATS_TEST_TMPDIR/home"
+  unset GH_REPO GH_HOST GH_CONFIG_DIR
   mkdir -p "$HOME/.config"
   printf '%s\n' '# owner dir' 'my-account gh-personal' 'my-org gh' >"$HOME/.config/gh-owners"
   git init -q "$BATS_TEST_TMPDIR/own"
@@ -14,6 +15,8 @@ setup() {
   git -C "$BATS_TEST_TMPDIR/fork" remote add origin https://github.com/my-account/app
   git -C "$BATS_TEST_TMPDIR/fork" remote add upstream https://github.com/upstream/app
   git init -q "$BATS_TEST_TMPDIR/none"
+  git init -q "$BATS_TEST_TMPDIR/outside"
+  git -C "$BATS_TEST_TMPDIR/outside" remote add origin https://github.com/stranger/app
 }
 
 @test "表にある所有者への書込みと参照は通し、それ以外と宛先不明は拒否する" {

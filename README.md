@@ -162,18 +162,23 @@ export GIT_AUTHOR_NAME="Your Name"
 Fine-grained personal access token は、1本につき1つの所有者しか扱えません。個人と organization のリポジトリを同じターミナルで使う場合は、`~/.config/gh-owners` に対応表を置くと、`gh` と `git` が宛先の所有者に合うトークンを選びます。このファイルは端末ごとの設定で、dotfiles では配備しません。ファイルがなければ、`gh` と `git` は従来どおり動きます。
 
 ```text
-# 所有者 設定先（~/.config/ の下の名前）。1行目は自分のアカウント
+# 所有者 設定先（~/.config/ の下の名前）。先頭の登録は自分のアカウント
 my-account gh-personal
 my-org     gh
 ```
 
 1. 設定先ごとにトークンを保存します。例: `GH_CONFIG_DIR=~/.config/gh-personal gh auth login --hostname github.com --with-token --insecure-storage`（標準入力からトークンを渡します。値は平文で保存されます）
 2. 既定以外の設定先にもエイリアスを使えるように、`~/.config/gh/config.yml` をコピーします。
-3. `~/.config/gh-owners` を作り、`chezmoi apply` のあとターミナルを開き直します。
+3. `~/.config/gh-owners` を作り、受入済みの配備元から設定を反映したあとターミナルを開き直します。表を外すときも Git 設定を再描画してください。
 
-宛先は、`--repo` などのフラグ、`gh api` のパス、URL、作業中のリポジトリの `origin` の順に決めます。表にない所有者と宛先不明は `~/.config/gh` を使います。選ばれる設定先は `gh-owner --which <gh の引数>` で確かめられます。
+設定先は `gh` または `gh-` に英数字・ハイフン・アンダースコアを続けた名前です。`gh-human` は人専用、`gh-owners` は表の名前なので登録できません。所有者名は大文字小文字を区別せず、重複はエラーです。Claude の Read と Codex の `dotfiles` プロファイルは表の有無にかかわらず `~/.config/gh/hosts.yml` と `~/.config/gh-*/hosts.yml` を読み取り拒否します。このプロファイル内のコマンドも保存済みの認証を読めません。通常の Codex の `:workspace` にはこの拒否設定は適用されません。
 
-対応表があると、Claude Code と Codex の hook（`gh-write-guard`）が、表にない所有者のリポジトリへの Issue・PR・コメントの作成と fork を拒否します。文字列の検査による誤操作の防止で、スクリプトの中や `curl` は対象外です。`~/.config/gh-human` を指定したコマンドも拒否するので、人だけが使う強い権限のログインを分けて置けます。
+表があるときは次の規則を使います。
+
+- `GH_TOKEN`・`GITHUB_TOKEN` が設定されていると保存した認証より優先されるため、値を表示せずに停止します。通常の `gh` で明示した `GH_CONFIG_DIR` は維持します。Git の HTTPS 認証は URL の所有者で選び直します。
+- github.com の `--repo`・`-R`、API パス、Issue・PR の URL、`gh repo` の引数を優先します。指定がなければ `GH_REPO`、次に `origin` を見ます。所有者が異なる remote が複数あるときは `--repo` などで宛先を明示してください。表にない所有者や repo のない場所では既定の `~/.config/gh` を使います。`gh-owner --which pr list -R my-org/app` で設定先だけを確認できます。
+- Claude Code と Codex の `gh-write-guard` は、Issue・PR・コメントなどの書き込みを、表の所有者に宛てた単独のコマンドに限ります。作業場所の変更やパイプ、別の操作との連結は分けてください。本文には引用した文字列、`--body-file ファイル名`、末尾の `--body-file - <<'EOF'` による heredoc が使えます。展開や複雑なシェル構文を含む場合は本文をファイルにしてください。
+- release・label・discussion の作成や編集にも同じ制限があります。fork の作成と人専用の `gh-human` の指定は拒否します。REST の書き込みには `repos/OWNER/REPO/...` を明記し、GraphQL は既存の `gh api` の確認に従います。これは誤操作防止用です。`gh repo delete`、`gh workflow run`、スクリプト内部、`curl` などはこの hook の対象外です。
 
 ### tmux / starship / neovim / wezterm
 
