@@ -20,6 +20,12 @@ export COPILOT_AUTO_UPDATE=false
 # `agy update` はこの設定のままでも更新できる。`1` では止まらない。
 export AGY_CLI_DISABLE_AUTO_UPDATE=true
 
+# 対応表がある環境だけ、gh のトークンを宛先の所有者で選ぶ（README の「複数の所有者の使い分け」）。
+if [ -f "$HOME/.config/gh-owners" ]; then
+  gh() { "$HOME/.local/bin/gh-owner" "$@"; }
+  export -f gh
+fi
+
 # 非対話シェルでは以降の対話設定を読まない
 case $- in
   *i*) ;;

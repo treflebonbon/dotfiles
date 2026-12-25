@@ -193,6 +193,8 @@ for path in sys.argv[1:]:
 
     filesystem = profile["filesystem"]
     assert filesystem["~/.config/gh/hosts.yml"] == "deny"
+    assert filesystem["~/.config/gh-*/hosts.yml"] == "deny"
+    assert filesystem["~/.config/gh-owners"] == "read"
     plugin_source = Path(config["marketplaces"]["treflebonbon"]["source"])
     plugin_pin = json.loads((Path(os.environ["PROJECT_ROOT"]) / "private_dot_config/nix-devshell/skills-plugin.json").read_text())
     plugin_home = plugin_source.parents[3]
@@ -931,6 +933,9 @@ PY
   prepare_codex_permission_roots "$home"
   printf 'protected\n' >"$home/other-repo/private.txt"
   printf 'dummy credentials\n' >"$home/.config/gh/hosts.yml"
+  mkdir "$home/.config/gh-team"
+  printf 'team gh-team\n' >"$home/.config/gh-owners"
+  printf 'dummy fixture\n' >"$home/.config/gh-team/hosts.yml"
   printf 'protected fixture\n' >"$home/.config/gh/credentials.json"
   render_codex_managed_config "$codex_home/config.toml" "$home"
   run_codex_with_virtual_home "$home" "$workspace" \
@@ -950,6 +955,13 @@ PY
     sandbox -P dotfiles -C "$workspace" -- sh -c 'cat "$HOME/.config/gh/hosts.yml"'
   [ "$status" -ne 0 ]
   [[ "$output" != *'dummy credentials'* ]]
+
+  run_codex_with_virtual_home "$home" "$workspace" \
+    sandbox -P dotfiles -C "$workspace" -- sh -c 'grep -qx "team gh-team" "$HOME/.config/gh-owners"'
+  [ "$status" -eq 0 ]
+  run_codex_with_virtual_home "$home" "$workspace" \
+    sandbox -P dotfiles -C "$workspace" -- sh -c 'cat "$HOME/.config/gh-team/hosts.yml" >/dev/null'
+  [ "$status" -ne 0 ]
 }
 
 @test "dotfiles permits Environment Contract Files while preserving secret denies" {
@@ -1113,7 +1125,12 @@ assert data == {
                         "type": "command",
                         "command": "\"$HOME/.local/bin/gcloud-inspect-hook\"",
                         "timeout": 5,
-                    }
+                    },
+                    {
+                        "type": "command",
+                        "command": "\"$HOME/.local/bin/gh-write-guard\"",
+                        "timeout": 5,
+                    },
                 ],
             }
         ],
@@ -1145,6 +1162,8 @@ with open(sys.argv[1], encoding="utf-8") as f:
     data = json.load(f)
 
 assert data["editorMode"] == "normal"
+assert "Read(~/.config/gh/hosts.yml)" in data["permissions"]["deny"]
+assert "Read(~/.config/gh-*/hosts.yml)" in data["permissions"]["deny"]
 assert "Edit(**/.env*)" in data["permissions"]["deny"]
 assert "Edit(~/.ssh/**)" in data["permissions"]["deny"]
 assert "Edit(~/runtime/**)" in data["permissions"]["deny"]
@@ -1167,6 +1186,11 @@ assert data["hooks"]["PreToolUse"] == [
             {
                 "type": "command",
                 "command": "\"$HOME/.local/bin/gcloud-inspect-hook\"",
+                "timeout": 5,
+            },
+            {
+                "type": "command",
+                "command": "\"$HOME/.local/bin/gh-write-guard\"",
                 "timeout": 5,
             },
         ],

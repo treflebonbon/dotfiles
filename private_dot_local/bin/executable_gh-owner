@@ -1,0 +1,183 @@
+#!/usr/bin/env -S python3 -I
+"""gh と Git の宛先から設定先を選ぶ。--which は実行せず設定先だけを表示する。"""
+
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+CONFIG = Path.home() / ".config"
+BASE = CONFIG / "gh"
+TABLE = CONFIG / "gh-owners"
+REPO = re.compile(r"(?:(?:https://|ssh://)?(?:git@)?github\.com[:/])?([\w-]+)/[\w.-]+/?", re.I)
+URL = re.compile(r"https://github\.com/([\w-]+)/[\w.-]+(?:/.*)?", re.I)
+API_PATH = re.compile(r"(?:https://api\.github\.com)?/?(repos|orgs|users)/([\w-]+)(?:[/?]|$)", re.I)
+TEXT = {"-b", "--body", "-t", "--title", "-n", "--notes", "--message",
+        "-q", "--jq", "--json", "--template", "-F", "--body-file", "--branch",
+        "-L", "--limit", "--language", "--visibility", "--topic"}
+AMBIGUOUS = "宛先を確定できません。--repo OWNER/REPO か API パスを明示してください。"
+
+
+def directories():
+    dirs = {}
+    for line in TABLE.read_text().splitlines():
+        fields = line.split()
+        if not fields or fields[0].startswith("#"):
+            continue
+        if (len(fields) != 2 or not re.fullmatch("[A-Za-z0-9-]+", fields[0])
+                or not re.fullmatch("gh(?:-[A-Za-z0-9_-]+)?", fields[1])
+                or fields[1] in ("gh-human", "gh-owners") or fields[0].lower() in dirs):
+            raise ValueError("gh-owners の形式を確認してください。")
+        dirs[fields[0].lower()] = CONFIG / fields[1]
+    return dirs
+
+
+def repo_owner(value):
+    match = REPO.fullmatch(value)
+    if not match:
+        raise ValueError(AMBIGUOUS)
+    return match[1].lower()
+
+
+def implicit_owner(cwd=None):
+    if os.getenv("GH_REPO"):
+        return repo_owner(os.environ["GH_REPO"])
+    if os.getenv("GH_HOST", "github.com").lower() != "github.com":
+        raise ValueError(AMBIGUOUS)
+    result = subprocess.run(["git", "remote", "-v"], cwd=cwd, capture_output=True, text=True, timeout=3)
+    owners = set()
+    origin = None
+    for line in result.stdout.splitlines():
+        name, url, *_ = line.split()
+        if match := REPO.fullmatch(url):
+            owners.add(match[1].lower())
+            if name == "origin":
+                origin = match[1].lower()
+    if owners and owners != {origin}:
+        raise ValueError(AMBIGUOUS)
+    return origin
+
+
+def api_request(args):
+    """実際の endpoint と method を field の中身から区別する。"""
+    method = None
+    data = False
+    path = None
+    it = iter(args)
+    for arg in it:
+        key, sep, value = arg.partition("=")
+        if arg[:2] in ("-X", "-f", "-F", "-H", "-p", "-q", "-t") and len(arg) > 2:
+            key, sep, value = arg[:2], "=", arg[2:].removeprefix("=")
+        if key in ("-X", "--method", "-f", "-F", "--field", "--raw-field", "--input",
+                   "-H", "--header", "--hostname", "--cache", "-p", "--preview", "-q", "--jq", "-t", "--template"):
+            if not sep:
+                value = next(it, "")
+            if key in ("-X", "--method"):
+                method = value.upper()
+            elif key in ("-f", "-F", "--field", "--raw-field", "--input"):
+                data = True
+        elif not arg.startswith("-"):
+            if path is not None:
+                raise ValueError(AMBIGUOUS)
+            path = arg
+    return path or "", method not in ("GET", "HEAD") if method is not None else data
+
+
+def arguments(args):
+    """本文を除いた位置引数と、明示された所有者を返す。"""
+    owners = []
+    positional = []
+    it = iter(args)
+    for arg in it:
+        if arg == "--repo":
+            owners.append(repo_owner(next(it, "")))
+        elif arg.startswith("--repo="):
+            owners.append(repo_owner(arg[7:]))
+        elif arg.startswith("-") and not arg.startswith("--"):
+            # 値を取る短縮形では残りが値になる。本文の R を -R として読まない。
+            for index, flag in enumerate(arg[1:], 2):
+                if flag == "R":
+                    owners.append(repo_owner((arg[index:] or next(it, "")).removeprefix("=")))
+                    break
+                if ("-" + flag in TEXT
+                        or flag in "ac" and positional[:2] != ["pr", "review"]
+                        or flag == "m" and positional[:2] != ["pr", "merge"]):
+                    if index == len(arg):
+                        next(it, None)
+                    break
+        elif arg in ("--comment", "--assignee") and positional[:2] != ["pr", "review"]:
+            next(it, None)
+        elif arg in TEXT:
+            next(it, None)
+        elif arg == "--owner" or arg.startswith("--owner="):
+            owners.append((next(it, "") if arg == "--owner" else arg[8:]).lower())
+        elif match := URL.fullmatch(arg):
+            owners.append(match[1].lower())
+        elif not arg.startswith("-"):
+            positional.append(arg)
+    return positional, owners
+
+
+def target(args, me):
+    if not args or args[0] in ("--version", "version", "help", "--help", "auth", "config", "alias"):
+        return None
+    if args[:1] == ["api"]:
+        path, _ = api_request(args[1:])
+        if match := API_PATH.match(path):
+            return match[2].lower()
+        if "{owner}" in path:
+            return implicit_owner()
+    else:
+        pos, owners = arguments(args)
+        if owners:
+            return owners[0]
+        if pos[:1] == ["repo"] and len(pos) >= 2:
+            if len(pos) > 2:
+                if "/" in pos[2]:
+                    return repo_owner(pos[2])
+                return pos[2].lower() if pos[1] == "list" else me
+            if pos[1] == "list":
+                return me
+    if args[:1] in (["api"], ["search"]):
+        for arg in args:
+            match = re.search(r'^(?:owner|login|org)=([\w-]+)$|(?:owner|login):\s*"([\w-]+)"|(?:^|[\s=+])(?:repo|org|user):([\w-]+)', arg)
+            if match:
+                return match[match.lastindex].lower()
+    return implicit_owner()
+
+
+def main(args):
+    real = os.getenv("GH_OWNER_REAL") or "gh"
+    which = args[:1] == ["--which"]
+    if which:
+        args = args[1:]
+    command = [real, *args]
+    current = os.getenv("GH_CONFIG_DIR")
+    if TABLE.is_file():
+        if os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN"):
+            sys.exit("gh-owner: 保存した認証より GH_TOKEN・GITHUB_TOKEN が優先されます。設定を外してください。")
+        dirs = directories()
+        credential = args[:2] == ["auth", "git-credential"]
+        if credential and not which and (not current or Path(current) in (BASE, *dirs.values())):
+            request = sys.stdin.buffer.read()
+            path = re.search(rb"^path=([a-zA-Z0-9-]+)/", request, re.M)
+            owner = path[1].decode().lower() if path else None
+            os.environ["GH_CONFIG_DIR"] = str(dirs.get(owner, BASE))
+            sys.exit(subprocess.run(command, input=request).returncode)
+        if not current:
+            owner = target(args, next(iter(dirs), None))
+            os.environ["GH_CONFIG_DIR"] = str(dirs.get(owner, BASE))
+    if which:
+        print(os.getenv("GH_CONFIG_DIR") or BASE)
+        return
+    os.execvp(real, command)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except ValueError as error:
+        sys.exit(f"gh-owner: {error}")
+    except (OSError, subprocess.TimeoutExpired):
+        sys.exit("gh-owner: 設定の読込みまたはコマンドの実行に失敗しました。")
