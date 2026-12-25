@@ -47,6 +47,8 @@ in
     DISABLE_TELEMETRY = "1";
     WAZA_TELEMETRY_OPTOUT = "1";
     IMPECCABLE_BIN = "${impeccable}/bin/impeccable";
+    # engine は DISABLE_TELEMETRY を見ない。候補カタログの取得と日次の更新確認も止まる。
+    IMPECCABLE_NO_TELEMETRY = "1";
   };
 
   packages = [

@@ -13,6 +13,7 @@ setup() {
     in builtins.mapAttrs (_system: shells:
       builtins.mapAttrs (_name: shell: {
         engine = shell.IMPECCABLE_BIN or null;
+        noTelemetry = shell.IMPECCABLE_NO_TELEMETRY or null;
         packages = map (package: {
           inherit (package) version;
           path = toString package;
@@ -31,6 +32,7 @@ setup() {
       all(.[];
         (.packages | length) == 1 and
         .packages[0].version == "0.1.36" and
+        .noTelemetry == "1" and
         .engine == (.packages[0].path + "/bin/impeccable")
       )
     )

@@ -405,3 +405,25 @@ SH
   run -0 bash -c 'printf %s "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":5}}" | "$1"' _ "$SCRIPT"
   [ -z "$output" ]
 }
+
+@test "固定版でない modern-web-guidance の npx 実行は、複合 shell でも拒否する" {
+  local command
+  for command in 'npx -y modern-web-guidance@latest search "light dismiss dialog" --skill-version v' \
+    'npx --yes modern-web-guidance retrieve dialog' 'npx -y modern-web-guidance@1.0.6 list' \
+    '/usr/bin/npx modern-web-guidance@latest list' 'cd web && npx -y "modern-web-guidance@latest" list | head' \
+    'env npx -y modern-web-guidance@latest list' 'echo $(npx -y modern-web-guidance@latest list)'; do
+    run -0 hook "$command"
+    [ "$(field decision <<<"$output")" = deny ]
+    [[ "$(field reason <<<"$output")" == *modern-web-guidance@1.0.5* ]]
+  done
+}
+
+@test "固定版の実行と、実行でない modern-web-guidance の言及には介入しない" {
+  local command
+  for command in 'npx -y modern-web-guidance@1.0.5 search "dialog" --skill-version v' \
+    "grep -r 'modern-web-guidance@latest' ." 'git commit -m "pin npx modern-web-guidance@latest"' \
+    'npx -y other-package modern-web-guidance' 'npx -y modern-web-guidance-src@latest'; do
+    run -0 hook "$command"
+    [ -z "$output" ]
+  done
+}
