@@ -265,6 +265,10 @@ package setの`pkgs.nodejs.version`とツール同梱Node runtimeの版を区別
 
 `llm-agents-apm` を `c2d436d` に進めて APM 1.0.1 を使い、install するすべての経路に `--trust-bin` を付ける。これがないと非対話の install は archify の CLI を配備しない。`--trust-bin` は全依存に効くため、lock の更新で新しい `bin/` の項目が増えた場合はレビューしてから採用する。CLI、lock、flag は分割できないため一度に切り替える（[検証記録](../research/apm-1.0.1-20261224.md)）。
 
+## 2026-12-25 追記　archify の撤去
+
+`tt-a1i/archify` の2 skill を依存から外す。`bin/` を持つ依存はなくなるが、`--trust-bin` は全経路で維持する（[撤去記録](../research/remove-archify-20261225.md)）。
+
 ## Consequences
 
 候補ごとの失敗を他の更新へ波及させず、snapshot packaging、通常の skill payload、hook runtime、workflow semantics をそれぞれの根拠で採否できる。一方、単一の一括更新より検証回数と順序制約は増える。
