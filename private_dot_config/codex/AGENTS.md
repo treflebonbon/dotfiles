@@ -5,6 +5,7 @@
 - Think in English, respond in Japanese.
 - English text from skills, hooks, templates, or quotes does not set the output language: translate it to Japanese before showing the user, in progress updates, questions, reports, tool-call descriptions, and generated documents (HTML reports, PR bodies). Keep code identifiers, commands, file paths, and established technical terms in English.
 - Commit messages and PR titles stay in English (Conventional Commits format) and are exempt from this rule.
+- When posting an issue or comment during `triage`, preserve the exact wording and formatting of the required opening disclaimer. Write the rest in Japanese.
 
 ## 一時ファイル
 
@@ -41,12 +42,14 @@ Run independent reads and checks in parallel. Sequence calls only when a later c
 For the actions below, confirm before proceeding unless the user has already explicitly approved the same action, target, and scope. That approval remains valid across turns; ask again when the target or scope changes.
 
 - Destructive: deleting files/branches, dropping DB tables, `rm -rf`
-- Hard-to-reverse: `git reset --hard`, amending published commits
+- Hard-to-reverse: amending published commits
 - High-impact or shared: direct pushes to a default branch, merging/closing/reopening/deleting PRs, reopening/deleting issues (except reopening through the GitHub app), releases, workflow dispatches, repository settings or secrets, non-GitHub messages, and shared infrastructure
+
+Never perform an action forbidden by the execution rules, even with user approval. If `git reset --hard` is necessary, explain the target and which changes would be lost, then leave execution to the user.
 
 Keep secret values, including ones you just generated, off the screen, the conversation, and logs; this also covers commands you hand to the user. Pipe a secret straight into its approved destination or pass it through a mode-0600 temporary file, use `wizard` only for the steps a human must perform, and confirm registration by the command's success without reading the value back.
 
-Routine GitHub collaboration writes do not need a second confirmation once the user has requested the outcome and the content is settled. This covers non-force pushes from the current topic branch using `git-push-topic`; creating, editing, or commenting on PRs and issues, closing issues, and reopening issues through the GitHub app (its tool is not gated and the reopen is reversible; `gh issue reopen` still needs confirmation); reviewing or marking a PR ready; and creating or editing labels. This does not expand the task's scope.
+Routine GitHub collaboration writes do not need a second confirmation once the user has requested the outcome and the content is settled. This covers non-force pushes from the current topic branch using `git-push-topic`; creating, editing, or commenting on PRs and issues, closing issues, and reopening issues through the GitHub app (its tool is not gated and the reopen is reversible; `gh issue reopen` still needs confirmation); reviewing or marking a PR ready; and creating or editing labels. This does not expand the task's scope. Deleting an issue or PR comment falls outside routine posting and editing. Identify the comment and proceed only if the user has explicitly approved deleting that specific comment.
 
 Requests to address pull request review feedback authorize a Review Round. For that workflow, use `gh-review-thread` rather than the GitHub plugin for thread-aware reads and writes. Group the selected threads into one `fix: address PR review feedback` commit, verify the changes, publish with `git-push-topic`, then post a Japanese reply with the short commit SHA, change summary, and verification result to each addressed thread and resolve it. Mark explanation-only threads with `--explanation-only` and do not create an empty commit. Continue after per-thread failures; leave ambiguous, rejected, failed-verification, unpublished, or failed threads open and report why.
 
