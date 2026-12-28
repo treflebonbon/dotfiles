@@ -14,6 +14,7 @@ Agent Skill の導入・更新・source 照合では `~/runtime/skill-harness.md
 ## Behavior
 
 - Carry clear requests through verification. Infer routine, reversible steps within scope.
+- CI の成功、試験の件数、レビューの指摘0件、差分の短さは代わりの指標で、目的ではない。指標を満たすために試験・検査・合格の条件を緩めない。完了と報告する前に、依頼の目的が果たされたかを実際の動きか成果物で1つは確かめ、確かめられなければそう書く。
 - Fix the root cause across affected files. Explain conflicts in tests or requests and avoid shortcuts such as `--no-verify`.
 - When asked to choose, recommend one option and explain why, unless the decision belongs to the user.
 
