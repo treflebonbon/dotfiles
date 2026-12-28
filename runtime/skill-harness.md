@@ -32,7 +32,7 @@ tags: [skills, apm, mattpocock, playwright, claude-code, antigravity]
 
 `apm.yml` / `apm.lock.yaml` が外部 skill を `~/.claude/skills/` へ展開する。lockfile の再生成は下記「APM lock の生成」の手順に従う（`apm lock` 単体では不十分）。配備は `apm install --frozen --trust-bin` が `run_onchange_after_apm-install.sh.tmpl` から冪等に走る。
 
-**mattpocock 設計→実装ワークフロー** (`mattpocock/skills/skills/engineering/`)。公式27 skillを exact revision `6634aff3416b6cd9cc6ac825ab68349096ff35eb`（上流 plugin manifest version `1.3.2`）から APM で配備する。公式セットと標準workflowは [ADR-0071](../docs/adr/0071-adopt-mattpocock-standard-workflow.md) に従い、`ask-matt` の案内更新は [検証記録](../docs/research/update-mattpocock-20261005.md)、wizard更新の採用は [検証記録](../docs/research/mattpocock-pr-20261013.md)、1.3.2のfresh context案内などの採用は [2026-10-31の更新記録](../docs/research/update-tools-skills-20261031.md) を参照する。APM 1.0.0 では `git:` と `skills: ["*"]` を指定して、Claude にも plugin 登録を介さず全 skill をファイルとして配備する。Matt の `package_type` は APM の native 出力に従い、lock の更新経路によって `apm_package` と `marketplace_plugin` の間で変わる（2026-10-09 の native lock は `marketplace_plugin`）。どちらも pin・selected payload・配備 ledger は同じで、手で書き換えない。
+**mattpocock 設計→実装ワークフロー** (`mattpocock/skills/skills/engineering/`)。公式27 skillを exact revision `a4351dd7ce7ab86cc94a183efb05abaccbae2470`（上流 plugin manifest version `1.3.2`）から APM で配備する。公式セットと標準workflowは [ADR-0071](../docs/adr/0071-adopt-mattpocock-standard-workflow.md) に従い、`ask-matt` の案内更新は [検証記録](../docs/research/update-mattpocock-20261005.md)、wizard更新の採用は [検証記録](../docs/research/mattpocock-pr-20261013.md)、1.3.2のfresh context案内などの採用は [2026-10-31の更新記録](../docs/research/update-tools-skills-20261031.md) を参照する。APM 1.0.0 では `git:` と `skills: ["*"]` を指定して、Claude にも plugin 登録を介さず全 skill をファイルとして配備する。Matt の `package_type` は APM の native 出力に従い、lock の更新経路によって `apm_package` と `marketplace_plugin` の間で変わる（2026-10-09 の native lock は `marketplace_plugin`）。どちらも pin・selected payload・配備 ledger は同じで、手で書き換えない。
 
 _User-invoked_（明示起動のみ、orchestration 層。メインフロー1本 + on-ramp 2つで構成する — 詳細は [ADR-0014](../docs/adr/0014-triage-not-after-to-issues.md)、上流 `ask-matt` の main-flow/on-ramp 構造に整合）:
 
@@ -185,7 +185,7 @@ Herdr TUI 0.9.0 adapter の agent 認識失敗は [ADR-0057](../docs/adr/0057-re
 - `grill-with-docs` — 対話しつつ `GLOSSARY.md` と ADR を更新（`domain-modeling` に委譲）
 - `to-spec` — 会話を spec（旧称 PRD）にして issue tracker へ publish
 - `to-tickets` — plan/spec を vertical slice の ticket に分解
-- `implement` — spec/ticket に基づく実装入口。可能な範囲で `tdd` を使い、最後に `code-review` して current branch に commit
+- `implement` — spec/ticket に基づく実装入口。振る舞いを変える前に `tdd` を呼び、最後に `code-review` して current branch に commit
 - `triage` — issue を state machine（needs-triage / needs-info / ready-for-agent / ready-for-human / wontfix）で捌く
 - `ask-matt` — user-invoked skills の router（どのフローが合うか迷った時）
 - `improve-codebase-architecture` — ball-of-mud レスキュー。deepening 機会を HTML レポートで提示
