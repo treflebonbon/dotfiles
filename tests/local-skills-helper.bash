@@ -29,7 +29,7 @@ setup_local_skills_fixture() {
     "$SKILL_SOURCE/private_dot_config/codex/rules"
   cp "$PROJECT_ROOT/private_dot_config/codex/environments/environment.toml" \
     "$SKILL_SOURCE/private_dot_config/codex/environments/"
-  cp "$PROJECT_ROOT/private_dot_config/codex/rules/default.rules" \
+  cp "$PROJECT_ROOT/private_dot_config/codex/rules/default.rules.tmpl" \
     "$SKILL_SOURCE/private_dot_config/codex/rules/"
   cp "$PROJECT_ROOT/private_dot_local/bin/executable_sync-codex-managed-config" \
     "$PROJECT_ROOT/private_dot_local/bin/executable_sync-skills-plugin" \

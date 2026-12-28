@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load codex-rules
 
 setup() {
   PROJECT_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
@@ -336,6 +337,8 @@ PY
 
 @test "Cloudflare の検査入口を許可し reviewed を確認、生 CLI を拒否する" {
   local command expected
+  local rules="$BATS_TEST_TMPDIR/default.rules"
+  render_codex_rules >"$rules"
   for command in 'cloudflare-inspect d1 list' 'cloudflare-inspect r2 objects list' 'cloudflare-inspect --reviewed d1 get db' 'cloudflare-inspect --reviewed d1 read --definition /fixture.json --sha256 fixture' 'cloudflare-inspect --reviewed r2 objects list --definition /fixture.json --sha256 fixture' 'cf d1 list' 'cloudflare d1 list' 'command cf d1 list' 'env cloudflare d1 list' '/usr/bin/cf d1 list'; do
     case "$command" in
     'cloudflare-inspect --reviewed'*) expected=prompt ;;
@@ -343,7 +346,7 @@ PY
     *) expected=forbidden ;;
     esac
     read -r -a arguments <<<"$command"
-    run --separate-stderr codex execpolicy check --rules "$PROJECT_ROOT/private_dot_config/codex/rules/default.rules" -- "${arguments[@]}"
+    run --separate-stderr codex execpolicy check --rules "$rules" -- "${arguments[@]}"
     [ "$status" -eq 0 ]
     [ "$(jq -r .decision <<<"$output")" = "$expected" ]
   done

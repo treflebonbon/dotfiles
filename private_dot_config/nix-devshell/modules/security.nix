@@ -1,9 +1,7 @@
-{ pkgs, ... }:
+{ pkgs, forWsl, ... }:
 
 {
   packages = with pkgs; [
-    _1password-cli
-
     # Security scanners
     hadolint
 
@@ -11,5 +9,5 @@
     actionlint
     ghalint
     pinact
-  ];
+  ] ++ lib.optional (!forWsl) _1password-cli;
 }

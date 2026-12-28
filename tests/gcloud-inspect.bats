@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load codex-rules
 
 setup() {
   PROJECT_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
@@ -223,6 +224,8 @@ PY
 }
 
 @test "Codex automatically allows supported investigation commands and blocks raw CLI access" {
+  local rules="$BATS_TEST_TMPDIR/default.rules"
+  render_codex_rules >"$rules"
   local command
   for command in \
     'gcloud-inspect run services describe example' \
@@ -235,13 +238,13 @@ PY
     'gh run list' \
     'gh workflow view build'; do
     read -r -a arguments <<<"$command"
-    run --separate-stderr codex execpolicy check --rules "$PROJECT_ROOT/private_dot_config/codex/rules/default.rules" -- "${arguments[@]}"
+    run --separate-stderr codex execpolicy check --rules "$rules" -- "${arguments[@]}"
     [ "$status" -eq 0 ]
     [ "$(jq -r .decision <<<"$output")" = allow ]
   done
   for command in 'gcloud-inspect --reviewed compute disks list' 'gh api repos/owner/repo' 'gh api graphql'; do
     read -r -a arguments <<<"$command"
-    run --separate-stderr codex execpolicy check --rules "$PROJECT_ROOT/private_dot_config/codex/rules/default.rules" -- "${arguments[@]}"
+    run --separate-stderr codex execpolicy check --rules "$rules" -- "${arguments[@]}"
     [ "$status" -eq 0 ]
     [ "$(jq -r .decision <<<"$output")" = prompt ]
   done
@@ -258,7 +261,7 @@ PY
     '/bin/gcloud auth print-access-token' \
     '/usr/bin/gcloud secrets versions access latest'; do
     read -r -a arguments <<<"$command"
-    run --separate-stderr codex execpolicy check --rules "$PROJECT_ROOT/private_dot_config/codex/rules/default.rules" -- "${arguments[@]}"
+    run --separate-stderr codex execpolicy check --rules "$rules" -- "${arguments[@]}"
     [ "$status" -eq 0 ]
     [ "$(jq -r .decision <<<"$output")" = forbidden ]
   done

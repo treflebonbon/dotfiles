@@ -25,6 +25,30 @@ run_bashrc() {
     /bin/bash --noprofile --norc -i -c "source '$GENERATED_BASHRC'; true"
 }
 
+@test "新しい bash -ilc は旧キャッシュでは Nix の op、更新後は WSL の op を選ぶ" {
+  local root="$BATS_TEST_DIRNAME/.." lib="$FAKE_HOME/.config/nix-devshell/lib"
+  mkdir -p "$lib" "$FAKE_HOME"/{.local/bin,.cache,old,new}
+  cp "$root/dot_bash_profile.tmpl" "$FAKE_HOME/.bash_profile"
+  cp "$GENERATED_BASHRC" "$FAKE_HOME/.bashrc"
+  cp "$root/private_dot_config/nix-devshell/lib/ensure-env.sh" "$lib/"
+  cp "$root/private_dot_local/bin/executable_op" "$FAKE_HOME/.local/bin/op"
+  ln -s /bin/false "$FAKE_HOME/.local/bin/nix"
+  ln -s /bin/false "$FAKE_HOME/old/op"
+  local cache
+  for cache in old new; do
+    printf 'export PATH="$HOME/%s:$PATH"\n' "$cache" >"$FAKE_HOME/.cache/nix-devshell-global-env.bash"
+    run env -i HOME="$FAKE_HOME" PATH=/usr/bin:/bin TERM=dumb /bin/bash -ilc \
+      'printf "%s\n" "${PATH%%:*}"; command -v op'
+    assert_success
+    assert_line "$FAKE_HOME/$cache"
+    if [ "$cache" = old ]; then
+      assert_line "$FAKE_HOME/old/op"
+    else
+      assert_line "$FAKE_HOME/.local/bin/op"
+    fi
+  done
+}
+
 @test "対話 Bash は Codex の起動を上書きしない" {
   stub_cmd codex
   run env -i HOME="$FAKE_HOME" PATH="$TEST_BIN_DIR:/usr/bin:/bin" TERM=dumb \

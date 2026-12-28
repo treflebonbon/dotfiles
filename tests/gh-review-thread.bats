@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load codex-rules
+
 setup() {
   PROJECT_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
 }
@@ -36,7 +38,8 @@ setup() {
 }
 
 @test "Codex execpolicy allows only the bounded review thread CLI" {
-  local rules="$PROJECT_ROOT/private_dot_config/codex/rules/default.rules"
+  local rules="$BATS_TEST_TMPDIR/default.rules"
+  render_codex_rules >"$rules"
 
   local command
   for command in \

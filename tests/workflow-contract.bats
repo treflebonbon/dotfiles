@@ -320,7 +320,7 @@ required = {
     "CLAUDE.md", "AGENTS.md", "GLOSSARY.md", ".chezmoiignore", "lefthook.yml", "runtime/*.md",
     "private_dot_claude/CLAUDE.md", "private_dot_claude/settings.json.tmpl",
     "private_dot_config/codex/AGENTS.md",
-    "private_dot_config/codex/config.toml.tmpl", "private_dot_config/codex/rules/default.rules",
+    "private_dot_config/codex/config.toml.tmpl", "private_dot_config/codex/rules/default.rules.tmpl",
     "private_dot_local/bin/executable_sync-codex-managed-config", "private_dot_gemini/AGENTS.md",
     "tests/workflow-contract.bats", "tests/gh-review-thread.bats",
 }

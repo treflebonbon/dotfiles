@@ -13,12 +13,13 @@
 setup-gh.sh
 {{ end }}
 
-# Orca CLI の自動許可と直接実行ルールは WSL の agy だけに配備する。
+# WSL 専用の op と agy の Orca CLI 用設定
 {{- if not (and (eq .chezmoi.os "linux") (or
     (env "WSL_DISTRO_NAME")
     (regexMatch "(?i)(microsoft|wsl)" .chezmoi.kernel.osrelease))) }}
 .gemini/antigravity-cli
 .gemini/config
+.local/bin/op
 {{- end }}
 
 # Keep old Herdr state and repo-local plugin data out of home deployment.

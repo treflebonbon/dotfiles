@@ -45,17 +45,26 @@ prefix_rule(
     not_match = ["gcloud-inspect-hook op read", "gcloud-inspect-hook op.exe item --help"],
 )
 
+op_paths = [
+    "op", "op.exe", "/bin/op", "/usr/bin/op", "/bin/op.exe", "/usr/bin/op.exe",
+    "~/.local/bin/op", "$HOME/.local/bin/op", "${HOME}/.local/bin/op",
+    {{ joinPath .chezmoi.homeDir ".local/bin/op" | toJson }},
+    {{- with lookPath "op.exe" }}
+    {{ . | toJson }},
+    {{- end }}
+]
+
 prefix_rule(
-    pattern = [["op", "op.exe", "/bin/op", "/usr/bin/op", "/bin/op.exe", "/usr/bin/op.exe"]],
+    pattern = [op_paths],
     decision = "forbidden",
     justification = "1Password の認証状態を引き継いだ操作を防ぐ。版とヘルプは hook 経由で実行する。",
     match = ["op read", "op.exe whoami", "/usr/bin/op item get"],
 )
 
 prefix_rule(
-    pattern = [["command", "env"], ["op", "op.exe"]],
+    pattern = [["command", "env", "sh", "bash", "/bin/sh", "/bin/bash", "/usr/bin/sh", "/usr/bin/bash"], op_paths],
     decision = "forbidden",
-    justification = "command や env 経由の 1Password CLI の実行を禁止する。",
+    justification = "command、env、sh、bash 経由の 1Password CLI の実行を禁止する。",
     match = ["command op run", "env op.exe inject"],
 )
 
