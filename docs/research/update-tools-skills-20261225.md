@@ -46,6 +46,16 @@
 - 規約の確認では、ADR-0045 の更新単位と12月24日の追記に照らし、APM の配備台帳も独立に比較した。既存3,314件の所有者と有効な所有者に変更はなく、共有所有は0件。文書変換用の入力の期待値を lock から取り、Remotion のテストで重複していた revision を1か所にまとめた。
 - 要件の確認では、`origin/main` からの差分を今回の制約と上記の採否に照合した。導入経路の変更、新規の外部ツール追加、ライセンス変更はない。見送った候補のための設定変更や実機への反映は含めない。
 
+## 12月28日の Matt Pocock 再評価
+
+12月25日に見送った Matt Pocock を、HTML レポートの Mermaid 設定を直すために単独で再評価する。[ADR-0045](../adr/0045-separate-llm-agents-and-apm-update-units.md) の更新単位に従い、他の依存と Nix は据え置く。[ADR-0042](../adr/0042-mattpocock-managed-set-update-gate.md) の隔離検証を通してから、manifest、lock、現行の説明とテストの期待値を更新する。
+
+[上流の7コミット](https://github.com/mattpocock/skills/compare/6634aff3416b6cd9cc6ac825ab68349096ff35eb...a4351dd7ce7ab86cc94a183efb05abaccbae2470) で `skills/` 配下の変更は3件と README に限られる。`improve-codebase-architecture` は Mermaid の `securityLevel: "loose"` 指定を外す。`domain-modeling` は同じ文脈で意味が重なる一般名詞に対象の名前を添える。`implement` は振る舞いを変える前に `tdd` を呼ぶ。`tdd` 自体の seam 確認は変わらず、[ADR-0019 の決定4](../adr/0019-builder-evaluator-cross-issue-autonomy.md) と現行の省略条件を維持できる。
+
+隔離した WSL 環境で `tests/mattpocock-update-gate.sh` が両配備先の27件と呼び出し規約、関連73件、全 Bats（成功883件、スキップ32件）、chezmoi の dry-run まで通ったため、`a4351dd` を採用した。通常の manifest と受入済み lock から APM 1.0.1 で再生成し、frozen install 前後の SHA-256 は `0fe729ffac54cf26e70ba1c1121a8878a3edeea6d653593dec350a7e9176ca40` で一致した。監査は17項目に合格した。隔離先に Git remote がないため組織ポリシーの取得は対象外。
+
+規約と要件の両面で差分を確認した。検証用の一時固定は採用せず、他の16依存と配備台帳の所有者は変わっていない。`verify-apm-deployment.mjs` は両配備先で各43件を確認し、ファイルの追加・削除は0件。両方で上記3ファイルの内容を確認した。実機への反映はマージ後に行う。
+
 ## PR #774 のレビュー対応
 
 MarkItDown の `--help` だけでは PDF 変換の退行を検出できなかった。Nix の定義で PDF や Office 文書の変換用ライブラリが任意依存に移ったため、通常の6件に `optional-dependencies.all` の14件を加えた。起点 `f7bae15` と修正後で、3環境とも直接依存20件の Nix 出力パスがすべて一致し、追加・削除はなかった。

@@ -69,7 +69,7 @@ assert_lock_entry() {
 @test "APM pins the official Matt Pocock full set" {
   local manifest="$PROJECT_ROOT/apm.yml"
   local lock="$PROJECT_ROOT/apm.lock.yaml"
-  local revision="6634aff3416b6cd9cc6ac825ab68349096ff35eb"
+  local revision="a4351dd7ce7ab86cc94a183efb05abaccbae2470"
   local skill
 
   grep -Fq "mattpocock/skills#$revision" "$manifest"
@@ -79,7 +79,7 @@ assert_lock_entry() {
   grep -Fq 'name: mattpocock-skills' "$lock"
   assert_lock_entry "$lock" 'mattpocock/skills' 'mattpocock-skills' \
     "$revision" \
-    'sha256:3cbee261b46e86642023fcda0530cd26a51b138da1f771c9a7bfb09ee8ea299b'
+    'sha256:6cefb91e5ed770ea16ee1b2cddf3128622328c80bb179bff16f623647929fc3d'
   for skill in \
     ask-matt diagnosing-bugs grill-with-docs triage improve-codebase-architecture \
     setup-matt-pocock-skills tdd to-spec to-tickets wayfinder implement implement-spec pr retro prototype \

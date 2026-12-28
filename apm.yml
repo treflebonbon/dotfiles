@@ -34,7 +34,7 @@ dependencies:
     - musoukun/skills/animated-arch-diagram
     # mattpocock/skills 公式27-skill collection — 公式 full set を一括管理。
     # 検証済み default-branch revision を pin し、APM の lock / frozen install で同期する。
-    - git: mattpocock/skills#6634aff3416b6cd9cc6ac825ab68349096ff35eb
+    - git: mattpocock/skills#a4351dd7ce7ab86cc94a183efb05abaccbae2470
       skills: ["*"]
     # Effect-TS/skills
     - Effect-TS/skills/skills/effect-ts
