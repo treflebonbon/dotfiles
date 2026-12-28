@@ -4,7 +4,7 @@ chezmoi で管理する dotfiles。ログインシェルは Linux・コンテナ
 
 実装は validated task worktree 内の source を編集する。`chezmoi source-path` が示す live source は配備元の確認に使い、未 merge の task worktree から `chezmoi apply` しない。受入後に live source で `chezmoi diff` を確認し、変更した対象を `chezmoi apply <配備先パス>` で `~/` へ反映する。無関係な差分は反映せずユーザーへ報告する。
 
-配備先を直接編集した場合は、取り込む差分を確認する。管理中の通常ファイルなら `chezmoi --source <検証済みtask-worktreeの絶対パス> re-add <配備先ファイル>` でそのファイルだけを取り込む。テンプレートから生成したファイルは `re-add` で取り込めないため、同じ worktree の該当テンプレートへ必要な差分だけを反映する。
+配備先を直接編集した場合は、取り込む差分を確認する。`re-add` は取り込み先を上書きする。task worktree の対象ファイルに未コミットの変更があれば、先にコミットするなどして保全し、必要な差分だけを手動で合わせる。管理中の通常ファイルで取り込み先に変更がなければ、`chezmoi --source <検証済みtask-worktreeの絶対パス> re-add <配備先ファイル>` で取り込む。テンプレートから生成したファイルは `re-add` で取り込めないため、同じ worktree の該当テンプレートへ必要な差分だけを反映する。
 
 パス指定 apply で動かない script・Codex の同期・Orca の実機引き継ぎの手順は `docs/architecture.md` の編集・配備ルールを読む。
 

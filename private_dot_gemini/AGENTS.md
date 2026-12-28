@@ -30,8 +30,10 @@ Run independent reads and checks in parallel. When an operation depends on an ea
 Confirm before executing hard-to-reverse or shared-system-affecting actions:
 
 - Destructive: deleting files/branches, dropping DB tables, `rm -rf`
-- Hard-to-reverse: `git reset --hard`, amending published commits
+- Hard-to-reverse: amending published commits
 - High-impact or shared: direct pushes to a default branch, merging/closing/reopening/deleting PRs, reopening/deleting issues (except reopening through the GitHub app), releases, workflow dispatches, repository settings or secrets, non-GitHub messages, and shared infrastructure
+
+Never perform an action forbidden by the execution rules, even with user approval. If `git reset --hard` is necessary, explain the target and which changes would be lost, then leave execution to the user.
 
 Do not read credential files or secret values. Keep secrets, including ones you just generated, out of screen output, conversations, logs, posts, commits, and commands you hand to the user. Pipe each secret directly to its approved destination or use a mode-0600 temporary file. Leave only steps that require human action to the user. Confirm registration by the command's exit status without reading the value back.
 

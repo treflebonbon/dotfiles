@@ -35,7 +35,7 @@ Run `gh issue view <number> --json title,body,labels,comments`.
 
 Used by `/wayfinder`. The map is a single issue with child issues as tickets.
 
-- **Prepare labels**: Before creating a map or child issue, check `gh label list --limit 100`. Within the requested scope, use `gh label create <name>` only for missing labels needed now (`wayfinder:map` and the relevant `wayfinder:<type>`).
+- **Prepare labels**: Before any label lookup, verify that `gh repo view --json nameWithOwner` matches the requested issue repository. Use that same `--repo <owner/repo>` for label lookup, label creation and issue creation. For each required label (`wayfinder:map` or the relevant `wayfinder:<type>`), run `gh label list --repo <owner/repo> --search '<name>' --json name` and check for an exact name match. If results reach the limit (default 30), increase `--limit` until a match is found or all results are retrieved. Run `gh label create <name> --repo <owner/repo>` only after a successful search confirms the label is missing.
 - **Map**: an issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `gh issue create --label wayfinder:map`.
 - **Child ticket**: a sub-issue of the map (see **Make an issue a sub-issue of a parent**). Where sub-issues aren't enabled, add it to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, assign it to the driving dev.
 - **Frontier query**: List the map's open children. Choose the first unassigned ticket in map order confirmed to be unblocked (see **Count open blockers**).
