@@ -87,6 +87,25 @@ chosen() {
   chosen my-account gh repo list my-org --limit 5
 }
 
+@test "gh repo の値付き option の値はリポジトリ名にしない" {
+  chosen my-account gh repo create --private --description 'Example project' my-org/app
+  chosen my-account gh repo create -d 'Example project' my-org/app
+  chosen my-account gh repo new -h https://github.com/my-account/site my-org/app
+  chosen my-account gh repo create --homepage https://github.com/my-account/site my-org/app
+  chosen my-org gh-personal repo create -p my-org/template my-account/app
+  chosen my-account gh repo clone --upstream-remote-name upstream my-org/app
+  chosen my-account gh repo clone -u upstream my-org/app
+  chosen my-account gh repo fork --fork-name renamed my-org/app
+  chosen my-org gh-personal repo edit --default-branch release/v1 my-account/app
+  chosen my-org gh-personal repo sync -s my-org/source my-account/app
+}
+
+@test "gh repo の値を取らない option は次のリポジトリ名を読み飛ばさない" {
+  chosen my-account gh repo create -c my-org/app
+  chosen my-account gh repo edit --template my-org/app
+  chosen my-account gh repo list --source my-org
+}
+
 @test "本文の中の URL やフラグに似た文字列では選ばない" {
   chosen my-org gh issue comment 1 --body https://github.com/my-account/app/pull/1
   chosen my-org gh issue create -t -R -b my-account/app

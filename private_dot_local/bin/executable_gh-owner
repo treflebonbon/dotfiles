@@ -16,6 +16,17 @@ API_PATH = re.compile(r"(?:https://api\.github\.com)?/?(repos|orgs|users)/([\w-]
 TEXT = {"-b", "--body", "-t", "--title", "-n", "--notes", "--message",
         "-q", "--jq", "--json", "--template", "-F", "--body-file", "--branch",
         "-L", "--limit", "--language", "--visibility", "--topic"}
+# `gh repo` は同じ綴りでもサブコマンドで値の要否が変わるため、値を取る option を別に持つ。
+REPO_VALUES = {name: set(flags.split()) for name, flags in {
+    "create": "-d --description -g --gitignore -h --homepage -l --license -r --remote -s --source -t --team -p --template",
+    "clone": "-u --upstream-remote-name",
+    "fork": "--fork-name --org --remote-name",
+    "edit": "--add-topic --default-branch -d --description -h --homepage --remove-topic --squash-merge-commit-message --visibility",
+    "sync": "-b --branch -s --source",
+    "list": "-q --jq --json -l --language -L --limit -t --template --topic --visibility",
+    "view": "-b --branch -q --jq --json -t --template",
+}.items()}
+REPO_VALUES.update(new=REPO_VALUES["create"], ls=REPO_VALUES["list"])
 AMBIGUOUS = "宛先を確定できません。--repo OWNER/REPO か API パスを明示してください。"
 
 
@@ -90,6 +101,7 @@ def arguments(args):
     positional = []
     it = iter(args)
     for arg in it:
+        values = REPO_VALUES.get(positional[1]) if positional[:1] == ["repo"] and len(positional) > 1 else None
         if arg == "--repo":
             owners.append(repo_owner(next(it, "")))
         elif arg.startswith("--repo="):
@@ -100,12 +112,16 @@ def arguments(args):
                 if flag == "R":
                     owners.append(repo_owner((arg[index:] or next(it, "")).removeprefix("=")))
                     break
-                if ("-" + flag in TEXT
+                if ("-" + flag in values if values is not None else
+                        "-" + flag in TEXT
                         or flag in "ac" and positional[:2] != ["pr", "review"]
                         or flag == "m" and positional[:2] != ["pr", "merge"]):
                     if index == len(arg):
                         next(it, None)
                     break
+        elif values is not None and arg.startswith("-"):
+            if arg in values:
+                next(it, None)
         elif arg in ("--comment", "--assignee") and positional[:2] != ["pr", "review"]:
             next(it, None)
         elif arg in TEXT:
