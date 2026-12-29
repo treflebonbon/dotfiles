@@ -12,6 +12,13 @@ fi
 
 args=()
 while [[ ${1-} == -* && $1 != -- ]]; do
+  case "$1" in
+  --account | --config | --encoding | --format | --session)
+    (($# >= 2)) || break
+    args+=("$1")
+    shift
+    ;;
+  esac
   args+=("$1")
   shift
 done

@@ -81,6 +81,13 @@ managed() {
   done
 }
 
+@test "値を別の引数にしたグローバルオプションの後でも inject を認識する" {
+  printf 'one\ntwo' >input.tpl
+  run -0 --keep-empty-lines invoke --account 'Test Account' --format json inject -i input.tpl </dev/null
+  [ "$output" = $'one\ntwo' ]
+  [ "$(cat args)" = $'--account\nTest Account\n--format\njson\ninject' ]
+}
+
 @test "op.exe が別の op や自分自身を指すと実行せずに拒否する" {
   mv "$bin/op.exe" "$bin/op"
   ln -s op "$bin/op.exe"
