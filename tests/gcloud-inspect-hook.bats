@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load codex-rules
 
 setup() {
   PROJECT_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
@@ -56,7 +57,10 @@ print({
     'echo x | op run' 'op.exe --version | cat' 'echo "$(op read)"' 'echo `op.exe whoami`' \
     'if op --help; then true; fi' '"op" read' 'o"p".exe read' 'op "--help"' 'op "--help extra"' \
     'op --account="a b" --help' 'op "--account=a b" --help' 'echo "$(env op read)"' \
-    'echo "$(A=x /bin/op.exe --help)"'; do
+    'echo "$(A=x /bin/op.exe --help)"' '~/.local/bin/op read' '"$HOME/.local/bin/op" --version' \
+    '/home/test/.local/bin/op inject' '"/mnt/c/Program Files/1Password/op.exe" read' \
+    'sh ~/.local/bin/op read' 'bash "$HOME/.local/bin/op" --help' '/bin/bash /home/test/.local/bin/op read' \
+    "sh -c 'op read'" "bash -lc '~/.local/bin/op --help'"; do
     run -0 hook "$command"
     [ "$(field decision <<<"$output")" = deny ] || { echo "$command"; false; }
     [[ "$(field reason <<<"$output")" == *op* ]]
@@ -67,7 +71,8 @@ print({
   local command
   for command in 'openssl version' 'opam list' 'echo op' 'echo command op read' 'echo "op.exe read"' \
     "printf '%s' 'abc; op read'" "echo \"\$(echo 'abc; op read')\"" \
-    'grep op file' 'echo ok # op read' $'cat <<EOF\nop read\nEOF'; do
+    'grep op file' 'echo ok # op read' "bash -c 'echo op'" "sh -c 'echo ~/.local/bin/op'" \
+    $'cat <<EOF\nop read\nEOF'; do
     run -0 hook "$command"
     [ -z "$output" ] || { echo "$command"; false; }
   done
@@ -111,7 +116,8 @@ EOF
 }
 
 @test "Codex は直接の op を禁止し、版とヘルプの書換え先を許可する" {
-  local rules="$PROJECT_ROOT/private_dot_config/codex/rules/default.rules" name command
+  local rules="$BATS_TEST_TMPDIR/default.rules" name command
+  render_codex_rules >"$rules"
   local -a args
   for name in op op.exe; do
     for command in "$name" "$name read" "$name --help" "$name --version" "command $name read" \
@@ -131,6 +137,22 @@ EOF
   done
 }
 
+@test "Codex は配備先の op と PATH 上の op.exe を直接でもシェル経由でも禁止する" {
+  local home="$BATS_TEST_TMPDIR/home" rules="$BATS_TEST_TMPDIR/default.rules" path shell
+  local bin="$home/mnt/c/Program Files/1Password"
+  mkdir -p "$bin"
+  ln -s /bin/false "$bin/op.exe"
+  PATH="$bin:$PATH" render_codex_rules "$home" >"$rules"
+  for path in '~/.local/bin/op' '$HOME/.local/bin/op' "$home/.local/bin/op" "$bin/op.exe"; do
+    run -0 --separate-stderr codex execpolicy check --rules "$rules" -- "$path" read
+    [ "$(jq -r .decision <<<"$output")" = forbidden ]
+    for shell in sh bash /bin/bash; do
+      run -0 --separate-stderr codex execpolicy check --rules "$rules" -- "$shell" "$path" read
+      [ "$(jq -r .decision <<<"$output")" = forbidden ]
+    done
+  done
+}
+
 @test "Claude の共通設定と repo 設定は直接の op を禁止し、書換え先4形だけを許可する" {
   local settings="$BATS_TEST_TMPDIR/settings.json" file
   mkdir "$BATS_TEST_TMPDIR/home"
@@ -145,6 +167,9 @@ EOF
         (["Bash(gcloud-inspect-hook op --version)", "Bash(gcloud-inspect-hook op --help)",
           "Bash(gcloud-inspect-hook op.exe --version)", "Bash(gcloud-inspect-hook op.exe --help)"] | sort)
       and (["Bash(" + ("", "command ", "env ", "/bin/", "/usr/bin/") + ("op", "op.exe") + ":*)"] - $p.deny == [])
+      and (["Bash(" + ("~", "$HOME", "${HOME}") + "/.local/bin/op:*)"] - $p.deny == [])
+      and (["Bash(" + ("/home/*/.local/bin/op", "/mnt/*/op.exe", "\"/mnt/*/op.exe\"") + " *)"] - $p.deny == [])
+      and (["Bash(" + ("sh", "bash") + " " + ("*/.local/bin/op", "*/op.exe") + " *)"] - $p.deny == [])
     ' "$file"
   done
 }

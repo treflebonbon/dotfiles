@@ -548,7 +548,7 @@ SH
   local changed count=2
   for changed in private_dot_config/codex/AGENTS.md private_dot_config/codex/config.toml.tmpl \
     private_dot_config/codex/environments/environment.toml private_dot_config/codex/hooks.json \
-    private_dot_config/codex/rules/default.rules private_dot_config/nix-devshell/skills-plugin.json \
+    private_dot_config/codex/rules/default.rules.tmpl private_dot_config/nix-devshell/skills-plugin.json \
     private_dot_local/bin/executable_sync-codex-managed-config \
     private_dot_local/bin/executable_sync-skills-plugin; do
     printf '\n' >>"$CHEZMOI_SOURCE/$changed"

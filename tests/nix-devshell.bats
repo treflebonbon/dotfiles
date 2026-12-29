@@ -325,26 +325,23 @@ setup() {
   grep -Fq '"$out/bin/designmd"' "$pkg"
 }
 
-@test "both user devShells provide the pinned 1Password CLI" {
-  local package version
+@test "the pinned 1Password CLI stays in Linux and macOS devShells but not WSL" {
+  local package
   export PROJECT_ROOT
   package="$(nix build --impure --no-link --print-out-paths --no-write-lock-file --expr '
     let
       user = builtins.getFlake (builtins.getEnv "PROJECT_ROOT" + "/private_dot_config/nix-devshell");
-      shells = user.devShells.${builtins.currentSystem};
       cli = shell: builtins.filter (p: (p.pname or "") == "1password-cli") shell.nativeBuildInputs;
-    in assert builtins.length (cli shells.wsl) == 1;
-       assert cli shells.default == cli shells.wsl;
-       builtins.head (cli shells.wsl)
+      check = system:
+        let shells = user.devShells.${system};
+        in assert cli shells.wsl == [];
+           assert map (p: p.version) (cli shells.default) ==
+             [ user.inputs.nixpkgs.legacyPackages.${system}._1password-cli.version ];
+           true;
+    in assert builtins.all check (builtins.attrNames user.devShells);
+       builtins.head (cli user.devShells.${builtins.currentSystem}.default)
   ')"
-  version="$(nix eval --impure --raw --expr '
-    let user = builtins.getFlake (builtins.getEnv "PROJECT_ROOT" + "/private_dot_config/nix-devshell");
-    in user.inputs.nixpkgs.legacyPackages.${builtins.currentSystem}._1password-cli.version
-  ')"
-
-  run env -i HOME="$BATS_TEST_TMPDIR" "$package/bin/op" --version
-  [ "$status" -eq 0 ]
-  [ "$output" = "$version" ]
+  [ -x "$package/bin/op" ]
 }
 
 @test "MarkItDown in the user devShell converts a PDF to text" {

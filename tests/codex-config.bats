@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 load codex-skills-fixture
+load codex-rules
 
 bats_require_minimum_version 1.5.0
 
@@ -315,7 +316,7 @@ stage_codex_managed_config() {
   mkdir -p "$home/.config/codex/environments" "$home/.config/codex/rules"
   render_codex_managed_config "$home/.config/codex/config.toml" "$home"
   cp "$PROJECT_ROOT/private_dot_config/codex/hooks.json" "$home/.config/codex/hooks.json"
-  cp "$PROJECT_ROOT/private_dot_config/codex/rules/default.rules" "$home/.config/codex/rules/default.rules"
+  render_codex_rules "$home" >"$home/.config/codex/rules/default.rules"
   cp "$PROJECT_ROOT/private_dot_config/codex/environments/environment.toml" "$home/.config/codex/environments/environment.toml"
   cp "$PROJECT_ROOT/private_dot_config/codex/AGENTS.md" "$home/.config/codex/AGENTS.md"
 }
@@ -1393,7 +1394,8 @@ PY
 }
 
 @test "Codex rules managed file blocks destructive commands" {
-  local rules="$PROJECT_ROOT/private_dot_config/codex/rules/default.rules"
+  local rules="$BATS_TEST_TMPDIR/default.rules"
+  render_codex_rules >"$rules"
 
   [ -f "$rules" ]
   grep -q 'pattern = \[\["sudo", "su"\]\]' "$rules"
@@ -1411,7 +1413,8 @@ PY
 }
 
 @test "Codex execpolicy allows routine GitHub writes without widening destructive actions" {
-  local rules="$PROJECT_ROOT/private_dot_config/codex/rules/default.rules"
+  local rules="$BATS_TEST_TMPDIR/default.rules"
+  render_codex_rules >"$rules"
 
   local command
   for command in \
@@ -2050,7 +2053,8 @@ printf '{}\n' >"$HOME/.codex-app/auth.json"
 chezmoi --source /repo --destination "$HOME" execute-template \
   -f /repo/private_dot_config/codex/config.toml.tmpl >"$HOME/.config/codex/config.toml"
 cp /repo/private_dot_config/codex/hooks.json "$HOME/.config/codex/hooks.json"
-cp /repo/private_dot_config/codex/rules/default.rules "$HOME/.config/codex/rules/default.rules"
+chezmoi --source /repo --destination "$HOME" execute-template \
+  -f /repo/private_dot_config/codex/rules/default.rules.tmpl >"$HOME/.config/codex/rules/default.rules"
 cp /repo/private_dot_config/codex/environments/environment.toml \
   "$HOME/.config/codex/environments/environment.toml"
 cp /repo/private_dot_config/codex/AGENTS.md "$HOME/.config/codex/AGENTS.md"
@@ -2243,7 +2247,8 @@ EOF
 }
 
 @test "Codex execpolicy guards destructive git and label deletion like Claude" {
-  local rules="$PROJECT_ROOT/private_dot_config/codex/rules/default.rules"
+  local rules="$BATS_TEST_TMPDIR/default.rules"
+  render_codex_rules >"$rules"
 
   run --separate-stderr codex execpolicy check --rules "$rules" -- git reset --hard HEAD~1
   [ "$status" -eq 0 ]

@@ -120,3 +120,7 @@ status: accepted
 ## 2026-12-25 追記　1Password CLI
 
 認証済みの状態を引き継ぐおそれがあるため、`op` と `op.exe` にも元コマンドを禁止して書換え先を許可する方式を適用する。単独の `--version` と `--help` だけを既存の `gcloud-inspect-hook` 自身へ渡す。Codex の規則は前方一致なので、直接呼ばれた場合も含めて入口で引数全体を4形と照合する。指定した実行ファイルがない場合や実行失敗時には別経路を試さない。[運用上の制限](../../runtime/investigation.md#1password-cli)を参照。
+
+## 2026-12-29 追記　WSL の起動経路
+
+Orca は WSL から `op` を呼ぶ。[Windows アプリの認証](https://www.1password.dev/cli/app-integration)を使うため、WSL だけ Nix の CLI を外し、`~/.local/bin/op` から `op.exe` を実行する。Linux の一時ファイルを `inject` に標準入力で渡すため、シェルスクリプトを使う。エージェントに許可する4形は維持し、パス指定とシェル経由の禁止を補う。[Codex の前方一致規則](https://developers.openai.com/codex/rules/)にはワイルドカードを使えないため、chezmoi で配備時の絶対パスを埋め込む。

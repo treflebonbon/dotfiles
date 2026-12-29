@@ -235,9 +235,15 @@ gh run view RUN_ID --repo OWNER/REPO --log-failed
 
 ## 1Password CLI
 
+通常の Linux と macOS では Nix の `op` を使う。WSL2 では [Windows アプリとの連携](https://www.1password.dev/cli/app-integration)のため、Windows に 1Password CLI を導入してアプリの CLI 連携を有効にする。WSL を開き直し、`command -v op.exe` が Windows 版を指すことを確認してから dotfiles を配備する。
+
+WSL 専用の `~/.local/bin/op` は PATH 上の `op.exe` を実行する。見つからなければ終了コード 127 で停止する。Orca の `inject` で指定する `-i` と `--in-file`（`=` 形式を含む）は、WSL 側でファイルを開いて標準入力に渡す。ほかのパスは変換しない。
+
+古いユーザー環境キャッシュでは Linux 版が優先される。[配備手順](../docs/architecture.md)に従ってキャッシュを更新し、Codex 管理設定を同期する。新しい `bash -ilc 'command -v op'` で `~/.local/bin/op` を確認し、Orca の WSL 側の本体を再起動する。
+
 Claude Code と Codex で使えるのは `op --version`、`op --help`、`op.exe --version`、`op.exe --help` の単独実行だけ。認証や秘密値の取得、サブコマンド付きのヘルプ、環境変数の前置き、パイプや連結は認めない。利用者自身のターミナルにはこの制限はかからない。
 
-PreToolUse が上記4形を `gcloud-inspect-hook` 経由に書き換え、実行直前にも引数を照合する。hook が未信頼・失敗・タイムアウトの場合は、直接の両コマンドと `command`・`env` 直後、`/bin/`・`/usr/bin/` の禁止規則が残る。任意の別名、interpreter、複雑なシェル構文やそれ以外のパスを完全には遮断できない。別経路での迂回は禁止する。配備後は Codex の hook の信頼状態と両ランタイムの書換えを確認する。
+PreToolUse が上記4形を `gcloud-inspect-hook` 経由に書き換え、実行直前にも引数を照合する。hook が未信頼・失敗・タイムアウトの場合も、直接の両コマンドと `command`・`env` 直後、`/bin/`・`/usr/bin/`、ラッパーや Windows 版のパス、`sh`・`bash` 経由の代表的な呼び出しに禁止規則が残る。Claude はパスのパターン、Codex は配備時のホームと PATH から生成した絶対パスを使う。`op.exe` の場所が変わったら Codex の規則を再配備・同期する。任意の別名、interpreter、複雑なシェル構文やそれ以外のパスを完全には遮断できない。別経路での迂回は禁止する。配備後は Codex の hook の信頼状態と両ランタイムの書換えを確認する。
 
 ## 未対応操作と機密情報
 

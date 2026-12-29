@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -eu
+
+if ! cli=$(command -v op.exe); then
+  echo 'Windows に 1Password CLI を導入し、WSL の PATH に op.exe を追加してください。' >&2
+  exit 127
+fi
+if [[ "$cli" -ef "$0" || $(readlink -f "$cli") == */op ]]; then
+  echo 'op.exe が op を指しています。Windows 版の PATH を確認してください。' >&2
+  exit 126
+fi
+
+args=()
+while [[ ${1-} == -* && $1 != -- ]]; do
+  case "$1" in
+  --account | --config | --encoding | --format | --session)
+    (($# >= 2)) || break
+    args+=("$1")
+    shift
+    ;;
+  esac
+  args+=("$1")
+  shift
+done
+if [[ ${1-} == inject ]]; then
+  while (($#)) && [[ $1 != -- ]]; do
+    case "$1" in
+    -i | --in-file)
+      (($# >= 2)) || exit 1
+      file=$2
+      shift
+      ;;
+    -i=* | --in-file=*) file=${1#*=} ;;
+    *)
+      args+=("$1")
+      shift
+      continue
+      ;;
+    esac
+    [[ ! -d "$file" ]] || exit 1
+    exec <"$file"
+    shift
+    break
+  done
+fi
+exec "$cli" "${args[@]}" "$@"

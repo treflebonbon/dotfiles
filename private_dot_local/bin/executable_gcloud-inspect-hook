@@ -191,10 +191,19 @@ class Scan:
                 runs = op_position
                 if op_position:
                     name = word.value.rsplit("/", 1)[-1]
-                    if name in OP_NAMES:
+                    # sh -c / bash -lc のコマンド文字列も一段だけ調べる。
+                    if (
+                        not self.nested
+                        and len(self.words) >= 2
+                        and self.words[-2].runs
+                        and self.words[-2].value.rsplit("/", 1)[-1] in ("sh", "bash")
+                        and self.words[-1].value in ("-c", "-lc")
+                    ):
+                        self.has_op |= Scan(word.value, nested=True).has_op
+                    elif name in OP_NAMES:
                         self.has_op = True
                     op_position = (
-                        name in ("command", "env")
+                        name in ("command", "env", "sh", "bash")
                         or word.value.startswith("-")
                         or ASSIGNMENT.match(word.value)
                         or (word.plain and word.value in COMMAND_KEYWORDS)
