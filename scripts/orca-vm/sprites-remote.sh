@@ -23,6 +23,13 @@ if [[ $mode == create ]]; then
   rm -f -- "$ORCA_BUNDLE" 2>/dev/null || true
   if [[ -n $ORCA_ORIGIN_URL ]]; then
     git -C "$project" remote set-url origin "$ORCA_ORIGIN_URL"
+    if [[ $ORCA_ORIGIN_URL == https://github.com/* ]]; then
+      # Limit interactive Git credentials to this repository and keep them in memory.
+      key="credential.$ORCA_ORIGIN_URL"
+      git -C "$project" config "$key.useHttpPath" true
+      git -C "$project" config "$key.helper" ''
+      git -C "$project" config --add "$key.helper" 'cache --timeout=3600'
+    fi
   else
     git -C "$project" remote remove origin
   fi
@@ -53,7 +60,9 @@ if [[ $mode == create ]]; then
   printf '%s  %s\n' "$sum" "$archive" | sha256sum --check --status
   tar -xzf "$archive" -C "$runtime/server" --strip-components=1
   rm -- "$archive"
-  "$orca" --version >/dev/null
+  mkdir -p "$HOME/.local/bin"
+  ln -s "$orca" "$HOME/.local/bin/orca"
+  orca --version >/dev/null
 
   # Only the APM CLI and the repo's skills: the full devShell (install.sh) overflows the Sprite's storage.
   # ponytail: apm version is pinned here by hand; keep it equal to the nix-devshell APM (apm --version).
