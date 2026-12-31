@@ -147,7 +147,7 @@ config="$HOME/.config/codex/config.toml"
   set -eu
   [[ $config == "$HOME/.config/codex/config.toml" && -f $config && ! -L $config ]]
   chezmoi verify "$HOME"/.local/bin/{sync-codex-managed-config,sync-skills-plugin}
-  chezmoi verify "$HOME"/.config/codex/{AGENTS.md,hooks.json,rules/default.rules,environments/environment.toml}
+  chezmoi verify "$HOME"/.config/codex/{AGENTS.md,hooks.json,orca-hooks.json,rules/default.rules,environments/environment.toml}
   if [[ ! -e /tmp/codex && ! -L /tmp/codex ]]; then
     mkdir -m 700 /tmp/codex
   fi
@@ -230,7 +230,7 @@ config="$HOME/.config/codex/config.toml"
 
 ```bash
 chezmoi verify "$HOME"/{apm.yml,apm.lock.yaml,.config/nix-devshell/{lib/refresh-cache.sh,skills-plugin.json}}
-chezmoi verify "$HOME"/.config/codex/{config.toml,AGENTS.md,hooks.json,environments/environment.toml,rules/default.rules}
+chezmoi verify "$HOME"/.config/codex/{config.toml,AGENTS.md,hooks.json,orca-hooks.json,environments/environment.toml,rules/default.rules}
 chezmoi verify "$HOME"/.local/bin/{sync-codex-managed-config,sync-skills-plugin}
 sync-codex-managed-config --verify-only >/dev/null
 sync-skills-plugin --verify-only >/dev/null

@@ -1116,3 +1116,43 @@ sync_managed() {
   sync_managed
   diff -u <(jq -S . "$BATS_TEST_TMPDIR/registered.json") <(jq -S . "$HOOKS")
 }
+
+@test "全体の chezmoi apply は Claude と Codex の Orca の hook を残して管理 hook を更新する" {
+  prepare_chezmoi_fixture
+  mkdir -p "$CHEZMOI_SOURCE/private_dot_claude" "$CHEZMOI_SOURCE/.chezmoitemplates"
+  cp "$PROJECT_ROOT/private_dot_claude/settings.json.tmpl" "$CHEZMOI_SOURCE/private_dot_claude/"
+  local claude="$TEST_HOME/.claude/settings.json" codex="$TEST_HOME/.codex/hooks.json"
+  local cmd="/bin/sh '$TEST_HOME/.codex/.orca/agent-hooks/codex-hook.sh'"
+  local group
+  group="$(jq -cn --arg cmd "$cmd" '{hooks:[{type:"command",command:$cmd,timeout:10}]}')"
+  # Claude と Codex の許可リストは、合成の hook の hash に差し替える。
+  printf '%s' "$group" | chezmoi execute-template --with-stdin \
+    '{{ dict "Stop" (mustFromJson .chezmoi.stdin | mustToJson | sha256sum) | mustToJson }}' \
+    >"$CHEZMOI_SOURCE/.chezmoitemplates/claude-orca-hooks.json"
+  python3 - "$TEST_HOME" "$group" >"$CHEZMOI_SOURCE/private_dot_config/codex/orca-hooks.json" <<'PY'
+import hashlib, json, sys
+group = json.loads(sys.argv[2].replace(sys.argv[1], "<HOME>"))
+digest = hashlib.sha256(json.dumps(group, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+print(json.dumps({"Stop": digest}))
+PY
+  "${CHEZMOI_APPLY[@]}"
+
+  jq --argjson group "$group" '.hooks.Stop += [$group]' "$claude" >"$claude.next"
+  mv "$claude.next" "$claude"
+  jq --argjson group "$group" '.hooks.Stop = [$group] + .hooks.Stop' "$codex" >"$codex.next"
+  mv "$codex.next" "$codex"
+  sed -i 's/"editorMode": "normal"/"editorMode": "vim"/' "$CHEZMOI_SOURCE/private_dot_claude/settings.json.tmpl"
+  jq '.hooks.Stop[0].hooks[0].timeout = 31' "$CHEZMOI_SOURCE/private_dot_config/codex/hooks.json" >"$BATS_TEST_TMPDIR/managed.json"
+  cp "$BATS_TEST_TMPDIR/managed.json" "$CHEZMOI_SOURCE/private_dot_config/codex/hooks.json"
+
+  # --force は、差分の確認で利用者が上書きを選んだ場合にあたる。
+  "${CHEZMOI_APPLY[@]}" --force
+  jq -e --argjson group "$group" '.editorMode == "vim" and .hooks.Stop[-1] == $group' "$claude"
+  jq -e --argjson group "$group" '.hooks.Stop[0] == $group and .hooks.Stop[1].hooks[0].timeout == 31' "$codex"
+
+  cp "$claude" "$BATS_TEST_TMPDIR/claude.json"
+  cp "$codex" "$BATS_TEST_TMPDIR/codex.json"
+  "${CHEZMOI_APPLY[@]}"
+  cmp "$BATS_TEST_TMPDIR/claude.json" "$claude"
+  cmp "$BATS_TEST_TMPDIR/codex.json" "$codex"
+}
