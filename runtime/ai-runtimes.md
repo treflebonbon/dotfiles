@@ -215,14 +215,15 @@ GPT-6.1 Terra を使う場合は `codex -m gpt-6.1-terra` で起動する。既�
 
 `hooks.json` は置換のとき、Orca が登録したグループのうち[イベント別の許可リスト](../private_dot_config/codex/orca-hooks.json)と一致するものを、元の位置に残す。Codex の信頼記録（`[hooks.state]`）はグループの位置が鍵のため、順序を変えない。照合はコマンド中の HOME を `<HOME>` に置き換えたグループ全体の SHA-256 で行う。一致しないグループのどこかに `orca`（大小無視）が含まれる場合、または `orca` を含む `hooks.json` が読めない場合は非0終了する。元の位置に置けなくなる場合（Orca より前の実機独自グループが置換で消える場合など）も同じ。事前検証で見つかればどのファイルも置換しない。同期の途中で Orca が登録し直した場合は `hooks.json` を置換せず停止し、先に反映した分は残る。Orca と無関係な実機だけの hook は置換で消える。以前の「置換で Orca の hook も消える」という観測（2026-10-23・2026-12-07）は、この照合の追加で陳腐化したため記載を外した。
 
-Orca の更新で停止したら、`~/.codex/hooks.json` の該当イベントのグループ全体を確認し、Orca の変更と確認できたイベントだけ許可リストを更新し、`~/.config/codex/orca-hooks.json` へ配備してから同期を再実行する。値は次で得る（出力は hash だけ）。実機のコマンドはリポジトリに保存しない。
+Orca の更新で停止したら、エラーに表示された `hooks.json` の該当イベントのグループ全体を確認し、Orca の変更と確認できたイベントだけ許可リストを更新し、`~/.config/codex/orca-hooks.json` へ配備してから同期を再実行する。値は、確認した Orca のグループの添字（0 始まり）を指定して次で得る（出力は hash だけ）。実機のコマンドはリポジトリに保存しない。
 
 ```bash
-jq '.hooks.<Event>[0]' "$HOME/.codex/hooks.json" | python3 -I -c '
+jq '.hooks.<Event>[<index>]' '<エラーに表示された hooks.json>' | python3 -I -c '
 import hashlib, json, os, sys
 group = json.load(sys.stdin)
 for hook in group["hooks"]:
-    hook["command"] = hook["command"].replace(os.environ["HOME"], "<HOME>")
+    if isinstance(hook.get("command"), str):
+        hook["command"] = hook["command"].replace(os.environ["HOME"], "<HOME>")
 print(hashlib.sha256(json.dumps(group, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest())'
 ```
 
