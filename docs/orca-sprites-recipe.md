@@ -19,6 +19,8 @@ Orca の選択画面は primary checkout の `orca.yaml` を読む。Sprite 内�
 
 ホストの Git や Codex の認証情報は転送しない。Sprite の接続用 URL は `--url-auth public` で公開される。ペアリング情報を画面やログ、ファイルに残さない。
 
+次の PAT の手順は、origin が `https://github.com/` で始まる場合だけ使える。Sprite を作る前に、WSL で `git remote get-url origin` を確かめる。SSH の URL は Sprite 内にもそのまま設定され、新しい Sprite には SSH 鍵がないので PAT の入力に進めない。その場合は作成前に `git remote set-url origin https://github.com/<owner>/<repo>.git` で切り替える（この設定は同じリポジトリの全 worktree で共有される）。SSH の URL で作成済みの Sprite は、切り替えた後に作り直す。Sprite 内で URL を変えるだけでは、認証キャッシュが設定されない。
+
 1. GitHub で [fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) を作成する。対象はこのリポジトリだけ、権限は Contents の読み書き、有効期限は作業に必要な最短の期間にする。
 2. Sprite 内の作業用ブランチで次を実行する。Git のパスワード欄にだけトークンを入力する。実際にブランチは作成されない。
 

@@ -41,6 +41,8 @@ setup() {
 }
 
 init_sprite_repo() {
+  # recipe は WSL 専用で、flock と /proc を使い Linux の uname -m を前提にする。
+  [[ $(uname -s) == Linux ]] || skip 'Sprites recipe のスクリプトは Linux 専用'
   base="$BATS_TEST_TMPDIR/base"
   git init -q "$base"
   git -C "$base" -c user.name=test -c user.email=test@example.org commit -qm init --allow-empty
