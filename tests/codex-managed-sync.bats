@@ -1077,7 +1077,9 @@ sync_managed() {
     '.hooks.Stop[0].hooks[0].command += "; echo updated"' \
     '.hooks.Stop[0].hooks += [{"type":"command","command":"echo extra"}]' \
     '.hooks.Stop[0].matcher = "*"' \
-    '.hooks.NewEvent = [.hooks.Stop[0]]'; do
+    '.hooks.NewEvent = [.hooks.Stop[0]]' \
+    '.hooks.Stop[0].hooks = [{"type":"http","url":"http://127.0.0.1/orca"}]' \
+    '.hooks.Stop = [{hooks:[{type:"command",command:"local-1"}]},{hooks:[{type:"command",command:"local-2"}]},.hooks.Stop[0]]'; do
     jq "$change" "$BATS_TEST_TMPDIR/known.json" >"$HOOKS"
     cp "$HOOKS" "$BATS_TEST_TMPDIR/changed.json"
     cp "$TEST_HOME/.codex/rules/default.rules" "$BATS_TEST_TMPDIR/rules"
@@ -1114,4 +1116,3 @@ sync_managed() {
   sync_managed
   diff -u <(jq -S . "$BATS_TEST_TMPDIR/registered.json") <(jq -S . "$HOOKS")
 }
-

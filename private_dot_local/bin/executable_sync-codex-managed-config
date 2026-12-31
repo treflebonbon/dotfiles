@@ -630,10 +630,7 @@ if live_path.is_file():
             for index, group in enumerate(groups):
                 if digest(json.loads(json.dumps(group))) == known.get(event):
                     preserved.append((event, index, group))
-                elif group not in managed and any(
-                    "orca" in str(hook.get("command", "")).lower()
-                    for hook in group.get("hooks", [])
-                ):
+                elif group not in managed and "orca" in json.dumps(group).lower():
                     raise SystemExit(
                         f"ERROR: unrecognized Orca hook, not overwriting {live_path} "
                         f"(event: {event}); see runtime/ai-runtimes.md"
@@ -641,10 +638,19 @@ if live_path.is_file():
     except (ValueError, AttributeError, TypeError) as error:
         # 読めない内容は今までどおり置き換える。Orca の登録を含みそうな場合だけ止める。
         if b"orca" in live_bytes.lower():
-            raise SystemExit(f"ERROR: unreadable Orca hooks, not overwriting {live_path}: {error}")
+            raise SystemExit(
+                f"ERROR: unreadable hooks JSON (live, source or allowlist), "
+                f"not overwriting {live_path}: {error}"
+            )
         sys.exit(0)
     for event, index, group in preserved:
-        target.setdefault("hooks", {}).setdefault(event, []).insert(index, group)
+        groups = target.setdefault("hooks", {}).setdefault(event, [])
+        if index > len(groups):
+            raise SystemExit(
+                f"ERROR: Orca hook position would change, not overwriting {live_path} "
+                f"(event: {event}); see runtime/ai-runtimes.md"
+            )
+        groups.insert(index, group)
     if preserved:
         staged.write_bytes(
             live_bytes

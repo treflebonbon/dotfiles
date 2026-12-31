@@ -143,7 +143,9 @@ deploy_fixture() {
     '.hooks.Stop[-1].hooks[0].command += "; echo updated"' \
     '.hooks.Stop[-1].hooks += [{"type":"command","command":"echo extra"}]' \
     '.hooks.Stop += [{"hooks":[{"type":"command","command":"echo other"}]}]' \
-    '.hooks.NewEvent = [.hooks.Stop[-1]]'; do
+    '.hooks.NewEvent = [.hooks.Stop[-1]]' \
+    '.hooks.Stop[-1].hooks = [{"type":"command","command":"/bin/sh","args":["/x/.orca/hook.sh"]}]' \
+    '.hooks.Stop[-1].hooks = [{"type":"http","url":"http://127.0.0.1/orca"}]'; do
     jq "$change" "$known" >"$settings"
     cp "$settings" "$BATS_TEST_TMPDIR/changed.json"
     run "${CM[@]}" apply --force "$settings"
@@ -155,4 +157,3 @@ deploy_fixture() {
     [ "$status" -eq 1 ]
   done
 }
-

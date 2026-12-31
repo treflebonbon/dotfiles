@@ -339,12 +339,9 @@
         {{- range get $target.hooks $event | default list -}}
           {{- if deepEqual . $group -}}{{- $kept = true -}}{{- end -}}
         {{- end -}}
-        {{- if not $kept -}}
-          {{- range $hook := get $group "hooks" | default list -}}
-            {{- if contains "orca" (get $hook "command" | default "" | lower) -}}
-              {{- fail (printf "照合に合わない Orca の hook があるため、上書きせず停止します (event: %s)。docs/architecture.md の「MM .claude/settings.json」を確認してください" $event) -}}
-            {{- end -}}
-          {{- end -}}
+        {{- /* http 型の url や args もあるため、command に限らずグループ全体で判定する。 */ -}}
+        {{- if and (not $kept) (contains "orca" (mustToJson $group | lower)) -}}
+          {{- fail (printf "照合に合わない Orca の hook があるため、上書きせず停止します (event: %s)。docs/architecture.md の「MM .claude/settings.json」を確認してください" $event) -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}
