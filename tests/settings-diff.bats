@@ -134,3 +134,25 @@ deploy_fixture() {
   [ "$status" -ne 0 ]
   [[ "$output" == *"通常ファイル"* ]]
 }
+
+@test "照合に合わない Orca の hook がある間は配備を止め、実機の設定を変えない" {
+  deploy_fixture
+  local known="$BATS_TEST_TMPDIR/known.json" change
+  jq --arg cmd "$ORCA" '.hooks.Stop += [{"hooks":[{"type":"command","command":$cmd,"timeout":5,"async":true}]}]' "$LIVE" >"$known"
+  for change in \
+    '.hooks.Stop[-1].hooks[0].command += "; echo updated"' \
+    '.hooks.Stop[-1].hooks += [{"type":"command","command":"echo extra"}]' \
+    '.hooks.Stop += [{"hooks":[{"type":"command","command":"echo other"}]}]' \
+    '.hooks.NewEvent = [.hooks.Stop[-1]]'; do
+    jq "$change" "$known" >"$settings"
+    cp "$settings" "$BATS_TEST_TMPDIR/changed.json"
+    run "${CM[@]}" apply --force "$settings"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"Orca の hook"* ]]
+    cmp "$BATS_TEST_TMPDIR/changed.json" "$settings"
+    # 何が違うかは、比較の script で引き続き見られる。
+    run "$src/scripts/settings-diff.sh" "$settings"
+    [ "$status" -eq 1 ]
+  done
+}
+

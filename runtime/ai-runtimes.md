@@ -211,7 +211,20 @@ GPT-6.1 Terra を使う場合は `codex -m gpt-6.1-terra` で起動する。既�
 
 同期先は絶対パスへ正規化し、末尾の `/` や symlink で同じ HOME を指す指定を重複排除する。同じ管理ソースからの同期は `.managed-sync.lock` で直列化する。このロックを共有しない外部アプリケーションとの同時保存は防げないため、外部の設定保存を完了してから同期を実行する。config.toml は適用時にも再読込みしてマージし、そのマージ前後で変更を検出した場合は上書きせず非0終了する。ただし最後の内容比較と `os.replace` の間に外部保存が入る狭い競合窓は残る。競合を検出した場合は、外部保存を終えてから同期を再実行する。
 
-`sync-codex-managed-config` は引数なしで5種類をまとめて同期する。初回配備でも AI CLI を解決できるよう、同期前に既存のユーザー環境キャッシュを読み込む。配備先は `~/.codex` と明示された `CODEX_HOME`。WSL の CLI と Desktop は標準の `~/.codex` を使用し、旧 `~/.codex-app` は明示指定した場合に同期する。config.toml は managed 値を優先してマージし、project trust やローカル state を保持する。他4種類は管理ファイルで置換する。置換で `~/.codex/hooks.json` に Orca が登録した hook も消える（confirmed、2026-10-23）。Orca の再起動後に Orca の hook が戻ることを観測した（confirmed、2026-12-07: 同期後に `grep -c -i orca ~/.codex/hooks.json` が 0 だったものが、再起動後に 9 になった。9 件は 9 イベントそれぞれの `~/.codex/.orca/agent-hooks/codex-hook.sh` を呼ぶ command entry）。同期前の登録内容との一致は未比較（unconfirmed）。
+`sync-codex-managed-config` は引数なしで5種類をまとめて同期する。初回配備でも AI CLI を解決できるよう、同期前に既存のユーザー環境キャッシュを読み込む。配備先は `~/.codex` と明示された `CODEX_HOME`。WSL の CLI と Desktop は標準の `~/.codex` を使用し、旧 `~/.codex-app` は明示指定した場合に同期する。config.toml は managed 値を優先してマージし、project trust やローカル state を保持する。他4種類は管理ファイルで置換する。`rules/default.rules` に利用者が追加した allow は置換で消える。
+
+`hooks.json` は置換のとき、Orca が登録したグループのうち[イベント別の許可リスト](../private_dot_config/codex/orca-hooks.json)と一致するものを、元の位置に残す。Codex の信頼記録（`[hooks.state]`）はグループの位置が鍵のため、順序を変えない。照合はコマンド中の HOME を `<HOME>` に置き換えたグループ全体の SHA-256 で行う。一致しない hook のコマンドに `orca`（大小無視）が含まれる場合、または `orca` を含む `hooks.json` が読めない場合は、どのファイルも置換せず非0終了する。Orca と無関係な実機だけの hook は置換で消える。
+
+Orca の更新で停止したら、`~/.codex/hooks.json` の該当イベントのグループ全体を確認し、Orca の変更と確認できたイベントだけ許可リストを更新する。値は次で得る（出力は hash だけ）。実機のコマンドはリポジトリに保存しない。
+
+```bash
+jq '.hooks.<Event>[0]' "$HOME/.codex/hooks.json" | python3 -I -c '
+import hashlib, json, os, sys
+group = json.load(sys.stdin)
+for hook in group["hooks"]:
+    hook["command"] = hook["command"].replace(os.environ["HOME"], "<HOME>")
+print(hashlib.sha256(json.dumps(group, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest())'
+```
 
 管理ソースまたは同期処理が変わったときに chezmoi の `run_onchange_after_codex-managed-sync.sh.tmpl` が実行する。配備先の手編集や `CODEX_HOME` の変更だけでは再実行されないため、修復・新しい配備先への同期は `sync-codex-managed-config` を明示実行する。公開 Agent Skills の旧配備撤去では live source の after hook を明示実行する。この hook 自身が mutating 同期成功後に `sync-codex-managed-config --verify-only` → `sync-skills-plugin --verify-only` → `legacy_skills retire-known-skills` の順に処理する。path 指定 apply は hook を起動しないため、対象 path の apply 後に hook を render / execute する（手順は [Architecture](../docs/architecture.md#公開-agent-skills-plugin)）。単独の `sync-codex-managed-config` では旧配備を撤去しない。
 

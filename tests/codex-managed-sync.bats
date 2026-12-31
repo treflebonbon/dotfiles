@@ -79,6 +79,9 @@ for home in homes:
     reference.parent.mkdir(parents=True, exist_ok=True)
     skill.write_text("fixture cache\n")
     reference.write_text("fixture reference\n")
+if os.environ.get("PLUGIN_SYNC_REPLACE_HOOKS"):
+    for home in homes:
+        (home / "hooks.json").write_bytes(Path(os.environ["PLUGIN_SYNC_REPLACE_HOOKS"]).read_bytes())
 if os.environ.get("PLUGIN_SYNC_APPEND_CONFIG") == "1":
     for home in homes:
         with (home / "config.toml").open("a") as config:
@@ -1026,3 +1029,89 @@ PY
   "${CHEZMOI_APPLY[@]}"
   [ "$(wc -l <"$SYNC_LOG_PATH")" -eq 6 ]
 }
+
+# 実機の Orca のコマンドは保存しない。同じ形の合成の hook と、その hash を使う。
+orca_fixture() {
+  HOOKS="$TEST_HOME/.codex/hooks.json"
+  ORCA_CMD="if [ -f '$TEST_HOME/.codex/.orca/agent-hooks/codex-hook.sh' ]; then /bin/sh '$TEST_HOME/.codex/.orca/agent-hooks/codex-hook.sh'; fi"
+  MANAGED='{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"managed-v1"}]}],"Stop":[{"hooks":[{"type":"command","command":"managed-v1"}]}]}}'
+  printf '%s\n' "$MANAGED" >"$TEST_HOME/.config/codex/hooks.json"
+  python3 - "$TEST_HOME" "$ORCA_CMD" >"$TEST_HOME/.config/codex/orca-hooks.json" <<'PY'
+import hashlib, json, sys
+group = {"hooks": [{"type": "command", "command": sys.argv[2].replace(sys.argv[1], "<HOME>"), "timeout": 10}]}
+digest = hashlib.sha256(json.dumps(group, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+print(json.dumps({"SessionStart": digest, "Stop": digest}))
+PY
+  env -u CODEX_HOME HOME="$TEST_HOME" bash "$SYNC_COMMAND"
+  # Orca は管理側のグループより前に登録する。信頼の記録はこの位置が鍵になる。
+  jq --arg cmd "$ORCA_CMD" '.hooks |= map_values([{hooks:[{type:"command",command:$cmd,timeout:10}]}] + .)' \
+    "$HOOKS" >"$HOOKS.next"
+  mv "$HOOKS.next" "$HOOKS"
+}
+
+sync_managed() {
+  env -u CODEX_HOME HOME="$TEST_HOME" bash "$SYNC_COMMAND"
+}
+
+@test "Codex の同期は Orca の hook を同じ位置に残して管理 hook を更新し、再実行で変えない" {
+  orca_fixture
+  cp "$HOOKS" "$BATS_TEST_TMPDIR/before.json"
+  sync_managed
+  cmp "$BATS_TEST_TMPDIR/before.json" "$HOOKS"
+
+  sed -i 's/managed-v1/managed-v2/g' "$TEST_HOME/.config/codex/hooks.json"
+  sync_managed
+  diff -u <(jq -S '(.. | .command? | select(. == "managed-v1")) = "managed-v2"' "$BATS_TEST_TMPDIR/before.json") <(jq -S . "$HOOKS")
+  cp "$HOOKS" "$BATS_TEST_TMPDIR/after.json"
+  sync_managed
+  cmp "$BATS_TEST_TMPDIR/after.json" "$HOOKS"
+  [ "$(stat -c %a "$HOOKS")" = 600 ]
+}
+
+@test "Codex の同期は照合に合わない Orca の hook があれば何も置き換えずに止まる" {
+  orca_fixture
+  cp "$HOOKS" "$BATS_TEST_TMPDIR/known.json"
+  sed -i 's/managed-v1/managed-v2/g' "$TEST_HOME/.config/codex/hooks.json"
+  local change
+  for change in \
+    '.hooks.Stop[0].hooks[0].command += "; echo updated"' \
+    '.hooks.Stop[0].hooks += [{"type":"command","command":"echo extra"}]' \
+    '.hooks.Stop[0].matcher = "*"' \
+    '.hooks.NewEvent = [.hooks.Stop[0]]'; do
+    jq "$change" "$BATS_TEST_TMPDIR/known.json" >"$HOOKS"
+    cp "$HOOKS" "$BATS_TEST_TMPDIR/changed.json"
+    cp "$TEST_HOME/.codex/rules/default.rules" "$BATS_TEST_TMPDIR/rules"
+    printf '# managed rules v2\n' >"$TEST_HOME/.config/codex/rules/default.rules"
+    run sync_managed
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"Orca"* ]]
+    cmp "$BATS_TEST_TMPDIR/changed.json" "$HOOKS"
+    cmp "$BATS_TEST_TMPDIR/rules" "$TEST_HOME/.codex/rules/default.rules"
+  done
+}
+
+@test "Codex の同期は Orca と無関係な未知の hook を管理版で置き換える" {
+  orca_fixture
+  jq '.hooks = {Stop:[{hooks:[{type:"command",command:"local-only"}]}]}' "$HOOKS" >"$HOOKS.next"
+  mv "$HOOKS.next" "$HOOKS"
+  sync_managed
+  cmp "$TEST_HOME/.config/codex/hooks.json" "$HOOKS"
+}
+
+@test "Codex の同期は Orca の登録を含む不正な hooks.json を上書きしない" {
+  orca_fixture
+  printf '{bad orca' >"$HOOKS"
+  run sync_managed
+  [ "$status" -ne 0 ]
+  [ "$(cat "$HOOKS")" = '{bad orca' ]
+}
+
+@test "Codex の同期の途中で Orca が登録した hook も残す" {
+  orca_fixture
+  cp "$HOOKS" "$BATS_TEST_TMPDIR/registered.json"
+  cp "$TEST_HOME/.config/codex/hooks.json" "$HOOKS"
+  export PLUGIN_SYNC_REPLACE_HOOKS="$BATS_TEST_TMPDIR/registered.json"
+  sync_managed
+  diff -u <(jq -S . "$BATS_TEST_TMPDIR/registered.json") <(jq -S . "$HOOKS")
+}
+

@@ -70,7 +70,16 @@ chezmoi status
 
 [Claude 設定テンプレート](../private_dot_claude/settings.json.tmpl) は、イベントごとに管理設定の末尾へ実機の Orca ステータス hook を引き継ぐ。実機の各イベントの末尾1グループを `mustToJson` で正規化し、SHA-256 が[イベント別の許可リスト](../.chezmoitemplates/claude-orca-hooks.json)と一致した場合だけ保持する。JSON の内容が一致すれば元のバイト列を返すため、Orca の登録・解除やキー順・整形の変化だけでは差分が出ない。
 
-差分が出たら通常ファイルであることを確認し、`chezmoi verify` で権限を含む配備状態を調べる。`settings-diff.sh` は比較対象を同じテンプレートへ標準入力で渡し、JSON の内容だけを比較する。Orca の更新で差分が出たら配備を保留する。登録元とグループ全体（コマンド、matcher、timeout など）を確認し、Orca の変更と確認できたイベントだけ許可リストを更新する。実機のコマンドはリポジトリに保存しない。
+照合に合わず引き継げない hook のうち、コマンドに `orca`（大小無視）を含むものが1つでもあると、テンプレートは失敗し、`apply`・`diff`・`status`・`verify` は何も上書きせず止まる。Orca の更新、末尾以外への移動、別コマンドとの混在が該当する。`orca` の文字列は停止の判定にだけ使い、保持の条件にはしない。全体の `chezmoi apply` はこの対象で中断するため、先に処理された対象は反映済みになり得る。`scripts/settings-diff.sh` は停止せず差分を表示する。Orca と無関係な実機だけの hook は、従来どおり差分として表示し、上書きには確認が要る。
+
+差分が出たら通常ファイルであることを確認し、`chezmoi verify` で権限を含む配備状態を調べる。`settings-diff.sh` は比較対象を同じテンプレートへ標準入力で渡し、JSON の内容だけを比較する。Orca の更新で停止したら配備を保留する。`scripts/settings-diff.sh` で登録元とグループ全体（コマンド、matcher、timeout など）を確認し、Orca の変更と確認できたイベントだけ許可リストを更新する。実機のコマンドはリポジトリに保存しない。許可リストの値は、そのグループを次に標準入力で渡して得る（出力は hash だけ）。
+
+```bash
+jq '.hooks.<Event>[-1]' "$HOME/.claude/settings.json" |
+  chezmoi execute-template --with-stdin '{{ mustFromJson .chezmoi.stdin | mustToJson | sha256sum }}'
+```
+
+Codex の `hooks.json` は `sync-codex-managed-config` が[別の許可リスト](../private_dot_config/codex/orca-hooks.json)で照合する（[Codex 管理設定の同期](../runtime/ai-runtimes.md#codex-管理設定の同期)）。
 
 ```bash
 settings="$HOME/.claude/settings.json"
@@ -130,7 +139,7 @@ config="$HOME/.config/codex/config.toml"
 #### 対象限定の再配備と同期
 
 1. 外部アプリの設定保存を終える。同期先は `~/.codex` と明示した `CODEX_HOME`（同じ実体なら1か所）。[Codex 管理設定の同期](../runtime/ai-runtimes.md#codex-管理設定の同期)に従い、各同期先で `/hooks` または `hooks/list` の登録元・イベント・有効状態・信頼状態と、`config.toml` の `[hooks.state]` を手元に控える。同期前後で同じ作業ディレクトリを使う。
-2. 同期は `config.toml` をマージし、`hooks.json`・`AGENTS.md`・`rules/default.rules`・`environments/environment.toml` を置換する。各同期先でこの4ファイルを `~/.config/codex/` と比較し、Orca の追加登録以外に差分があれば止める。
+2. 同期は `config.toml` をマージし、`hooks.json`・`AGENTS.md`・`rules/default.rules`・`environments/environment.toml` を置換する（`hooks.json` は照合できた Orca の登録を残す）。各同期先でこの4ファイルを `~/.config/codex/` と比較し、Orca の追加登録以外に差分があれば止める。
 3. 直前に差分を再確認し、各同期先の `hooks.json` を権限 `0600` で退避してから配備する。`/tmp/codex` がなければ作成し、本人所有の権限 `0700` のディレクトリ以外（symlink を含む）なら停止する。パス指定の apply では同期用 script が動かないため、同期は明示的に実行する。
 
 ```bash
