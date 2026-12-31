@@ -20,6 +20,7 @@ fi
 
 managed_root="$HOME/.config/codex"
 managed_config="$managed_root/config.toml"
+orca_hooks_allowlist="$managed_root/orca-hooks.json"
 managed_files=(config.toml hooks.json rules/default.rules environments/environment.toml AGENTS.md)
 codex_homes=()
 staged_files=()
@@ -594,6 +595,71 @@ if sys.argv[5] == "apply":
 PY
 }
 
+# hooks.json は管理版で置き換えるが、許可リストに一致する Orca のグループは元の位置に残す。
+# Codex の信頼記録はグループの位置が鍵のため、順序を変えない。照合に合わない Orca の hook が
+# あれば、"orca" の文字列は停止の判定にだけ使い、何も残さず失敗する。
+merge_hooks() {
+  cp "$managed_root/hooks.json" "$2"
+  python3 -I - "$managed_root/hooks.json" "$1" "$2" "$orca_hooks_allowlist" "$HOME" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+source, live_path, staged = map(Path, sys.argv[1:4])
+allowlist, home = Path(sys.argv[4]), sys.argv[5]
+
+
+def digest(group):
+    for hook in group.get("hooks", []):
+        if isinstance(hook.get("command"), str):
+            hook["command"] = hook["command"].replace(home, "<HOME>")
+    text = json.dumps(group, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+if live_path.is_file():
+    live_bytes = live_path.read_bytes()
+    try:
+        live = json.loads(live_bytes)
+        target = json.loads(source.read_bytes())
+        known = json.loads(allowlist.read_bytes()) if allowlist.is_file() else {}
+        preserved = []
+        for event, groups in live.get("hooks", {}).items():
+            managed = target.get("hooks", {}).get(event, [])
+            for index, group in enumerate(groups):
+                if digest(json.loads(json.dumps(group))) == known.get(event):
+                    preserved.append((event, index, group))
+                elif group not in managed and "orca" in json.dumps(group).lower():
+                    raise SystemExit(
+                        f"ERROR: unrecognized Orca hook, not overwriting {live_path} "
+                        f"(event: {event}); see runtime/ai-runtimes.md"
+                    )
+    except (ValueError, AttributeError, TypeError) as error:
+        # 読めない内容は今までどおり置き換える。Orca の登録を含みそうな場合だけ止める。
+        if b"orca" in live_bytes.lower():
+            raise SystemExit(
+                f"ERROR: unreadable hooks JSON (live, source or allowlist), "
+                f"not overwriting {live_path}: {error}"
+            )
+        sys.exit(0)
+    for event, index, group in preserved:
+        groups = target.setdefault("hooks", {}).setdefault(event, [])
+        if index > len(groups):
+            raise SystemExit(
+                f"ERROR: Orca hook position would change, not overwriting {live_path} "
+                f"(event: {event}); see runtime/ai-runtimes.md"
+            )
+        groups.insert(index, group)
+    if preserved:
+        staged.write_bytes(
+            live_bytes
+            if target == live
+            else (json.dumps(target, indent=2, ensure_ascii=False) + "\n").encode()
+        )
+PY
+}
+
 prepare_file() {
   local source="$1"
   target="$2"
@@ -608,6 +674,8 @@ prepare_file() {
   targets+=("$target")
   if [ "$source" = "$managed_config" ]; then
     merge_config "$target" "$staged"
+  elif [ "$source" = "$managed_root/hooks.json" ]; then
+    merge_hooks "$target" "$staged"
   else
     cp "$source" "$staged"
   fi
@@ -803,6 +871,10 @@ for index in "${!targets[@]}"; do
   if [ "${target##*/}" = config.toml ]; then
     merge_config "$target" "${staged_files[$index]}" "$verified_plugin_state" apply
   else
+    # plugin 同期の間に Orca が登録し直すことがあるため、置換の直前に読み直す。
+    if [ "${target##*/}" = hooks.json ]; then
+      merge_hooks "$target" "${staged_files[$index]}"
+    fi
     mv -- "${staged_files[$index]}" "$target"
   fi
 done

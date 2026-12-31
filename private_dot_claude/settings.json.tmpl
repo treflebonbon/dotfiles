@@ -330,6 +330,22 @@
       {{- end -}}
     {{- end -}}
   {{- end -}}
+  {{- /* 照合に合わない Orca の hook は、残せないので黙って消さずに配備を止める。
+         "orca" の文字列は止める判定にだけ使う。stdin の比較（settings-diff.sh）は差分を表示する。 */ -}}
+  {{- if not (hasKey .chezmoi "stdin") -}}
+    {{- range $event, $groups := get $live "hooks" | default dict -}}
+      {{- range $group := $groups -}}
+        {{- $kept := false -}}
+        {{- range get $target.hooks $event | default list -}}
+          {{- if deepEqual . $group -}}{{- $kept = true -}}{{- end -}}
+        {{- end -}}
+        {{- /* http 型の url や args もあるため、command に限らずグループ全体で判定する。 */ -}}
+        {{- if and (not $kept) (contains "orca" (mustToJson $group | lower)) -}}
+          {{- fail (printf "照合に合わない Orca の hook があるため、上書きせず停止します (event: %s)。docs/architecture.md の「MM .claude/settings.json」を確認してください" $event) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
   {{- /* JSON が一致するときは Orca が書いたキー順・空白・末尾改行も保つ。 */ -}}
   {{- if deepEqual $live $target -}}{{ $raw }}{{- else -}}{{ $target | mustToPrettyJson }}{{ "\n" }}{{- end -}}
 {{- end -}}

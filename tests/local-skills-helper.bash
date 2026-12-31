@@ -24,6 +24,7 @@ setup_local_skills_fixture() {
   cp "$PROJECT_ROOT/private_dot_config/codex/config.toml.tmpl" \
     "$PROJECT_ROOT/private_dot_config/codex/AGENTS.md" \
     "$PROJECT_ROOT/private_dot_config/codex/hooks.json" \
+    "$PROJECT_ROOT/private_dot_config/codex/orca-hooks.json" \
     "$SKILL_SOURCE/private_dot_config/codex/"
   mkdir -p "$SKILL_SOURCE/private_dot_config/codex/environments" \
     "$SKILL_SOURCE/private_dot_config/codex/rules"
