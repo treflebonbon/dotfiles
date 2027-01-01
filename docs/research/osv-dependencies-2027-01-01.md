@@ -47,4 +47,5 @@ bundle の書換えは独自パッチの保守になるため、今回の対象�
 - rop-analysis: 小さい fixture の `extract-ts.mjs` 出力は更新前後で一致。unittest は更新前後とも24件中23件成功、1件は削除済み renderer の参照で失敗（この変更の対象外）。
 - `tests/registry-locks.bats`: 10件成功。`check-registry-locks.js` も成功。
 - `code-review`: Standards / Spec とも依存の変更への指摘なし。この記録の不足と誤りを直した。
-- 未検証: CLI の `--version` / `--help`、`tests/cloudflare-cli.bats`、`lefthook run test`。権限チェックが `cf` の起動を拒否したため、オーナーの確認待ち。
+- 未検証: CLI の `--help`（権限チェックが直接起動を拒否し、オーナーの許可範囲にも含まれない）。
+- `tests/cloudflare-cli.bats`（`cf --version` と `cf schema`）と `lefthook run test` はオーナーの許可を得て公開前に実行する。結果は PR 本文に記載する。
