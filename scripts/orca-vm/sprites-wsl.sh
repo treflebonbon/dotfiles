@@ -119,6 +119,9 @@ write_state() {
 }
 
 if [[ $mode == create ]]; then
+  if [[ ! -e $config && ! -L $config ]]; then
+    config="$(git rev-parse --path-format=absolute --git-common-dir)/orca-sprites.json"
+  fi
   [[ -f $config ]] || fail 'Sprite organization is unset; write {"org": "<Fly.io organization>"} to the Git directory orca-sprites.json'
   [[ ! -e $state ]] || fail 'this Orca instance already has an active or unconfirmed Sprite'
   org=$(jq -er '.org | strings | select(test("^[a-zA-Z0-9][a-zA-Z0-9_-]*$"))' "$config")
