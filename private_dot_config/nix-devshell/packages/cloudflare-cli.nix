@@ -11,7 +11,7 @@ buildNpmPackage {
   version = "1.1.0";
 
   src = ./cloudflare-cli;
-  npmDepsHash = "sha256-7QnYTX00ONmnJeD3HENj4qDzTbx34AijSyaN7yAvzeE=";
+  npmDepsHash = "sha256-sE0fD4PP7e14lk+FCdU9HxSfjMvQ4yRIBo4Ipd1M850=";
   npmFlags = [ "--ignore-scripts" ];
   dontNpmBuild = true;
   nativeBuildInputs = [ makeWrapper ];
