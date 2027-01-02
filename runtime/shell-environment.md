@@ -48,7 +48,7 @@ nix develop .#default
 exit
 ```
 
-dotfiles の WSL2 開発では `nix develop .#wsl` を使う。Nix 自体は `.wsl-browser-free` や `DEVSHELL_ENV_OUTPUT` を解釈しないので、人間は output を明示する。`with-env` と Claude hook は現在の root・marker・WSL を共通規則で選択し、`DEVSHELL_ENV_OUTPUT=default` などの明示値を優先する。6言語テンプレートは browser を含まない `default` を使う。flake や import した設定を編集したら、人間は `exit` して入り直し、Claude は `devshell-env reload` を実行する。
+dotfiles の WSL2 開発では `nix develop .#wsl` を使う。Nix 自体は `.wsl-browser-free` や `DEVSHELL_ENV_OUTPUT` を解釈しないので、人間は output を明示する。`with-env` と Claude hook は現在の root・marker・WSL を共通規則で選択し、`DEVSHELL_ENV_OUTPUT=default` などの明示値を優先する。7言語テンプレートは browser を含まない `default` を使う。flake や import した設定を編集したら、人間は `exit` して入り直し、Claude は `devshell-env reload` を実行する。
 
 新経路は `.envrc` を読み込まず、dotenv も開発シェル全体へ自動 export しない。既存の direnv 環境から起動した場合は継承値が残るため、移行確認は新しいシェルから行う。既に走っているシェルの hook や継承した秘密を新しい設定が識別・除去する保証はない。
 
@@ -101,7 +101,7 @@ in
 }
 ```
 
-たとえば `dev` が接続先を必須にするなら、そのコマンド内で `: "${DATABASE_URL:?DATABASE_URL is required}"` のように確認する。上記は組込み例で、dotfiles 自体に `dev` app や接続先を追加するものではない。Go・Rust・Elixir・Perl・Gleam・Bun のテンプレートにも共通の `with-env` app と devShell 内の同名コマンドを含めている。生成先で `nix flake lock` を実行して lock を Git に追加し、`nix develop .#default` / `nix run .#with-env -- command` を使う。言語別の dev / test 組込み例・信頼登録・明示再読込み・dotenv 移行は、生成物の `DEVELOPMENT.md` を参照する。テンプレートは browser を含まない `default` のみを持ち、WSL でも `.wsl-browser-free` なしで利用できる。別 output や marker を追加する場合は対応する devShell も定義する。
+たとえば `dev` が接続先を必須にするなら、そのコマンド内で `: "${DATABASE_URL:?DATABASE_URL is required}"` のように確認する。上記は組込み例で、dotfiles 自体に `dev` app や接続先を追加するものではない。Go・Rust・Elixir・Perl・Gleam・Bun・Blood のテンプレートにも共通の `with-env` app と devShell 内の同名コマンドを含めている。生成先で `nix flake lock` を実行して lock を Git に追加し、`nix develop .#default` / `nix run .#with-env -- command` を使う。言語別の dev / test 組込み例・信頼登録・明示再読込み・dotenv 移行は、生成物の `DEVELOPMENT.md` を参照する。テンプレートは browser を含まない `default` のみを持ち、WSL でも `.wsl-browser-free` なしで利用できる。別 output や marker を追加する場合は対応する devShell も定義する。
 
 人間の実値検証は `nix run .#dev` / `nix run .#test` を正式入口にする。Claude への dotenv 注入と permission 変更は対象外。実行環境と証拠は [Issue #257 の検証記録](../docs/research/with-env-257.md) を参照。
 
@@ -123,7 +123,7 @@ Claude 本体と起動済み MCP の環境更新、Claude の dotenv 注入・OS
 
 ## 既存 repo の移行
 
-1. `.envrc` にだけ置かれた通常変数・ツール・非秘密の初期化を `flake.nix` の devShell（またはそこから import するファイル）へ移す。dotenv や秘密取得は shellHook に置かない。既存 `.envrc` は明示利用のために残せる。dotfiles と6テンプレートの既存 `.envrc` は flake と dotenv を呼ぶだけで、通常設定の追加移植は不要。
+1. `.envrc` にだけ置かれた通常変数・ツール・非秘密の初期化を `flake.nix` の devShell（またはそこから import するファイル）へ移す。dotenv や秘密取得は shellHook に置かない。既存 `.envrc` は明示利用のために残せる。dotfiles と7テンプレートの既存 `.envrc` は flake と dotenv を呼ぶだけで、通常設定の追加移植は不要。
 2. flake と lock、必要な import ファイルを Git に追加する。`.env` と `.env.*` は追跡対象外に保つ。AI には公開 fixture とダミー値を用意し、実値は人間が実行するコマンドにだけ注入する。`with-env` は main・親・別 worktree を探索・コピーしない。
 3. 人間は上記の `nix develop` でツールと通常変数を確認する。AI 自動読込みを使う repo は `devshell-env trust` で一度登録し、`devshell-env status` で root・output・信頼を確認する。解除は `devshell-env untrust`。別 clone は別登録になる。
 4. 指定コマンドに dotenv が必要なら、テンプレートの `DEVELOPMENT.md` または上記の組込み例に従い `with-env` を devShell と app に追加する。人間は `nix run .#with-env -- command` を使う。Claude は非秘密の devShell だけを使い、dotenv が必要な処理は人間側の入口で実行する。

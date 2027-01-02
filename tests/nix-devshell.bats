@@ -21,6 +21,7 @@ setup() {
     "$PROJECT_ROOT/templates/perl/flake.nix"
     "$PROJECT_ROOT/templates/gleam/flake.nix"
     "$PROJECT_ROOT/templates/bun/flake.nix"
+    "$PROJECT_ROOT/templates/blood/flake.nix"
   )
 
   for flake in "${flakes[@]}"; do

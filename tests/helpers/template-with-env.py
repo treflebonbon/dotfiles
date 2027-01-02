@@ -19,6 +19,7 @@ LANGUAGES = {
     "perl": ["perl", "--version"],
     "gleam": ["gleam", "--version"],
     "bun": ["bun", "--version"],
+    "blood": ["blood", "--version"],
 }
 SYSTEMS = ["x86_64-linux", "aarch64-linux", "aarch64-darwin"]
 SOURCE = Path(__file__).resolve().parents[2]
@@ -139,6 +140,44 @@ def language_tools(language, command, repo):
         execute("typescript-language-server", "--version")
 
 
+def blood_project(command, repo, name):
+    project = repo / name
+
+    def blood(script, **options):
+        return run(
+            [*command, "sh", "-euc", f'cd "$1"; {script}', "_", str(project)],
+            repo,
+            timeout=600,
+            **options,
+        )
+
+    run([*command, "blood", "new", name], repo, timeout=180)
+    blood("blood check")
+    assert "passed=1 failed=0" in blood("blood test")
+    blood("blood build")
+    assert blood("blood run") == f"hello from {name}\n"
+
+    # A pin to another compiler must fail without offering to download it. Blood
+    # also refuses under agents, CI and pipes, so ask from a terminal with a
+    # cleared environment: only the template's own setting can refuse there.
+    manifest = project / "package.blood"
+    manifest.write_text(
+        manifest.read_text().replace("\n}", '\n    toolchain: "999.0.0"\n}')
+    )
+    output = blood(
+        'printf "n\\n" | env -i HOME="$HOME" PATH="$PATH" TERM=xterm'
+        ' script -qec "blood check" /dev/null',
+        expected=2,
+    )
+    assert "toolchain 999.0.0 is not installed" in output, output
+    assert "Download and run it?" not in output, output
+    assert not (Path(os.environ["HOME"]) / ".blood").exists()
+    print(
+        f"blood {name}: new, check, test, build, run passed; other pin refused",
+        flush=True,
+    )
+
+
 def verify(language, evidence):
     repo = evidence / language
     repo.mkdir()
@@ -217,6 +256,9 @@ def verify(language, evidence):
                 "}\n"
             )
             run([*command, "gleam", "run"], repo)
+        if language == "blood":
+            # One project per entry point: `blood new` refuses an existing directory.
+            blood_project(command, repo, "app_" + name.replace("-", "_").lower())
         language_tools(language, command, repo)
     run([*develop, "sh", "-c", "command -v with-env"], repo)
     print(
