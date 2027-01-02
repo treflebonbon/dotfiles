@@ -164,9 +164,14 @@ def blood_project(command, repo, name):
     manifest.write_text(
         manifest.read_text().replace("\n}", '\n    toolchain: "999.0.0"\n}')
     )
+    # BSD script (macOS) takes the command as arguments instead of -c.
+    script = (
+        "script -q /dev/null blood check"
+        if sys.platform == "darwin"
+        else 'script -qec "blood check" /dev/null'
+    )
     output = blood(
-        'printf "n\\n" | env -i HOME="$HOME" PATH="$PATH" TERM=xterm'
-        ' script -qec "blood check" /dev/null',
+        f'printf "n\\n" | env -i HOME="$HOME" PATH="$PATH" TERM=xterm {script}',
         expected=2,
     )
     assert "toolchain 999.0.0 is not installed" in output, output

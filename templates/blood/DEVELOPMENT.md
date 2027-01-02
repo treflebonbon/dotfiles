@@ -27,7 +27,7 @@ nix run .#with-env -- blood --version
 
 ## 版の固定
 
-この環境の `blood` は `BLOOD_TOOLCHAIN_AUTO=0` を設定している。`package.blood` / `workspace.blood` の `toolchain` が固定版と違う場合は、取得せずに失敗する。`blood update`、`blood toolchain install` は `~/.blood` へ入れるので使わない。
+この環境の `blood` は `BLOOD_TOOLCHAIN_AUTO=0` を設定している。`package.blood` / `workspace.blood` の `toolchain` が固定版と違う場合は、取得せずに失敗する。ただし公式 installer などで指定の版が `~/.blood` に導入済みの端末では、失敗せずにその版が実行される。`blood update`、`blood toolchain install` は `~/.blood` へ入れるので使わない。
 
 版を上げるには、`flake.nix` の `version` と 3 system の `sha256` を、新しい release の `SHA256SUMS.txt` に合わせ、この文書の版表記も直す。x86_64 Linux で上の手順を通し、移行が必要なら公式の `UPGRADE.md` と `blood guide upgrading` を読む。
 
