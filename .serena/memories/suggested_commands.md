@@ -20,5 +20,5 @@
 
 ## Templates and publication
 
-- Instantiate a language shell: `nix flake init -t 'github:treflebonbon/dotfiles#<go|rust|elixir|perl|gleam|bun>'`.
+- Instantiate a language shell: `nix flake init -t 'github:treflebonbon/dotfiles#<go|rust|elixir|perl|gleam|bun|blood>'`.
 - Publish the current topic branch with `git-push-topic`; raw `git push` and force-push are not part of this repository workflow.

@@ -144,6 +144,10 @@
           path = ./templates/gleam;
           description = "Gleam project devShell";
         };
+        blood = {
+          path = ./templates/blood;
+          description = "Blood project devShell";
+        };
         bun = {
           path = ./templates/bun;
           description = "Bun project devShell";
